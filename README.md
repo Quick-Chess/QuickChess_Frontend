@@ -5,26 +5,20 @@ backend (`../QuickChess_Backend`) over HTTP and a WebSocket.
 
 Design decisions and their reasons are in [DECISIONS.md](DECISIONS.md).
 
-## Status
-
-| #   | Step          | What it covers                                                        | Status  |
-| --- | ------------- | --------------------------------------------------------------------- | ------- |
-| F0  | Project setup | Vite + React + TS, Tailwind, router, dev proxy to the backend, types  | ✅ Done |
-| F1  | Log in        | Login screen, sign-up form, play as guest, staying logged in          | ✅ Done |
-| F2  | Lobby         | Create a game (color choice), join by ID or link                      | ✅ Done |
-| F3  | Game page     | Board (react-chessboard), WebSocket hook, clocks, actions, moves list | ✅ Done |
-
 ## Screens
 
-| Path            | Screen                                      | Who                          |
-| --------------- | ------------------------------------------- | ---------------------------- |
-| `/`             | Log in, link to sign-up, "Play as guest"    | not logged in (else → lobby) |
-| `/signup`       | Sign-up form (username, email, password ×2) | not logged in (else → lobby) |
-| `/lobby`        | Create or join a game                       | user or guest (else → `/`)   |
-| `/game/:gameId` | The game                                    | user or guest (else → `/`)   |
+| Path                  | Screen                                                      | Who                          |
+| --------------------- | ----------------------------------------------------------- | ---------------------------- |
+| `/`                   | Log in, link to sign-up                                     | not logged in (else → lobby) |
+| `/signup`             | Sign-up form (username, email, password ×2)                 | not logged in (else → lobby) |
+| `/lobby`              | Create or join a game, your current games                   | logged in (else → `/`)       |
+| `/game/:gameId`       | The game: board, clocks, draw, resign, rematch              | logged in (else → `/`)       |
+| `/past-games`         | Your finished games: record, filter (won/lost/drawn), pages | logged in (else → `/`)       |
+| `/past-games/:gameId` | Replay of one finished game                                 | logged in (else → `/`)       |
 
-Opening `/lobby` or a game link without being logged in shows the login screen first; after
-logging in (or "Play as guest") you land on the page you opened.
+Opening a game link without being logged in shows the login screen first (or sign-up); after
+that you join that game. Any other page lands in the lobby after logging in. If the server
+can't be reached when the page opens, it says so and offers "Try again".
 
 ## Running locally
 
@@ -40,29 +34,38 @@ npm install   # first time only
 npm run dev
 ```
 
-Open http://localhost:5173. Accounts you create are saved by the backend in its
-`data/users.json`.
+Open http://localhost:5173. Accounts you create are saved by the backend in its database.
 
 ## How the frontend reaches the backend
 
-The browser only talks to one address. Backend calls are forwarded:
+One build-time setting, `VITE_BACKEND_URL` (see `.env.example` and `src/api/backendUrl.ts`).
 
-| The page calls  | Forwarded to (development)     | Note                      |
+**Development (unset):** the browser only talks to the Vite dev server, which forwards backend
+calls (`server.proxy` in `vite.config.ts`):
+
+| The page calls  | Forwarded to                   | Note                      |
 | --------------- | ------------------------------ | ------------------------- |
 | `/api/<path>`   | `http://localhost:3000/<path>` | `/api` is removed         |
 | `/ws`           | `ws://localhost:3000/ws`       | WebSocket                 |
 | everything else | the React app (`index.html`)   | so `/game/ABCD1234` works |
 
-In development Vite does this (`server.proxy` in `vite.config.ts`). In production a reverse
-proxy (nginx, Caddy) or the hosting platform's rewrite rules must do the same on one domain:
+**Production (set):** the backend has its own domain and the page calls it directly:
 
 ```
-https://example.com/          → the built files in dist/ (unknown paths → index.html)
-https://example.com/api/...   → backend, with /api removed
-https://example.com/ws        → backend WebSocket (needs WebSocket upgrade support)
+VITE_BACKEND_URL=https://chess-api.example.com
+  HTTP:      https://chess-api.example.com/<path>   (no /api prefix)
+  WebSocket: wss://chess-api.example.com/ws
 ```
 
-One origin means no CORS configuration is needed anywhere.
+Set it before `npm run build` (in `.env.production`, or on the command line): Vite writes it
+into the built files.
+
+**Who you are:** the backend keeps the login tokens in httpOnly cookies that page code
+can't read; every call is made with `credentials: 'include'`, so the browser sends it, also to
+another domain. One player per browser (all tabs share the cookie): to play yourself, use a
+private window or a second browser. The backend must allow the frontend's domain:
+`CORS_ORIGINS=https://chess.example.com` in its settings. The site serving `dist/` must answer
+unknown paths with `index.html`, so links like `/game/ABCD1234` work.
 
 ## Scripts
 
@@ -71,6 +74,7 @@ One origin means no CORS configuration is needed anywhere.
 | `npm run dev`       | Dev server with hot reload on port 5173    |
 | `npm run build`     | Type-check, then build to `dist/`          |
 | `npm run preview`   | Serve the built `dist/` locally            |
+| `npm test`          | Tests (Vitest; no backend needed)          |
 | `npm run typecheck` | TypeScript only                            |
 | `npm run lint`      | oxlint                                     |
 | `npm run format`    | Prettier (write); `format:check` to verify |
@@ -83,11 +87,16 @@ src/
   App.tsx           header and routes (see Screens)
   index.css         Tailwind
   api/types.ts      backend types, COPIED from the backend (keep in sync by hand)
-  api/http.ts       api(): calls /api/..., turns backend errors into ApiError
-  api/games.ts      createGame, joinGame, extractGameId (ID from a pasted link)
-  session/          who is playing (user / guest / nobody): SessionProvider, useSession(),
-                    RequireSession (sends visitors without a session to the login screen)
-  components/       form building blocks (Field, buttons, AuthCard)
-  game/             useGameSocket (live connection), GameBoard, clock and text helpers
-  pages/            LoginPage, SignupPage, LobbyPage (+ RecentGames), GamePage, NotFoundPage
+  api/backendUrl.ts where the backend is (VITE_BACKEND_URL or the dev proxy)
+  api/http.ts       api(): calls the backend with the session cookies, renews the session,
+                    turns backend errors into ApiError
+  api/games.ts      create, join, cancel, past games; extractGameId (ID from a pasted link)
+  session/          who is playing (user / nobody / server unreachable): SessionProvider,
+                    useSession(), RequireSession (sends visitors without a session to login)
+  components/       form building blocks, the New game form, confetti
+  game/             useGameSocket (live connection), GameBoard, replay, clock, sounds, texts
+  game/live/        the live game screen: LiveGame and its parts (player bars, controls, …)
+  pages/            Login, Signup, Lobby (+ CurrentGames, YourRecord), Game, PastGames,
+                    PastGame (replay), NotFound
+  test/             test helpers: fake backend and fake WebSocket
 ```

@@ -5,20 +5,20 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiError } from '../api/http.ts';
+import { AuthCard, Field, FormError, InviteNote, PrimaryButton } from '../components/forms.tsx';
+import { SessionPending } from '../session/SessionPending.tsx';
 import {
-  AuthCard,
-  Field,
-  FormError,
-  InviteNote,
-  PrimaryButton,
-  SecondaryButton,
-} from '../components/forms.tsx';
-import { invitedGameId, useReturnTo, useSession, type ReturnTo } from '../session/session.ts';
+  invitedGameId,
+  isSessionPending,
+  useReturnTo,
+  useSession,
+  type ReturnTo,
+} from '../session/session.ts';
 
 type FieldName = 'username' | 'email' | 'password' | 'confirm';
 
 export default function SignupPage() {
-  const { session, signup, playAsGuest } = useSession();
+  const { session, signup } = useSession();
   const navigate = useNavigate();
   const returnTo = useReturnTo();
 
@@ -30,7 +30,7 @@ export default function SignupPage() {
   const [error, setError] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>({});
 
-  if (session.kind === 'loading') return <p className="text-stone-400">Loading…</p>;
+  if (isSessionPending(session)) return <SessionPending />;
   if (session.kind !== 'none') return <Navigate to={returnTo} replace />;
 
   async function onSubmit(event: FormEvent) {
@@ -60,19 +60,6 @@ export default function SignupPage() {
       } else {
         setError(e.message);
       }
-    }
-  }
-
-  // A visitor who came from a game link can still skip signing up and join as a guest.
-  async function onPlayAsGuest() {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await playAsGuest();
-      navigate(returnTo, { replace: true });
-    } catch (e) {
-      setBusy(false);
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
     }
   }
 
@@ -136,12 +123,6 @@ export default function SignupPage() {
           Log in
         </Link>
       </p>
-
-      {gameId && (
-        <SecondaryButton type="button" busy={busy} onClick={() => void onPlayAsGuest()}>
-          Play as guest instead
-        </SecondaryButton>
-      )}
     </AuthCard>
   );
 }

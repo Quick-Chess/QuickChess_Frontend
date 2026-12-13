@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameView, PlayedMove, ServerMessage } from '../api/types.ts';
 import {
   ALICE,
-  ALICE_TOKEN,
   ALICE_USER,
   errorBody,
   fakeBackend,
@@ -16,7 +15,6 @@ import {
   lastSocket,
   renderApp,
   sampleGame,
-  saveAliceLogin,
   useFakeWebSocket,
   type FakeResponse,
   type SentRequest,
@@ -24,7 +22,6 @@ import {
 
 beforeEach(() => {
   useFakeWebSocket();
-  saveAliceLogin();
 });
 
 /** alice logged in; joining any game returns `game` with alice as `yourColor`. */
@@ -36,7 +33,7 @@ function backend(
   return fakeBackend((request) => {
     const answer = extra(request);
     if (answer) return answer;
-    if (request.path === '/me') return { status: 200, body: { kind: 'user', user: ALICE_USER } };
+    if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
     if (request.path === '/me/games') return { status: 200, body: [] };
     if (request.path.endsWith('/join')) {
       const gameId = request.path.split('/')[2];
@@ -78,13 +75,10 @@ function square(name: string): HTMLElement {
 }
 
 describe('opening the page', () => {
-  it('joins over HTTP, then connects: auth with the token, then enter_game', async () => {
+  it('joins over HTTP, then connects: once authenticated (by the session cookie), enter_game', async () => {
     const socket = await openGame();
 
-    expect(socket.sent).toEqual([
-      { type: 'auth', token: ALICE_TOKEN },
-      { type: 'enter_game', gameId: 'AbCd2345' },
-    ]);
+    expect(socket.sent).toEqual([{ type: 'enter_game', gameId: 'AbCd2345' }]);
   });
 
   it('a game that does not exist → explained (the header has the way back)', async () => {
@@ -95,7 +89,7 @@ describe('opening the page', () => {
     );
     renderApp('/game/AbCd2345');
 
-    expect(await screen.findByText(/There is no live game with this ID/)).toBeInTheDocument();
+    expect(await screen.findByText('No live game with this ID.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Back to/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   });
@@ -110,8 +104,8 @@ describe('opening the page', () => {
           status: 200,
           body: {
             gameId: 'AbCd2345',
-            white: { name: 'alice', kind: 'user' },
-            black: { name: 'bob', kind: 'user' },
+            white: { name: 'alice' },
+            black: { name: 'bob' },
             yourColor: 'white',
             result: { winner: 'white', reason: 'resignation' },
             outcome: 'win',
@@ -138,7 +132,7 @@ describe('opening the page', () => {
   it('shows both players, the clocks, whose move it is, and the opening-move rule', async () => {
     await openGame();
 
-    expect(screen.getByText('Guest-1234')).toBeInTheDocument();
+    expect(screen.getByText('bob')).toBeInTheDocument();
     expect(screen.getByText(/— you/)).toBeInTheDocument();
     expect(screen.getAllByText('10:00')).toHaveLength(2);
     expect(screen.getByText('Your move.')).toBeInTheDocument();
@@ -199,7 +193,7 @@ describe('leaving a game nobody has joined', () => {
 
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
     expect(deletes(requests)).toEqual([
-      expect.objectContaining({ path: '/games/AbCd2345', token: ALICE_TOKEN }),
+      expect.objectContaining({ path: '/games/AbCd2345', withCookies: true }),
     ]);
   });
 
@@ -625,7 +619,7 @@ describe('switching to another tab or app during the game', () => {
     expect(FakeWebSocket.instances).toHaveLength(1); // not reconnecting while away
   });
 
-  it('visible again → reconnects at once: auth, then enter_game', async () => {
+  it('visible again → reconnects at once, then enter_game', async () => {
     await openGame(playing());
     pageIs('hidden');
 
@@ -635,10 +629,7 @@ describe('switching to another tab or app during the game', () => {
     const back = lastSocket();
     act(() => back.open());
     act(() => back.receive({ type: 'authenticated', player: ALICE }));
-    expect(back.sent).toEqual([
-      { type: 'auth', token: ALICE_TOKEN },
-      { type: 'enter_game', gameId: 'AbCd2345' },
-    ]);
+    expect(back.sent).toEqual([{ type: 'enter_game', gameId: 'AbCd2345' }]);
   });
 
   it.each([
@@ -678,12 +669,15 @@ describe('connection', () => {
     );
   });
 
-  it('the server rejects the token (4401) → back to the login screen', async () => {
-    const socket = await openGame();
+  it('the server rejects the session (4401) → logged out, back to the login screen', async () => {
+    const requests = backend(sampleGame());
+    renderApp('/game/AbCd2345');
+    await screen.findByRole('heading', { name: /Game/ });
+    await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
 
-    act(() => socket.drop(4401, 'Unknown or expired token'));
+    act(() => lastSocket().drop(4401, 'Unknown or expired session'));
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-    expect(localStorage.getItem('quickchess.userToken')).toBeNull();
+    expect(requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
   });
 });

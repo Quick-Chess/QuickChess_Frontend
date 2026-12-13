@@ -6,12 +6,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PastGame, PastGameSummary, PastGamesPage } from '../api/types.ts';
 import {
-  ALICE_TOKEN,
   ALICE_USER,
   errorBody,
   fakeBackend,
   renderApp,
-  saveAliceLogin,
   useFakeWebSocket,
   type FakeResponse,
   type SentRequest,
@@ -19,7 +17,6 @@ import {
 
 beforeEach(() => {
   useFakeWebSocket();
-  saveAliceLogin();
   vi.stubGlobal('scrollTo', vi.fn()); // changing page scrolls to the top; jsdom can't scroll
 });
 
@@ -28,7 +25,7 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined) {
   return fakeBackend((request) => {
     const answer = extra(request);
     if (answer) return answer;
-    if (request.path === '/me') return { status: 200, body: { kind: 'user', user: ALICE_USER } };
+    if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
     if (request.path === '/me/games') return { status: 200, body: [] };
     return undefined;
   });
@@ -37,11 +34,10 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined) {
 const summary = (overrides: Partial<PastGameSummary> = {}): PastGameSummary => ({
   gameId: 'Past2345',
   yourColor: 'white',
-  opponent: { name: 'bob', kind: 'user' },
+  opponent: { name: 'bob' },
   result: { winner: 'white', reason: 'checkmate' },
   outcome: 'win',
   movesPlayed: 23,
-  hasMoves: true,
   endedAt: '2026-12-01T10:00:00.000Z',
   ...overrides,
 });
@@ -75,11 +71,10 @@ describe('the list', () => {
               summary({
                 gameId: 'Lost2345',
                 yourColor: 'black',
-                opponent: { name: 'Guest-1234', kind: 'guest' },
+                opponent: { name: 'carol' },
                 result: { winner: 'white', reason: 'resignation' },
                 outcome: 'loss',
                 movesPlayed: 8,
-                hasMoves: false,
               }),
             ]),
           }
@@ -97,11 +92,11 @@ describe('the list', () => {
     expect(rows[0]).toHaveTextContent('Checkmate.');
     expect(rows[0]).toHaveTextContent('23 moves');
     expect(rows[1]).toHaveTextContent('Lost');
-    expect(rows[1]).toHaveTextContent('vs Guest-1234 (guest)');
+    expect(rows[1]).toHaveTextContent('vs carol');
     expect(screen.getByText('Showing 1–2 of 2')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument();
     expect(historyQueries(requests)).toEqual(['all:1']);
-    expect(requests.at(-1)?.token).toBe(ALICE_TOKEN);
+    expect(requests.at(-1)?.withCookies).toBe(true);
   });
 
   it('your record above the list: games, won, lost, drawn', async () => {
@@ -222,31 +217,14 @@ describe('the list', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your past games.');
   });
-
-  it('a guest → told past games are for accounts; nothing is asked', async () => {
-    localStorage.clear();
-    sessionStorage.setItem('quickchess.guestToken', 'guest-token');
-    const requests = fakeBackend((r) =>
-      r.path === '/me'
-        ? {
-            status: 200,
-            body: { kind: 'guest', guest: { guestId: 'g1', name: 'Guest-1234', createdAt: '' } },
-          }
-        : undefined,
-    );
-    renderApp('/past-games');
-
-    expect(await screen.findByText(/Past games are kept for accounts only/)).toBeInTheDocument();
-    expect(requests.some((r) => r.path.startsWith('/me/past-games'))).toBe(false);
-  });
 });
 
 // ── The replay ───────────────────────────────────────────────────────────────
 
 const pastGame = (overrides: Partial<PastGame> = {}): PastGame => ({
   gameId: 'Past2345',
-  white: { name: 'alice', kind: 'user' },
-  black: { name: 'bob', kind: 'user' },
+  white: { name: 'alice' },
+  black: { name: 'bob' },
   yourColor: 'white',
   result: { winner: 'black', reason: 'resignation' },
   outcome: 'loss',
@@ -356,21 +334,6 @@ describe('the replay', () => {
     expect(screen.queryByText(/^White: |^Black: /)).not.toBeInTheDocument();
   });
 
-  it('a game against a guest (moves not saved) → final position, no steps, a note', async () => {
-    openReplay(
-      pastGame({
-        black: { name: 'Guest-1234', kind: 'guest' },
-        moves: [],
-        movesPlayed: 40,
-      }),
-    );
-
-    expect(
-      await screen.findByText(/Moves are saved only for games between two accounts/),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Next move' })).not.toBeInTheDocument();
-  });
-
   it('a game with no moves at all (draw before move 1) → "No moves were played"', async () => {
     openReplay(
       pastGame({
@@ -382,7 +345,6 @@ describe('the replay', () => {
     );
 
     expect(await screen.findByText('No moves were played in this game.')).toBeInTheDocument();
-    expect(screen.queryByText(/two accounts/)).not.toBeInTheDocument();
   });
 
   it('not one of your games → "not in your past games" (the header has the way back)', async () => {

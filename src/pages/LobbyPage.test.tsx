@@ -6,14 +6,12 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameSummary } from '../api/types.ts';
 import {
-  ALICE_TOKEN,
   ALICE_USER,
   BOB,
   errorBody,
   fakeBackend,
   renderApp,
   sampleGame,
-  saveAliceLogin,
   useFakeWebSocket,
   type FakeResponse,
   type SentRequest,
@@ -21,7 +19,6 @@ import {
 
 beforeEach(() => {
   useFakeWebSocket();
-  saveAliceLogin();
 });
 
 /** alice is logged in; `extra` answers the requests a test is about. */
@@ -29,7 +26,7 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined = () 
   return fakeBackend((request) => {
     const answer = extra(request);
     if (answer) return answer;
-    if (request.path === '/me') return { status: 200, body: { kind: 'user', user: ALICE_USER } };
+    if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
     if (request.path === '/me/games') return { status: 200, body: [] };
     if (request.path.endsWith('/join')) {
       return { status: 200, body: { ...sampleGame(), yourColor: 'white' } };
@@ -55,11 +52,11 @@ describe('create a game', () => {
     expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
     expect(requests.find((r) => r.path === '/games')).toMatchObject({
       body: { color: 'black' },
-      token: ALICE_TOKEN,
+      withCookies: true,
     });
   });
 
-  it('the token was rejected → back to the login screen', async () => {
+  it('the session was rejected → back to the login screen', async () => {
     backend((request) =>
       request.path === '/games'
         ? { status: 401, body: errorBody('INVALID_TOKEN', 'Unknown or expired token') }
@@ -106,7 +103,7 @@ describe('join a game', () => {
 
   it.each([
     ['GAME_FULL', 409, 'This game already has two players.'],
-    ['GAME_NOT_FOUND', 404, 'There is no live game with this ID.'],
+    ['GAME_NOT_FOUND', 404, 'No live game with this ID.'],
   ])('%s → explained in the lobby', async (code, status, text) => {
     backend((request) =>
       request.path.endsWith('/join') ? { status, body: errorBody(code, 'x') } : undefined,
@@ -154,7 +151,7 @@ describe('your current games', () => {
     ]);
     expect(rows[0]).toHaveTextContent('nobody yet');
     expect(rows[0]).toHaveTextContent('Waiting for an opponent');
-    expect(rows[1]).toHaveTextContent('Guest-1234 (guest)');
+    expect(rows[1]).toHaveTextContent('vs bob');
     expect(rows[1]).toHaveTextContent('In progress · 12 moves');
   });
 

@@ -1,51 +1,58 @@
 /**
- * F1: log in, sign up, play as guest, staying logged in, and being sent to the login screen
+ * F1: log in, sign up, staying logged in, and being sent to the login screen
  * (and back) when a page needs a player.
  */
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  ALICE_TOKEN,
   ALICE_USER,
   errorBody,
   fakeBackend,
   renderApp,
   sampleGame,
-  saveAliceLogin,
   useFakeWebSocket,
   type SentRequest,
 } from '../test/helpers.tsx';
 
-/** The usual answers: login works for alice / "correct horse", guests can be created. */
+/** Stands in for the browser's session cookie: set by logging in or signing up, cleared by logging out. */
+let loggedIn = false;
+
+/** A successful sign-up: the server sets the session cookie. */
+function signedUp() {
+  loggedIn = true;
+  return { status: 201, body: { user: ALICE_USER } };
+}
+
+/** The usual answers: login works for alice / "correct horse". */
 function backend(request: SentRequest) {
-  const { method, path, body, token } = request;
+  const { method, path, body } = request;
   if (method === 'POST' && path === '/auth/login') {
     const { login, password } = body as { login: string; password: string };
-    return login === 'alice' && password === 'correct horse'
-      ? { status: 200, body: { user: ALICE_USER, token: ALICE_TOKEN } }
-      : { status: 401, body: errorBody('INVALID_CREDENTIALS', 'Invalid login or password') };
+    if (login !== 'alice' || password !== 'correct horse') {
+      return { status: 401, body: errorBody('INVALID_CREDENTIALS', 'Invalid login or password') };
+    }
+    loggedIn = true;
+    return { status: 200, body: { user: ALICE_USER } };
   }
-  if (method === 'POST' && path === '/guests') {
-    return {
-      status: 201,
-      body: { guestId: 'g1', name: 'Guest-1234', createdAt: '', token: 'guest-token' },
-    };
+  if (method === 'POST' && path === '/auth/logout') {
+    loggedIn = false;
+    return { status: 204 };
   }
-  if (path === '/me' && token === ALICE_TOKEN)
-    return { status: 200, body: { kind: 'user', user: ALICE_USER } };
+  if (path === '/me' && loggedIn) return { status: 200, body: { user: ALICE_USER } };
   if (path === '/me') return { status: 401, body: errorBody('INVALID_TOKEN', 'Invalid') };
   if (path === '/me/games') return { status: 200, body: [] };
   return undefined;
 }
 
 beforeEach(() => {
+  loggedIn = false;
   useFakeWebSocket(); // a game page must never reach a real server
 });
 
 describe('log in', () => {
-  it('a correct login → the lobby, and the token is kept for next time', async () => {
-    fakeBackend(backend);
+  it('a correct login (sent with cookies, so the session cookie is kept) → the lobby', async () => {
+    const requests = fakeBackend(backend);
     const user = userEvent.setup();
     renderApp('/');
 
@@ -55,7 +62,7 @@ describe('log in', () => {
 
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
-    expect(localStorage.getItem('quickchess.userToken')).toBe(ALICE_TOKEN);
+    expect(requests.find((r) => r.path === '/auth/login')?.withCookies).toBe(true);
   });
 
   it("a wrong password → the server's message, still on the login screen", async () => {
@@ -71,12 +78,14 @@ describe('log in', () => {
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
   });
 
-  it('server down → a clear message', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+  it('server down when logging in → a clear message', async () => {
+    fakeBackend(backend); // the page opens while the server is up…
     const user = userEvent.setup();
     renderApp('/');
+    const usernameField = await screen.findByLabelText('Username or email');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))); // …then down
 
-    await user.type(await screen.findByLabelText('Username or email'), 'alice');
+    await user.type(usernameField, 'alice');
     await user.type(screen.getByLabelText('Password'), 'x');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
@@ -84,45 +93,34 @@ describe('log in', () => {
   });
 });
 
-describe('play as guest', () => {
-  it('creates a guest for this tab → the lobby', async () => {
-    fakeBackend(backend);
-    const user = userEvent.setup();
-    renderApp('/');
-
-    await user.click(await screen.findByRole('button', { name: 'Play as guest' }));
-
-    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Leave' })).toBeInTheDocument();
-    expect(sessionStorage.getItem('quickchess.guestToken')).toBe('guest-token');
-  });
-});
-
-describe('a saved login', () => {
+describe('an earlier session', () => {
   it('still valid → straight to the lobby', async () => {
     fakeBackend(backend);
-    saveAliceLogin();
+    loggedIn = true;
     renderApp('/');
 
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
   });
 
-  it('rejected by the server (expired) → deleted, login screen', async () => {
+  it('rejected by the server (expired) → login screen', async () => {
     fakeBackend(backend);
-    localStorage.setItem('quickchess.userToken', 'expired-token');
     renderApp('/lobby');
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-    expect(localStorage.getItem('quickchess.userToken')).toBeNull();
   });
 
-  it('server unreachable → kept for the next visit', async () => {
+  it('server unreachable → "try again", not the login screen; once it answers → the lobby', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    saveAliceLogin();
+    const user = userEvent.setup();
     renderApp('/');
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-    expect(localStorage.getItem('quickchess.userToken')).toBe(ALICE_TOKEN);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server');
+    expect(screen.queryByRole('heading', { name: 'Log in' })).not.toBeInTheDocument();
+
+    fakeBackend(backend);
+    loggedIn = true;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
   });
 });
 
@@ -150,7 +148,7 @@ describe('pages that need a player', () => {
     renderApp('/game/AbCd2345');
 
     expect(await screen.findByText(/You've been invited to game/)).toHaveTextContent(
-      "You've been invited to game AbCd2345. Log in, sign up, or play as a guest to join it.",
+      "You've been invited to game AbCd2345. Log in or sign up to join it.",
     );
   });
 
@@ -160,21 +158,6 @@ describe('pages that need a player', () => {
 
     await screen.findByRole('heading', { name: 'Log in' });
     expect(screen.queryByText(/invited/)).not.toBeInTheDocument();
-  });
-
-  it('a game link → "Play as guest" → that game, as a guest', async () => {
-    const requests = fakeBackend((request) =>
-      request.path === '/games/AbCd2345/join'
-        ? { status: 200, body: { ...sampleGame(), yourColor: 'black' } }
-        : backend(request),
-    );
-    const user = userEvent.setup();
-    renderApp('/game/AbCd2345');
-
-    await user.click(await screen.findByRole('button', { name: 'Play as guest' }));
-
-    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
-    expect(requests.find((r) => r.path === '/games/AbCd2345/join')?.token).toBe('guest-token');
   });
 
   it('any other page while logged out (e.g. a replay) → login, then the lobby', async () => {
@@ -191,14 +174,14 @@ describe('pages that need a player', () => {
   });
 
   it('logging out → the login screen; logging in again → the lobby, not the old page', async () => {
-    fakeBackend(backend);
-    saveAliceLogin();
+    const requests = fakeBackend(backend);
+    loggedIn = true;
     const user = userEvent.setup();
     renderApp('/lobby');
 
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-    expect(localStorage.getItem('quickchess.userToken')).toBeNull();
+    expect(requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
 
     await user.type(screen.getByLabelText('Username or email'), 'alice');
     await user.type(screen.getByLabelText('Password'), 'correct horse');
@@ -220,9 +203,7 @@ describe('sign up', () => {
 
   it('success → the lobby, logged in', async () => {
     const requests = fakeBackend((request) =>
-      request.path === '/auth/signup'
-        ? { status: 201, body: { user: ALICE_USER, token: ALICE_TOKEN } }
-        : backend(request),
+      request.path === '/auth/signup' ? signedUp() : backend(request),
     );
 
     await fillSignup();
@@ -235,12 +216,11 @@ describe('sign up', () => {
     });
   });
 
-  it('no "Play as guest instead" without an invite', async () => {
+  it('no invite note without a game link', async () => {
     fakeBackend(backend);
     renderApp('/signup');
 
     await screen.findByRole('heading', { name: 'Sign up' });
-    expect(screen.queryByRole('button', { name: 'Play as guest instead' })).not.toBeInTheDocument();
     expect(screen.queryByText(/invited/)).not.toBeInTheDocument();
   });
 
@@ -280,9 +260,7 @@ describe('sign up', () => {
     }
 
     const joinAnswers = (request: SentRequest) => {
-      if (request.path === '/auth/signup') {
-        return { status: 201, body: { user: ALICE_USER, token: ALICE_TOKEN } };
-      }
+      if (request.path === '/auth/signup') return signedUp();
       if (request.path === '/games/AbCd2345/join') {
         return { status: 200, body: { ...sampleGame(), yourColor: 'black' } };
       }
@@ -304,19 +282,7 @@ describe('sign up', () => {
       await user.click(screen.getByRole('button', { name: 'Create account' }));
 
       expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
-      expect(requests.find((r) => r.path === '/games/AbCd2345/join')?.token).toBe(ALICE_TOKEN);
-    });
-
-    it('"Play as guest instead" → that game, as a guest, no account made', async () => {
-      const requests = fakeBackend(joinAnswers);
-      const user = userEvent.setup();
-      await toSignupFromInvite(user);
-
-      await user.click(screen.getByRole('button', { name: 'Play as guest instead' }));
-
-      expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
-      expect(requests.some((r) => r.path === '/auth/signup')).toBe(false);
-      expect(requests.find((r) => r.path === '/games/AbCd2345/join')?.token).toBe('guest-token');
+      expect(requests.find((r) => r.path === '/games/AbCd2345/join')?.withCookies).toBe(true);
     });
   });
 

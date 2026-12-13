@@ -7,12 +7,12 @@ import { Link } from 'react-router';
 import { listMyCurrentGames } from '../api/games.ts';
 import type { GameSummary } from '../api/types.ts';
 
-export function CurrentGames({ token }: { token: string }) {
+export function CurrentGames() {
   const [games, setGames] = useState<GameSummary[]>();
 
   useEffect(() => {
     let cancelled = false;
-    listMyCurrentGames(token).then(
+    listMyCurrentGames().then(
       (list) => {
         if (!cancelled) setGames(list);
       },
@@ -23,7 +23,7 @@ export function CurrentGames({ token }: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, []);
 
   if (!games || games.length === 0) return null;
 
@@ -41,12 +41,7 @@ export function CurrentGames({ token }: { token: string }) {
               <span className="min-w-40">
                 vs{' '}
                 {game.opponent ? (
-                  <>
-                    <span className="font-medium">{game.opponent.name}</span>
-                    {game.opponent.kind === 'guest' && (
-                      <span className="text-stone-500"> (guest)</span>
-                    )}
-                  </>
+                  <span className="font-medium">{game.opponent.name}</span>
                 ) : (
                   <span className="italic text-stone-500">nobody yet</span>
                 )}

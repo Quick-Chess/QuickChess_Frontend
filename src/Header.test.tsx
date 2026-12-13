@@ -6,17 +6,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ALICE_USER,
+  errorBody,
   fakeBackend,
   renderApp,
-  saveAliceLogin,
   useFakeWebSocket,
 } from './test/helpers.tsx';
 
 beforeEach(() => {
   useFakeWebSocket();
-  saveAliceLogin();
+  // alice is logged in: GET /me answers with her (the browser sends her session cookie).
   fakeBackend((request) => {
-    if (request.path === '/me') return { status: 200, body: { kind: 'user', user: ALICE_USER } };
+    if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
     if (request.path === '/me/games') return { status: 200, body: [] };
     return undefined;
   });
@@ -63,7 +63,7 @@ describe('header', () => {
   });
 
   it('logged out: no Back button and no Lobby link; QuickChess leads to the login screen', async () => {
-    localStorage.clear();
+    fakeBackend(() => ({ status: 401, body: errorBody('MISSING_TOKEN', 'Not logged in') }));
     renderApp('/nowhere');
     await screen.findByText('Page not found');
 

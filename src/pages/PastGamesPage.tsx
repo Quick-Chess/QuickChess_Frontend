@@ -5,13 +5,11 @@
  * Filter: All / Won / Lost / Drawn. The filter and the page are in the address
  * (/past-games?result=win&page=2), so Back, reload and shared links keep them.
  * Clicking a game opens its replay (/past-games/:id).
- *
- * Accounts only: guest games aren't saved.
  */
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { listPastGames } from '../api/games.ts';
-import { ApiError } from '../api/http.ts';
+import { isSessionRejected } from '../api/http.ts';
 import type { PastGamesPage, ResultFilter } from '../api/types.ts';
 import { resultReason } from '../game/gameText.ts';
 import { useSession } from '../session/session.ts';
@@ -36,7 +34,7 @@ type Load =
 type Loaded = { query: string; load: Load };
 
 export default function PastGamesPage() {
-  const { session, logout } = useSession();
+  const { logout } = useSession();
   const [params, setParams] = useSearchParams();
 
   const resultParam = params.get('result');
@@ -44,33 +42,34 @@ export default function PastGamesPage() {
   const pageParam = Number(params.get('page'));
   const page = Number.isInteger(pageParam) && pageParam >= 1 ? pageParam : 1;
 
-  const token = session.kind === 'user' ? session.token : '';
   const query = `${result}:${page}`;
   const [loaded, setLoaded] = useState<Loaded>();
   // Until the answer for THIS filter and page arrives, it's loading (not the previous list).
   const load: Load = loaded?.query === query ? loaded.load : { state: 'loading' };
 
   useEffect(() => {
-    if (!token) return;
     let cancelled = false;
-    listPastGames(token, { result, page }).then(
+    listPastGames({ result, page }).then(
       (data) => {
         if (!cancelled) setLoaded({ query, load: { state: 'ready', data } });
       },
       (error: unknown) => {
         if (cancelled) return;
-        if (error instanceof ApiError && error.status === 401) logout();
+        if (isSessionRejected(error)) logout();
         else
           setLoaded({
             query,
-            load: { state: 'error', message: 'Could not load your past games. Try again.' },
+            load: {
+              state: 'error',
+              message: 'Could not load your past games. Try again.',
+            },
           });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [token, result, page, query, logout]);
+  }, [result, page, query, logout]);
 
   /** Change the filter and/or page in the address (a new filter starts at page 1). */
   function show(next: { result?: ResultFilter; page?: number }) {
@@ -83,22 +82,11 @@ export default function PastGamesPage() {
     window.scrollTo({ top: 0 });
   }
 
-  if (session.kind !== 'user') {
-    return (
-      <section className="space-y-4">
-        <h1 className="text-2xl font-semibold">Past games</h1>
-        <p className="text-stone-300">
-          Past games are kept for accounts only. Guest games are not saved.
-        </p>
-      </section>
-    );
-  }
-
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">Past games</h1>
 
-      <YourRecord token={token} />
+      <YourRecord />
 
       <div role="group" aria-label="Filter by result" className="flex flex-wrap gap-2">
         {FILTERS.map((filter) => (
@@ -172,7 +160,6 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
               <span className="text-xl leading-none">{game.yourColor === 'white' ? '♔' : '♚'}</span>
               <span className="min-w-40">
                 vs <span className="font-medium">{game.opponent.name}</span>
-                {game.opponent.kind === 'guest' && <span className="text-stone-500"> (guest)</span>}
               </span>
               <span className="text-sm text-stone-300">
                 {resultReason(game.result, game.yourColor)}

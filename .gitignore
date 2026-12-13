@@ -28,3 +28,6 @@ coverage
 *.njsproj
 *.sln
 *.sw?
+
+# Shelved modules (kept locally until rebuilt; never committed).
+_shelved/

@@ -1,48 +1,49 @@
 /**
- * The first screen for someone not logged in: log in, go to sign-up, or play as a guest.
- * Already logged in (or a guest in this tab) → straight on to the lobby.
+ * The first screen for someone not logged in: log in, or go to sign-up.
+ * Already logged in → straight on to the lobby.
  */
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiError } from '../api/http.ts';
+import { AuthCard, Field, FormError, InviteNote, PrimaryButton } from '../components/forms.tsx';
+import { SessionPending } from '../session/SessionPending.tsx';
 import {
-  AuthCard,
-  Field,
-  FormError,
-  InviteNote,
-  PrimaryButton,
-  SecondaryButton,
-} from '../components/forms.tsx';
-import { invitedGameId, useReturnTo, useSession, type ReturnTo } from '../session/session.ts';
+  invitedGameId,
+  isSessionPending,
+  useReturnTo,
+  useSession,
+  type ReturnTo,
+} from '../session/session.ts';
 
 export default function LoginPage() {
-  const { session, login, playAsGuest } = useSession();
+  const { session, login } = useSession();
   const navigate = useNavigate();
   const returnTo = useReturnTo();
 
   const [loginName, setLoginName] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'login' | 'guest' | undefined>();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  if (session.kind === 'loading') return <p className="text-stone-400">Loading…</p>;
+  if (isSessionPending(session)) return <SessionPending />;
   if (session.kind !== 'none') return <Navigate to={returnTo} replace />;
 
-  async function run(kind: 'login' | 'guest', action: () => Promise<void>) {
-    setBusy(kind);
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
     setError(undefined);
     try {
-      await action();
+      await login(loginName, password);
       navigate(returnTo, { replace: true });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
-      setBusy(undefined);
+      // A field problem (e.g. "Enter a valid username or email") says more than the message.
+      setError(
+        e instanceof ApiError
+          ? (Object.values(e.fieldErrors)[0] ?? e.message)
+          : 'Something went wrong. Please try again.',
+      );
+      setBusy(false);
     }
-  }
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    void run('login', () => login(loginName, password));
   }
 
   // Keep the "where to go afterwards" when switching to the sign-up form.
@@ -51,9 +52,7 @@ export default function LoginPage() {
 
   return (
     <AuthCard title="Log in">
-      {gameId && (
-        <InviteNote gameId={gameId}>Log in, sign up, or play as a guest to join it.</InviteNote>
-      )}
+      {gameId && <InviteNote gameId={gameId}>Log in or sign up to join it.</InviteNote>}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field
           id="login"
@@ -73,8 +72,8 @@ export default function LoginPage() {
           required
         />
         <FormError>{error}</FormError>
-        <PrimaryButton type="submit" busy={busy !== undefined}>
-          {busy === 'login' ? 'Logging in…' : 'Log in'}
+        <PrimaryButton type="submit" busy={busy}>
+          {busy ? 'Logging in…' : 'Log in'}
         </PrimaryButton>
       </form>
 
@@ -84,20 +83,6 @@ export default function LoginPage() {
           Sign up
         </Link>
       </p>
-
-      <div className="flex items-center gap-3 text-xs text-stone-500">
-        <span className="h-px flex-1 bg-stone-700" />
-        or
-        <span className="h-px flex-1 bg-stone-700" />
-      </div>
-
-      <SecondaryButton
-        type="button"
-        busy={busy !== undefined}
-        onClick={() => void run('guest', playAsGuest)}
-      >
-        {busy === 'guest' ? 'Starting…' : 'Play as guest'}
-      </SecondaryButton>
     </AuthCard>
   );
 }

@@ -1,19 +1,20 @@
 /**
- * Who is using the app: nobody yet, a logged-in user, or a guest.
+ * Who is using the app: nobody yet, or a logged-in user.
  *
  * Provided by <SessionProvider> (SessionProvider.tsx); read it anywhere with useSession().
  */
 import { createContext, useContext } from 'react';
 import { useLocation } from 'react-router';
-import type { Guest, User } from '../api/types.ts';
+import type { User } from '../api/types.ts';
 
 export type Session =
-  /** Checking a saved token with the server (first moments after the page opens). */
+  /** Asking the server who the session cookie belongs to (first moments after the page opens). */
   | { kind: 'loading' }
-  /** Not logged in and not a guest: the login screen is shown. */
+  /** That question got no answer (server down, network): "try again" is shown. */
+  | { kind: 'unreachable' }
+  /** Not logged in: the login screen is shown. */
   | { kind: 'none' }
-  | { kind: 'user'; user: User; token: string }
-  | { kind: 'guest'; guest: Guest; token: string };
+  | { kind: 'user'; user: User };
 
 export interface SessionActions {
   session: Session;
@@ -21,10 +22,10 @@ export interface SessionActions {
   login(login: string, password: string): Promise<void>;
   /** Throws ApiError on failure (e.g. USERNAME_TAKEN, VALIDATION_ERROR). */
   signup(username: string, email: string, password: string): Promise<void>;
-  /** Creates a guest player. Throws ApiError on failure. */
-  playAsGuest(): Promise<void>;
-  /** Forget the saved token (user or guest) and go back to "nobody". */
+  /** Go back to "nobody" and ask the backend to remove the session cookies. */
   logout(): void;
+  /** Ask the server again who the session cookie belongs to (after 'unreachable'). */
+  retry(): void;
 }
 
 export const SessionContext = createContext<SessionActions | undefined>(undefined);
@@ -43,7 +44,7 @@ export interface ReturnTo {
 const GAME_PATH = /^\/game\/([A-Za-z0-9]+)$/;
 
 /**
- * Where to go after logging in, signing up or choosing "Play as guest": a shared game link
+ * Where to go after logging in or signing up: a shared game link
  * the visitor opened (so they join that game), otherwise the lobby. Other remembered pages
  * (Past games, a replay) are ignored on purpose: a fresh login always starts in the lobby.
  */
@@ -58,9 +59,12 @@ export function invitedGameId(returnTo: string): string | undefined {
   return GAME_PATH.exec(returnTo)?.[1];
 }
 
+/** Whether it isn't known yet who is using the app (then show <SessionPending /> instead). */
+export function isSessionPending(session: Session): boolean {
+  return session.kind === 'loading' || session.kind === 'unreachable';
+}
+
 /** The name to show for the current player. */
 export function displayName(session: Session): string | undefined {
-  if (session.kind === 'user') return session.user.username;
-  if (session.kind === 'guest') return session.guest.name;
-  return undefined;
+  return session.kind === 'user' ? session.user.username : undefined;
 }

@@ -1,12 +1,12 @@
 /**
  * The lobby: create a game (choosing a color) or join one by its ID (or a pasted game link).
  * Both lead to /game/<ID>. Below: your games in progress. Finished games and the win/loss
- * record are on Past games (header link). Works for logged-in users and guests alike.
+ * record are on Past games (header link).
  */
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { extractGameId, gameErrorMessage, joinGame } from '../api/games.ts';
-import { ApiError } from '../api/http.ts';
+import { ApiError, isSessionRejected } from '../api/http.ts';
 import { CreateGameForm } from '../components/CreateGameForm.tsx';
 import { FormError, PrimaryButton } from '../components/forms.tsx';
 import { displayName, useSession } from '../session/session.ts';
@@ -15,15 +15,14 @@ import { CurrentGames } from './CurrentGames.tsx';
 export default function LobbyPage() {
   const { session, logout } = useSession();
   const navigate = useNavigate();
-  const token = session.kind === 'user' || session.kind === 'guest' ? session.token : '';
 
   const [joinInput, setJoinInput] = useState('');
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string>();
 
-  /** A rejected token (expired login, guest from before a server restart): log in again. */
+  /** A rejected session (expired login): log in again. */
   function handleError(error: unknown, show: (message: string) => void) {
-    if (error instanceof ApiError && error.status === 401) {
+    if (isSessionRejected(error)) {
       logout(); // RequireSession then shows the login screen
       return;
     }
@@ -43,7 +42,7 @@ export default function LobbyPage() {
 
     setJoining(true);
     try {
-      await joinGame(token, gameId); // check now, so errors show here in the lobby
+      await joinGame(gameId); // check now, so errors show here in the lobby
       navigate(`/game/${gameId}`);
     } catch (error) {
       handleError(error, setJoinError);
@@ -56,13 +55,13 @@ export default function LobbyPage() {
       <div>
         <h1 className="text-2xl font-semibold">Lobby</h1>
         <p className="text-stone-400">
-          Playing as <span className="font-semibold text-stone-100">{displayName(session)}</span>
-          {session.kind === 'guest' && ' (guest)'}. Games are 10 minutes per player.
+          Playing as <span className="font-semibold text-stone-100">{displayName(session)}</span>.
+          Games are 10 minutes per player.
         </p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <CreateGameForm token={token} onAuthFailed={logout} />
+        <CreateGameForm onAuthFailed={logout} />
 
         {/* ── Join ───────────────────────────────────────────────────────── */}
         <form
@@ -92,7 +91,7 @@ export default function LobbyPage() {
         </form>
       </div>
 
-      <CurrentGames token={token} />
+      <CurrentGames />
     </section>
   );
 }

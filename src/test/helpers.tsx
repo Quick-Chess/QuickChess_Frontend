@@ -16,12 +16,15 @@ export interface FakeResponse {
   body?: unknown;
 }
 
-/** A request the app made: method, path (without /api) and JSON body. */
+/**
+ * A request the app made: method, path (without /api) and JSON body. `withCookies`: sent with
+ * `credentials: 'include'`, so a real browser would send the session cookies with it.
+ */
 export interface SentRequest {
   method: string;
   path: string;
   body: unknown;
-  token: string | undefined;
+  withCookies: boolean;
 }
 
 type Handler = (request: SentRequest) => FakeResponse | undefined;
@@ -35,12 +38,11 @@ export function fakeBackend(handler: Handler): SentRequest[] {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit = {}) => {
-      const headers = (init.headers ?? {}) as Record<string, string>;
       const request: SentRequest = {
         method: init.method ?? 'GET',
         path: url.replace(/^\/api/, ''),
         body: init.body ? JSON.parse(String(init.body)) : undefined,
-        token: headers.authorization?.replace(/^Bearer /, ''),
+        withCookies: init.credentials === 'include',
       };
       requests.push(request);
       const { status, body } = handler(request) ?? {
@@ -109,7 +111,7 @@ export class FakeWebSocket extends EventTarget {
     this.dispatchEvent(new CloseEvent('close', { code, reason }));
   }
 
-  /** The types of the messages the app sent, e.g. ['auth', 'enter_game', 'move']. */
+  /** The types of the messages the app sent, e.g. ['enter_game', 'move']. */
   sentTypes(): string[] {
     return this.sent.map((m) => m.type);
   }
@@ -128,11 +130,10 @@ export function lastSocket(): FakeWebSocket {
 
 // ── Sample data ──────────────────────────────────────────────────────────────
 
-export const ALICE = { playerId: 'p-alice', name: 'alice', kind: 'user' as const };
-export const BOB = { playerId: 'p-bob', name: 'Guest-1234', kind: 'guest' as const };
+export const ALICE = { name: 'alice' };
+export const BOB = { name: 'bob' };
 
 export const ALICE_USER: User = {
-  id: ALICE.playerId,
   username: 'alice',
   email: 'alice@example.com',
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -166,12 +167,6 @@ export function sampleGame(overrides: Partial<GameView> = {}): GameView {
 }
 
 // ── Rendering ────────────────────────────────────────────────────────────────
-
-/** Log in as alice before rendering (a saved login token that GET /me accepts). */
-export const ALICE_TOKEN = 'alice-login-token';
-export function saveAliceLogin() {
-  localStorage.setItem('quickchess.userToken', ALICE_TOKEN);
-}
 
 /**
  * The whole app (routes, session) at `path`, as main.tsx renders it (a data router, in memory).

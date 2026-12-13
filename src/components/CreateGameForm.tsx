@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { createGame, gameErrorMessage } from '../api/games.ts';
-import { ApiError } from '../api/http.ts';
+import { ApiError, isSessionRejected } from '../api/http.ts';
 import type { ColorChoice } from '../api/types.ts';
 import { FormError, PrimaryButton } from './forms.tsx';
 
@@ -17,11 +17,10 @@ const COLOR_OPTIONS: { value: ColorChoice; label: string; piece: string }[] = [
 ];
 
 export function CreateGameForm(props: {
-  token: string;
-  /** The token was rejected (expired login, guest from before a server restart). */
+  /** The session was rejected (expired login). */
   onAuthFailed(): void;
 }) {
-  const { token, onAuthFailed } = props;
+  const { onAuthFailed } = props;
   const navigate = useNavigate();
   const [color, setColor] = useState<ColorChoice>('random');
   const [creating, setCreating] = useState(false);
@@ -31,11 +30,11 @@ export function CreateGameForm(props: {
     setCreating(true);
     setError(undefined);
     try {
-      const game = await createGame(token, color);
+      const game = await createGame(color);
       navigate(`/game/${game.gameId}`);
     } catch (caught) {
       setCreating(false);
-      if (caught instanceof ApiError && caught.status === 401) onAuthFailed();
+      if (isSessionRejected(caught)) onAuthFailed();
       else if (caught instanceof ApiError) setError(gameErrorMessage(caught.code, caught.message));
       else setError('Something went wrong. Please try again.');
     }

@@ -11,12 +11,12 @@ import { displayName, useSession } from './session/session.ts';
 
 /**
  * Screens:
- *   /              log in, link to sign-up, "Play as guest"   (logged in → /lobby)
+ *   /              log in, link to sign-up                    (logged in → /lobby)
  *   /signup        sign-up form                               (logged in → /lobby)
- *   /lobby         create or join a game                      (needs a user or guest)
- *   /game/:gameId  the game                                   (needs a user or guest)
- *   /past-games    your finished games, filter + pages        (accounts; guests see a note)
- *   /past-games/:gameId  replay of one finished game          (accounts)
+ *   /lobby         create or join a game                      (needs a login)
+ *   /game/:gameId  the game                                   (needs a login)
+ *   /past-games    your finished games, filter + pages        (needs a login)
+ *   /past-games/:gameId  replay of one finished game          (needs a login)
  */
 export default function App() {
   return (
@@ -112,21 +112,16 @@ function Header() {
           <Link to="/lobby" className="text-stone-300 hover:text-amber-300">
             Lobby
           </Link>
-          {session.kind === 'user' && (
-            <Link to="/past-games" className="text-stone-300 hover:text-amber-300">
-              Past games
-            </Link>
-          )}
-          <span>
-            {name}
-            {session.kind === 'guest' && <span className="text-stone-400"> (guest)</span>}
-          </span>
+          <Link to="/past-games" className="text-stone-300 hover:text-amber-300">
+            Past games
+          </Link>
+          <span>{name}</span>
           <button
             type="button"
             onClick={onLogout}
             className="rounded-md border border-stone-600 px-3 py-1 hover:bg-stone-800"
           >
-            {session.kind === 'guest' ? 'Leave' : 'Log out'}
+            Log out
           </button>
         </div>
       )}

@@ -1,18 +1,18 @@
 /**
  * An account's win/loss record at the top of Past games, over its saved games
- * (GET /me/stats). Only for logged-in users: guest games are not saved.
+ * (GET /me/stats).
  * Nothing is shown with no games yet (the list below already says so).
  */
 import { useEffect, useState } from 'react';
 import { getMyStats } from '../api/games.ts';
 import type { PlayerStats } from '../api/types.ts';
 
-export function YourRecord({ token }: { token: string }) {
+export function YourRecord() {
   const [record, setRecord] = useState<PlayerStats>();
 
   useEffect(() => {
     let cancelled = false;
-    getMyStats(token).then(
+    getMyStats().then(
       (result) => {
         if (!cancelled) setRecord(result);
       },
@@ -21,7 +21,7 @@ export function YourRecord({ token }: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, []);
 
   if (!record || record.played === 0) return null;
 

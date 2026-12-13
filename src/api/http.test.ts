@@ -4,14 +4,14 @@ import { extractGameId } from './games.ts';
 import { api, ApiError } from './http.ts';
 
 describe('api()', () => {
-  it('sends to /api with the token and JSON body; returns the JSON', async () => {
+  it('sends to /api with the session cookies and the JSON body; returns the JSON', async () => {
     const requests = fakeBackend(() => ({ status: 201, body: { ok: true } }));
 
-    const result = await api('POST', '/games', { token: 't1', body: { color: 'white' } });
+    const result = await api('POST', '/games', { body: { color: 'white' } });
 
     expect(result).toEqual({ ok: true });
     expect(requests).toEqual([
-      { method: 'POST', path: '/games', body: { color: 'white' }, token: 't1' },
+      { method: 'POST', path: '/games', body: { color: 'white' }, withCookies: true },
     ]);
   });
 

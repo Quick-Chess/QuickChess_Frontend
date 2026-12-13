@@ -1,21 +1,24 @@
 /**
- * The live connection to one game, over the backend's WebSocket (/ws, through the dev proxy).
+ * The live connection to one game, over the backend's WebSocket (/ws; see api/backendUrl.ts).
  *
  * Each browser tab opens its OWN connection. The server groups connections by game id into a
  * "room" and pushes every change to everyone in it:
  *
- *   open → send auth(token) → 'authenticated' → send enter_game(gameId)
+ *   connect (the browser sends the session cookie) → 'authenticated' → send enter_game(gameId)
  *        → 'game_state' now, and again on every change (opponent joined, moves, the end)
  *        → 'opponent_presence' when the opponent connects or disconnects
  *
  * If the connection drops (server restart, network), it reconnects after 1 s, 2 s, 4 s … up to
- * 10 s and repeats auth + enter_game; the server sends the full current state again.
- * Close code 4401 (token rejected) stops retrying and calls onAuthFailed.
+ * 10 s and sends enter_game again; the server sends the full current state again.
+ * Close code 4401 (no session, or it was rejected) stops retrying and calls onAuthFailed.
+ * Close code 4409 (the access token has expired) renews the session, then reconnects.
  *
  * During an active game, hiding the page (another tab or app) closes the connection on purpose
  * and showing it again reconnects: being away for 1 minute loses (see onVisibilityChange).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { socketUrl } from '../api/backendUrl.ts';
+import { isSessionRejected, renewSession } from '../api/http.ts';
 import {
   CLOSE_CODES,
   type ClientMessage,
@@ -24,7 +27,6 @@ import {
   type PromotionPiece,
   type ServerMessage,
 } from '../api/types.ts';
-import { logEvent, logReceived, logSent } from './wsLog.ts';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting';
 
@@ -61,19 +63,13 @@ export interface GameSocket {
 
 const MAX_RETRY_DELAY_MS = 10_000;
 
-function socketUrl(): string {
-  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${scheme}://${window.location.host}/ws`;
-}
-
 export function useGameSocket(options: {
   gameId: string;
-  token: string;
   /** The state from the HTTP join, shown until the first message arrives. */
   initial: GameSnapshot;
   onAuthFailed(): void;
 }): GameSocket {
-  const { gameId, token, onAuthFailed } = options;
+  const { gameId, onAuthFailed } = options;
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [snapshot, setSnapshot] = useState<GameSnapshot>(options.initial);
   const [opponentConnected, setOpponentConnected] = useState<boolean>();
@@ -100,29 +96,19 @@ export function useGameSocket(options: {
     // purpose (see onVisibilityChange).
     let away = false;
 
-    function sendOn(socket: WebSocket, message: ClientMessage) {
-      logSent(message);
-      socket.send(JSON.stringify(message));
-    }
-
     function connect() {
-      logEvent(`new WebSocket(${socketUrl()}) for game ${gameId}`);
       const socket = new WebSocket(socketUrl());
       socketRef.current = socket;
 
-      socket.addEventListener('open', () => {
-        logEvent('event: open');
-        sendOn(socket, { type: 'auth', token });
-      });
-
+      // The browser sends the session cookie with the connection request; the server checks
+      // it and answers 'authenticated' (below) or closes with 4401.
       socket.addEventListener('message', (event) => {
         const message = JSON.parse(String(event.data)) as ServerMessage;
-        logReceived(message);
         switch (message.type) {
           case 'authenticated':
             retryDelayMs = 1_000;
             setStatus('open');
-            sendOn(socket, { type: 'enter_game', gameId });
+            socket.send(JSON.stringify({ type: 'enter_game', gameId } satisfies ClientMessage));
             break;
           case 'game_state':
             setSnapshot({
@@ -140,32 +126,36 @@ export function useGameSocket(options: {
         }
       });
 
-      // Fired when the connection fails (server down, proxy error); 'close' always follows.
-      socket.addEventListener('error', () => logEvent('event: error', true));
-
       socket.addEventListener('close', (event) => {
         if (socketRef.current === socket) socketRef.current = null;
-        logEvent(
-          `event: close ${event.code}${event.reason ? ` ${event.reason}` : ''}${
-            disposed ? ' (left the page)' : ''
-          }`,
-          !disposed,
-        );
         if (disposed) return;
         if (event.code === CLOSE_CODES.AUTH_FAILED) {
           onAuthFailedRef.current();
           return;
         }
         setStatus('reconnecting');
+        if (event.code === CLOSE_CODES.TOKEN_EXPIRED) {
+          renewSession().then(reconnectLater, (error: unknown) => {
+            if (disposed) return;
+            if (isSessionRejected(error)) onAuthFailedRef.current();
+            else reconnectLater(); // e.g. the server can't be reached
+          });
+          return;
+        }
         if (away) {
           setOpponentConnected(undefined);
           return; // closed on purpose; reconnects when the page is visible again
         }
         setOpponentConnected(undefined);
-        logEvent(`reconnecting in ${retryDelayMs / 1000} s`);
-        retryTimer = setTimeout(connect, retryDelayMs);
-        retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
+        reconnectLater();
       });
+    }
+
+    function reconnectLater() {
+      if (disposed || away || socketRef.current) return; // left, or already connecting again
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(connect, retryDelayMs);
+      retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
     }
 
     /**
@@ -179,12 +169,10 @@ export function useGameSocket(options: {
       if (document.visibilityState === 'hidden') {
         if (!activeRef.current || away) return;
         away = true;
-        logEvent('page hidden during the game: closing the connection (counts as away)');
         clearTimeout(retryTimer);
         socketRef.current?.close(1000, 'page hidden');
       } else if (away) {
         away = false;
-        logEvent('page visible again: reconnecting');
         retryDelayMs = 1_000;
         clearTimeout(retryTimer);
         connect();
@@ -200,15 +188,13 @@ export function useGameSocket(options: {
       socketRef.current?.close();
       socketRef.current = null;
     };
-  }, [gameId, token]);
+  }, [gameId]);
 
   const send = useCallback((message: ClientMessage) => {
     const socket = socketRef.current;
     if (socket?.readyState === WebSocket.OPEN) {
-      logSent(message);
       socket.send(JSON.stringify(message));
     } else {
-      logEvent(`not sent (not connected): ${message.type}`, true);
       setError({
         code: 'NOT_CONNECTED',
         message: 'Not connected to the server. Reconnecting…',

@@ -283,6 +283,109 @@ pages; the server keeps a finished game only for the rematch window.
 - **Removed the "Past games →" link next to the record in the lobby**: the header already
   has "Past games" on every page, so it was a duplicate. The record stays in the lobby.
 
+## Step F26 — Clean-up before deployment (items 3–9 of the review)
+
+- **A refused move no longer comes back on the board.** The pending move was dropped only
+  while the refusal was "the latest error"; any newer game state hid that error and the move
+  showed again. Now it checks the socket's last error directly (`LiveGame.tsx`).
+- **WebSocket event logs removed** (`wsLog.ts`, its calls, its test mock): they were for
+  development only.
+- **Dead rematch code removed:** the "opened a game that already had a rematch" path and its
+  "Go to the rematch" link. Since backend Step 54 the finished game is removed the moment the
+  rematch starts, so it can't be opened again with `nextGameId` set; the page just moves on.
+- **`GamePage.tsx` split** (was 790 lines, no behaviour change): the page keeps the HTTP join;
+  the live game is in `src/game/live/` (`LiveGame`, `PlayerBar`, `GameOverPanel`,
+  `GameControls` (draw, rematch), `GameHeaderButtons` (copy link, sound, connection),
+  `LeaveWaitingGameGuard`, `useGameSounds`, `useOneShotActions`).
+  _Alternative:_ keep one file with section comments.
+- **"Server unreachable" is no longer "logged out".** A new session state `unreachable` (GET
+  /me got no answer, or a non-401 error) shows "Cannot reach the server" with **Try again**
+  instead of the login screen; only a 401 means "nobody". Shared by the login page, sign-up
+  and every page that needs a login (`SessionPending.tsx`).
+- **One check for a rejected session:** `isSessionRejected(error)` in `api/http.ts` replaces
+  six copies of `error instanceof ApiError && error.status === 401`.
+- **Copy link without a clipboard:** if copying fails (no clipboard on plain http, or refused),
+  the link is shown selected in a box to copy by hand, instead of nothing happening.
+- Tests: the two "server unreachable" login tests follow the new behaviour. No tests yet for
+  the pending-move fix or the copy-link fallback (after approval).
+
+## Step F25 — Tests follow the cookie session
+
+- The 13 tests from before F21 now use the cookie model: the fake backend has a pretend
+  session cookie (`loggedIn`: set by login/sign-up, cleared by logout, read by `GET /me`), and
+  each request records `withCookies` (`credentials: 'include'`) instead of a token. The
+  WebSocket tests expect only `enter_game` (no `auth` message). `npm run build` works again
+  (`tsc -b` includes the tests).
+
+## Step F24 — Short "game not found" message (backend Step 49)
+
+- **`GAME_NOT_FOUND` now shows "No live game with this ID."** (user's call: too much to read).
+  The old paragraph explained rematch windows and cleanups, which players don't need, and still
+  said waiting games last 30 minutes (now 1 minute once the creator leaves, backend Step 47).
+- A comment in `GamePage.tsx` said the same 30 minutes; fixed.
+
+## Step F23 — Guest play removed and shelved (backend Step 46)
+
+- **Only accounts play for now:** "Play as guest" (login screen and the invite's sign-up form),
+  the "(guest)" labels, the guest header ("Leave"), the "past games are for accounts only"
+  notes and the "moves are saved only between two accounts" note are gone. Guests come back
+  later as one finished enhancement.
+- **The removed pieces are kept in `_shelved/guest-module/`** (git-ignored; never committed or
+  pushed): `originals/` has every changed file as it was before, `NOTES.md` says what to bring
+  back.
+- **Types follow the backend:** a player is `{ name }` (no `playerId`, no `kind`), `User` has no
+  `id`, `GET /me` returns `{ user }`, past-games summaries have no `hasMoves`.
+- `SecondaryButton` was removed (only "Play as guest" used it).
+- Tests: the guest tests are removed. 13 older tests still fail: they expect the token in
+  `localStorage`/`sessionStorage` and an `auth` WebSocket message, from before the cookie change
+  (F21); to be fixed with the next frontend work.
+
+## Step F22 — Access and refresh tokens (backend Step 36)
+
+- **Renewal in `api/http.ts`, for every call:** a 401 `TOKEN_EXPIRED` → `POST /auth/refresh`, then
+  the same call again; pages don't know about it. A refresh token works only once, so renewals
+  never overlap: in one tab all calls wait for the same one, across tabs a browser lock (Web
+  Locks) makes them take turns. Refused (401) → the caller logs out as before.
+- The WebSocket closed with 4409 (access token expired) renews too, then reconnects.
+- A login now lasts until 7 days without use.
+- _Alternatives tried first:_ see backend Step 36 (an error asking to reload the page).
+- The login form shows a field problem ("Enter a valid username or email") instead of the
+  general validation message.
+
+## Step F21 — Session in an httpOnly cookie (backend Step 35)
+
+- **Decision (user's call):** no token in page code any more. The backend keeps it in an
+  httpOnly cookie for users and guests; page scripts can't read it (XSS can't steal it).
+- `api()` always calls with `credentials: 'include'` (needed when the backend is on another
+  domain, F20) and no `Authorization` header; every `token` parameter and prop is gone
+  (`games.ts`, pages, `CreateGameForm`, `useGameSocket`).
+- **Session:** on page load `GET /me` decides (200 → user or guest, anything else → nobody).
+  Login/signup/guest set the session from the response. `logout()` shows "nobody" at once and
+  calls `POST /auth/logout` to remove the cookie. Nothing in localStorage/sessionStorage.
+- **WebSocket:** the browser sends the cookie with the connection request; the hook no longer
+  sends `auth` and waits for `authenticated` before `enter_game`. Close code 4408 is gone.
+- **Changed behaviour:** one player per browser (the cookie is shared by all tabs; a guest
+  lasts until the browser closes). Two tabs can no longer be two different guests: test a game
+  alone with a private window or a second browser.
+- Verified in the browser against the backend on another origin (see backend Step 35).
+  Tests not updated yet (after approval).
+
+## Step F20 — Backend on its own domain: `VITE_BACKEND_URL`
+
+- **Decision (user's deployment):** frontend at `chess.kajalcyclestores.com`, backend at
+  `chess-api.kajalcyclestores.com`. The page used to call `/api` and `/ws` on its own address,
+  which only works when one domain serves both.
+- **One build-time setting, `VITE_BACKEND_URL`** (`src/api/backendUrl.ts`): set → HTTP calls go
+  to `<url>/<path>` (no `/api` prefix) and the WebSocket to `wss://<host>/ws`; unset → the old
+  behaviour, so development through the Vite proxy is unchanged. `http.ts` and
+  `useGameSocket.ts` take their URLs from there. `src/vite-env.d.ts` types the variable;
+  `.env.example` documents it.
+- **Backend:** no code change; it allows the frontend's domain with
+  `CORS_ORIGINS=https://chess.kajalcyclestores.com`. Logins use a bearer token, not cookies,
+  so cross-domain calls need nothing else.
+- _Alternative:_ one domain with nginx forwarding `/api` and `/ws` (no frontend change, no
+  CORS). Not chosen: the user wants the API on its own subdomain.
+
 ## Step F19 — `abandoned` removed (backend Step 33)
 
 - No old data to support: the `abandoned` end reason (the old 3-minute inactivity rule) is
@@ -541,14 +644,8 @@ WebSocket; tests check what the user sees and what is sent.
 
 ## Open items
 
-- **Remove the WebSocket event logs later** (debugging/testing in development only):
-  delete `src/game/wsLog.ts` and its `logSent` / `logReceived` / `logEvent` calls and the
-  `error` listener's log in `src/game/useGameSocket.ts`, and the `vi.mock('../game/wsLog.ts')`
-  line in `src/test/setup.ts`. Backend: see its DECISIONS.md.
-
 - Types are copied from the backend; a change there must be copied here by hand.
-- Production routing (reverse proxy vs. backend serving `dist/`) not decided yet.
-- Login token in `localStorage` can be read by any script on the page (XSS risk). Consider an
-  `httpOnly` cookie before going live.
-- One account = one player: to test both sides alone, use a logged-in user in one browser and
-  a guest in a private window (or two guests in two tabs).
+- Production: the API is on its own subdomain (`VITE_BACKEND_URL`, F20); nginx serves `dist/`.
+- One account = one player: to test both sides alone, use two accounts in two browsers (or a
+  normal and a private window).
+- Guest play is shelved (F23): to be redesigned and rebuilt from `_shelved/guest-module/`.

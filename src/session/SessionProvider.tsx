@@ -1,52 +1,33 @@
 /**
- * Keeps track of who is using the app and remembers it between visits.
+ * Keeps track of who is using the app.
  *
- * Where tokens are kept:
- *   user login token → localStorage   (stays logged in after closing the browser; shared by
- *                                       all tabs; valid 7 days)
- *   guest token      → sessionStorage (one guest per tab, so two tabs can play each other;
- *                                       gone when the tab closes; the server forgets guests
- *                                       when it restarts anyway)
+ * The login tokens live in httpOnly cookies that the backend sets on login and signup, and
+ * api/http.ts renews. Page code never sees them (so an XSS bug cannot steal them); the browser
+ * sends them with every backend call. All tabs share them, so the whole browser is one player:
+ * a login lasts until 7 days without use.
  *
- * When the page opens, a saved token is checked with the server (GET /me, which answers for
- * both kinds of token). A token the server rejects (401) is deleted; if the server can't be
- * reached, the token is kept for the next visit.
+ * When the page opens, GET /me says who the cookies belong to. A 401 (no cookies, or an
+ * expired/unknown one) means "nobody"; no answer at all (server down) means "unreachable",
+ * and the page offers to try again rather than showing the login screen.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, ApiError } from '../api/http.ts';
-import type { AuthResult, GuestWithToken, Me } from '../api/types.ts';
+import { api, isSessionRejected } from '../api/http.ts';
+import type { AuthResult } from '../api/types.ts';
 import { SessionContext, type Session, type SessionActions } from './session.ts';
 
-const USER_TOKEN_KEY = 'quickchess.userToken';
-const GUEST_TOKEN_KEY = 'quickchess.guestToken';
-
-/**
- * Who the token in `storage` under `key` belongs to, or undefined if there is none or the
- * server can't confirm it. A rejected token (401) is deleted.
- */
-async function check(storage: Storage, key: string): Promise<Session | undefined> {
-  const token = storage.getItem(key);
-  if (!token) return undefined;
-  try {
-    const me = await api<Me>('GET', '/me', { token });
-    return { ...me, token };
-  } catch (error) {
-    // Expired or unknown (e.g. a guest from before a server restart).
-    if (error instanceof ApiError && error.status === 401) storage.removeItem(key);
-    return undefined;
-  }
-}
-
-/** Who a saved token belongs to (a login first), or 'none' if there is no valid saved token. */
 async function restoreSession(): Promise<Session> {
-  return (
-    (await check(localStorage, USER_TOKEN_KEY)) ??
-    (await check(sessionStorage, GUEST_TOKEN_KEY)) ?? { kind: 'none' }
-  );
+  try {
+    const { user } = await api<AuthResult>('GET', '/me');
+    return { kind: 'user', user };
+  } catch (error) {
+    return isSessionRejected(error) ? { kind: 'none' } : { kind: 'unreachable' };
+  }
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ kind: 'loading' });
+  // Changing it asks GET /me again (see retry).
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,45 +37,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
+  }, [attempt]);
+
+  const login = useCallback(async (login: string, password: string) => {
+    const { user } = await api<AuthResult>('POST', '/auth/login', { body: { login, password } });
+    setSession({ kind: 'user', user });
   }, []);
 
-  const startUserSession = useCallback(({ user, token }: AuthResult) => {
-    localStorage.setItem(USER_TOKEN_KEY, token);
-    sessionStorage.removeItem(GUEST_TOKEN_KEY); // a logged-in user is no longer a guest
-    setSession({ kind: 'user', user, token });
-  }, []);
-
-  const login = useCallback(
-    async (login: string, password: string) => {
-      startUserSession(await api<AuthResult>('POST', '/auth/login', { body: { login, password } }));
-    },
-    [startUserSession],
-  );
-
-  const signup = useCallback(
-    async (username: string, email: string, password: string) => {
-      startUserSession(
-        await api<AuthResult>('POST', '/auth/signup', { body: { username, email, password } }),
-      );
-    },
-    [startUserSession],
-  );
-
-  const playAsGuest = useCallback(async () => {
-    const { token, ...guest } = await api<GuestWithToken>('POST', '/guests');
-    sessionStorage.setItem(GUEST_TOKEN_KEY, token);
-    setSession({ kind: 'guest', guest, token });
+  const signup = useCallback(async (username: string, email: string, password: string) => {
+    const { user } = await api<AuthResult>('POST', '/auth/signup', {
+      body: { username, email, password },
+    });
+    setSession({ kind: 'user', user });
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem(USER_TOKEN_KEY);
-    sessionStorage.removeItem(GUEST_TOKEN_KEY);
     setSession({ kind: 'none' });
+    // Only the backend can remove an httpOnly cookie. If this call fails (server down), the
+    // page still shows "nobody"; the old cookie is replaced by the next login.
+    api<void>('POST', '/auth/logout').catch(() => undefined);
+  }, []);
+
+  const retry = useCallback(() => {
+    setSession({ kind: 'loading' });
+    setAttempt((n) => n + 1);
   }, []);
 
   const value = useMemo<SessionActions>(
-    () => ({ session, login, signup, playAsGuest, logout }),
-    [session, login, signup, playAsGuest, logout],
+    () => ({ session, login, signup, logout, retry }),
+    [session, login, signup, logout, retry],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -3,8 +3,7 @@
  *
  * COPIED from the backend (../QuickChess_Backend; keep in sync by hand):
  *   src/game/types.ts                → game types
- *   src/realtime/protocol.ts         → WebSocket messages
- *   src/services/guests.service.ts   → Guest
+ *   src/websocket/protocol.ts        → WebSocket messages
  *   src/services/auth.service.ts     → User, AuthResult
  * Dates arrive as ISO strings (JSON has no Date type).
  */
@@ -40,14 +39,9 @@ export interface ClockView {
   running: Color | null;
 }
 
-export type PlayerKind = 'guest' | 'user';
-
+/** A player as the backend shows them: the username (ids are never sent). */
 export interface Player {
-  /** The guest's guestId, or the user's account id. */
-  playerId: string;
-  /** "Guest-4821", or the user's username. */
   name: string;
-  kind: PlayerKind;
 }
 
 /** What the creator asks for; 'random' is decided by the server. */
@@ -123,12 +117,6 @@ export interface GameSummary {
   createdAt: string;
 }
 
-/** A player of a saved game (a guest's id is not saved). */
-export interface SavedPlayer {
-  name: string;
-  kind: PlayerKind;
-}
-
 /** A game's result from your side. */
 export type Outcome = 'win' | 'loss' | 'draw';
 
@@ -139,12 +127,10 @@ export type ResultFilter = 'all' | Outcome;
 export interface PastGameSummary {
   gameId: string;
   yourColor: Color;
-  opponent: SavedPlayer;
+  opponent: Player;
   result: GameResult;
   outcome: Outcome;
   movesPlayed: number;
-  /** Moves are saved only when both players had accounts. */
-  hasMoves: boolean;
   endedAt: string;
 }
 
@@ -161,8 +147,8 @@ export interface PastGamesPage {
 /** GET /me/past-games/:id: a saved game with its moves, for the replay. */
 export interface PastGame {
   gameId: string;
-  white: SavedPlayer;
-  black: SavedPlayer;
+  white: Player;
+  black: Player;
   yourColor: Color;
   result: GameResult;
   outcome: Outcome;
@@ -171,7 +157,6 @@ export interface PastGame {
   finalClock: { whiteMs: number; blackMs: number };
   finalFen: string;
   movesPlayed: number;
-  /** Empty when the moves weren't saved (a game against a guest). */
   moves: PlayedMove[];
   rematchOf: string | null;
   createdAt: string;
@@ -190,31 +175,19 @@ export interface PlayerStats {
 /** POST /games and POST /games/:id/join also say which side the caller plays. */
 export type GameWithColor = GameView & { yourColor: Color };
 
-export interface Guest {
-  guestId: string;
-  name: string;
-  createdAt: string;
-}
-
-/** POST /guests: the guest plus its secret token (returned only this once). */
-export type GuestWithToken = Guest & { token: string };
-
-/** An account as the backend returns it (never the password hash). */
+/** An account as the backend returns it (no id, never the password hash). */
 export interface User {
-  id: string;
   username: string;
   email: string;
   createdAt: string;
 }
 
-/** GET /me: who a token belongs to. */
-export type Me = { kind: 'user'; user: User } | { kind: 'guest'; guest: Guest };
-
-/** POST /auth/signup and POST /auth/login. */
+/**
+ * GET /me, POST /auth/signup and POST /auth/login. The login token itself is in the httpOnly
+ * session cookie, which page code cannot read; the browser sends it with every backend call.
+ */
 export interface AuthResult {
   user: User;
-  /** Login token: send as `Authorization: Bearer <token>`. Valid for 7 days. */
-  token: string;
 }
 
 /** The backend's error body for every failed HTTP request. */
@@ -225,7 +198,6 @@ export interface ErrorBody {
 // ── WebSocket messages ───────────────────────────────────────────────────────
 
 export type ClientMessage =
-  | { type: 'auth'; token: string }
   | { type: 'enter_game'; gameId: string }
   | { type: 'move'; gameId: string; from: Square; to: Square; promotion?: PromotionPiece }
   | { type: 'resign'; gameId: string }
@@ -245,6 +217,8 @@ export type ServerMessage =
 /** Close codes the server uses on the WebSocket. */
 export const CLOSE_CODES = {
   SERVER_SHUTDOWN: 1001,
+  /** No session cookie, or it is unknown or expired. */
   AUTH_FAILED: 4401,
-  AUTH_TIMEOUT: 4408,
+  /** The access token has expired: renew the session, then connect again. */
+  TOKEN_EXPIRED: 4409,
 } as const;

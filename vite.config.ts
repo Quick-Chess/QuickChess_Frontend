@@ -15,7 +15,7 @@ export default defineConfig({
     // Vite forwards backend calls to the backend:
     //   /api/games/abc  →  http://localhost:3000/games/abc   (the /api prefix is removed)
     //   /ws             →  ws://localhost:3000/ws           (WebSocket)
-    // In production a reverse proxy or the hosting platform does the same.
+    // In production the page calls the backend's own domain instead (VITE_BACKEND_URL).
     proxy: {
       '/api': {
         target: BACKEND,

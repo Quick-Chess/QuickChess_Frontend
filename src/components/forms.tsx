@@ -48,18 +48,6 @@ export function PrimaryButton({ children, busy, ...button }: ButtonProps) {
   );
 }
 
-export function SecondaryButton({ children, busy, ...button }: ButtonProps) {
-  return (
-    <button
-      {...button}
-      disabled={busy || button.disabled}
-      className="w-full rounded-md border border-stone-500 px-4 py-2 font-semibold text-stone-100 hover:bg-stone-800 disabled:opacity-60"
-    >
-      {children}
-    </button>
-  );
-}
-
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
