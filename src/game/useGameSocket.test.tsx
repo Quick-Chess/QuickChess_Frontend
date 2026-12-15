@@ -4,14 +4,20 @@ import { useGameSocket } from './useGameSocket.ts';
 
 class FakeWebSocket {
   static last: FakeWebSocket | null = null;
-  private listeners = new Map<string, ((event: { data?: unknown; code?: number; reason?: string }) => void)[]>();
+  private listeners = new Map<
+    string,
+    ((event: { data?: unknown; code?: number; reason?: string }) => void)[]
+  >();
   sent: string[] = [];
 
   constructor(_url: string) {
     FakeWebSocket.last = this;
   }
 
-  addEventListener(type: string, cb: (event: { data?: unknown; code?: number; reason?: string }) => void) {
+  addEventListener(
+    type: string,
+    cb: (event: { data?: unknown; code?: number; reason?: string }) => void,
+  ) {
     const list = this.listeners.get(type) ?? [];
     list.push(cb);
     this.listeners.set(type, list);
@@ -33,7 +39,11 @@ class FakeWebSocket {
 function SocketProbe() {
   const { status } = useGameSocket({
     gameId: '23456789',
-    initial: { game: { id: '23456789', status: 'active' } as never, yourColor: 'white', receivedAt: 0 },
+    initial: {
+      game: { id: '23456789', status: 'active' } as never,
+      yourColor: 'white',
+      receivedAt: 0,
+    },
     onAuthFailed: () => {},
   });
   return <div data-testid="status">{status}</div>;

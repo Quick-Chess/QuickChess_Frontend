@@ -110,7 +110,11 @@ export function useGameSocket(options: {
           console.warn('Ignoring malformed socket message', err);
           return;
         }
-        if (!parsed || typeof parsed !== 'object' || typeof (parsed as { type?: unknown }).type !== 'string') {
+        if (
+          !parsed ||
+          typeof parsed !== 'object' ||
+          typeof (parsed as { type?: unknown }).type !== 'string'
+        ) {
           return;
         }
         const message = parsed as ServerMessage;
