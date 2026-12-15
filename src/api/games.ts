@@ -34,7 +34,8 @@ export function cancelGame(gameId: string): Promise<void> {
 }
 
 // Same characters as the backend's game ids (no look-alikes such as 0/O, 1/l/I).
-const GAME_ID = /[23456789A-HJ-NP-Za-km-z]{8}/;
+export const GAME_ID_PATTERN = '[23456789A-HJ-NP-Za-km-z]{8}';
+const GAME_ID = new RegExp(GAME_ID_PATTERN);
 
 /**
  * The game id in what the user typed or pasted: the id itself, or a whole game link

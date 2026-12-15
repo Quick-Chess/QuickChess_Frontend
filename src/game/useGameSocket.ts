@@ -103,7 +103,17 @@ export function useGameSocket(options: {
       // The browser sends the session cookie with the connection request; the server checks
       // it and answers 'authenticated' (below) or closes with 4401.
       socket.addEventListener('message', (event) => {
-        const message = JSON.parse(String(event.data)) as ServerMessage;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(String(event.data));
+        } catch (err) {
+          console.warn('Ignoring malformed socket message', err);
+          return;
+        }
+        if (!parsed || typeof parsed !== 'object' || typeof (parsed as { type?: unknown }).type !== 'string') {
+          return;
+        }
+        const message = parsed as ServerMessage;
         switch (message.type) {
           case 'authenticated':
             retryDelayMs = 1_000;
@@ -122,6 +132,8 @@ export function useGameSocket(options: {
             break;
           case 'error':
             setError({ code: message.code, message: message.message, at: performance.now() });
+            break;
+          default:
             break;
         }
       });
