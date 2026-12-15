@@ -1,1 +1,105 @@
 @import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+/* ── Documentation pages (/docs) ─────────────────────────────────────────────
+   Long-form text: the typography plugin's `prose` styles, tuned to the app's dark stone/amber
+   look. Tables and diagrams are drawn by their own components (Markdown.tsx). */
+
+.doc-prose {
+  --tw-prose-invert-body: var(--color-stone-300);
+  --tw-prose-invert-headings: var(--color-stone-50);
+  --tw-prose-invert-bold: var(--color-stone-100);
+  --tw-prose-invert-links: var(--color-amber-400);
+  --tw-prose-invert-bullets: var(--color-amber-500);
+  --tw-prose-invert-counters: var(--color-stone-500);
+  --tw-prose-invert-hr: var(--color-stone-800);
+  --tw-prose-invert-code: var(--color-amber-200);
+  line-height: 1.75;
+}
+
+.doc-prose h2 {
+  margin-top: 3rem;
+  padding-top: 0.25rem;
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+.doc-prose h3 {
+  margin-top: 2rem;
+  font-size: 1.15rem;
+}
+
+.doc-prose a {
+  text-decoration-color: color-mix(in oklab, var(--color-amber-400) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.doc-prose a:hover {
+  text-decoration-color: var(--color-amber-400);
+}
+
+/* Inline code as a small chip, without the plugin's backticks. */
+.doc-prose :not(pre) > code {
+  border-radius: 0.375rem;
+  background: color-mix(in oklab, var(--color-stone-700) 55%, transparent);
+  padding: 0.125rem 0.375rem;
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
+.doc-prose :not(pre) > code::before,
+.doc-prose :not(pre) > code::after {
+  content: none;
+}
+
+.doc-prose li::marker {
+  color: var(--color-amber-500);
+}
+
+.doc-table th {
+  position: sticky;
+  top: 0;
+  background: var(--color-stone-900);
+  padding: 0.625rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-stone-400);
+  border-bottom: 1px solid var(--color-stone-700);
+}
+
+.doc-table td {
+  padding: 0.625rem 1rem;
+  vertical-align: top;
+  color: var(--color-stone-300);
+  border-bottom: 1px solid var(--color-stone-800);
+}
+
+.doc-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.doc-table tbody tr:hover td {
+  background: color-mix(in oklab, var(--color-stone-800) 40%, transparent);
+}
+
+.doc-table td:first-child {
+  font-weight: 500;
+  color: var(--color-stone-100);
+}
+
+.doc-table code {
+  border-radius: 0.375rem;
+  background: color-mix(in oklab, var(--color-stone-700) 55%, transparent);
+  padding: 0.0625rem 0.3125rem;
+  font-size: 0.85em;
+  color: var(--color-amber-200);
+}
+
+.doc-table a {
+  color: var(--color-amber-400);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import GamePage from './pages/GamePage.tsx';
 import LobbyPage from './pages/LobbyPage.tsx';
@@ -9,6 +10,9 @@ import SignupPage from './pages/SignupPage.tsx';
 import { RequireSession } from './session/RequireSession.tsx';
 import { displayName, useSession } from './session/session.ts';
 
+// The documentation is its own bundle: downloaded only when a docs page is opened.
+const DocsRoute = lazy(() => import('./docs/DocsRoute.tsx'));
+
 /**
  * Screens:
  *   /              log in, link to sign-up                    (logged in → /lobby)
@@ -17,12 +21,16 @@ import { displayName, useSession } from './session/session.ts';
  *   /game/:gameId  the game                                   (needs a login)
  *   /past-games    your finished games, filter + pages        (needs a login)
  *   /past-games/:gameId  replay of one finished game          (needs a login)
+ *   /docs          documentation overview                     (anyone)
+ *   /docs/:slug    one documentation page                     (anyone)
  */
 export default function App() {
+  // The docs use a wider page: navigation, text and "On this page" side by side.
+  const wide = useLocation().pathname.startsWith('/docs');
   return (
     <div className="min-h-screen bg-stone-900 text-stone-100">
       <Header />
-      <main className="mx-auto max-w-5xl p-6">
+      <main className={`mx-auto p-6 ${wide ? 'max-w-7xl' : 'max-w-5xl'}`}>
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -58,10 +66,20 @@ export default function App() {
               </RequireSession>
             }
           />
+          <Route path="/docs" element={<DocsPage />} />
+          <Route path="/docs/:slug" element={<DocsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
     </div>
+  );
+}
+
+function DocsPage() {
+  return (
+    <Suspense fallback={<p className="text-stone-400">Loading documentation…</p>}>
+      <DocsRoute />
+    </Suspense>
   );
 }
 
@@ -107,24 +125,34 @@ function Header() {
           QuickChess
         </Link>
       </div>
-      {name && (
-        <div className="flex items-center gap-4 text-sm">
-          <Link to="/lobby" className="text-stone-300 hover:text-amber-300">
-            Lobby
-          </Link>
-          <Link to="/past-games" className="text-stone-300 hover:text-amber-300">
-            Past games
-          </Link>
-          <span>{name}</span>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="rounded-md border border-stone-600 px-3 py-1 hover:bg-stone-800"
-          >
-            Log out
-          </button>
-        </div>
-      )}
+      <div className="flex items-center gap-4 text-sm">
+        {name && (
+          <>
+            <Link to="/lobby" className="text-stone-300 hover:text-amber-300">
+              Lobby
+            </Link>
+            <Link to="/past-games" className="text-stone-300 hover:text-amber-300">
+              Past games
+            </Link>
+          </>
+        )}
+        {/* For everyone, logged in or not: the docs are public. */}
+        <Link to="/docs" className="text-stone-300 hover:text-amber-300">
+          Docs
+        </Link>
+        {name && (
+          <>
+            <span>{name}</span>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="rounded-md border border-stone-600 px-3 py-1 hover:bg-stone-800"
+            >
+              Log out
+            </button>
+          </>
+        )}
+      </div>
     </header>
   );
 }

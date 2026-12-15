@@ -16,12 +16,16 @@
   },
   "dependencies": {
     "chess.js": "^1.4.0",
+    "mermaid": "^12.4.1",
     "react": "^19.3.1",
     "react-chessboard": "^5.12.4",
     "react-dom": "^19.3.1",
-    "react-router": "^7.18.7"
+    "react-markdown": "^10.1.0",
+    "react-router": "^7.18.7",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
