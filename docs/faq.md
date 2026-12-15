@@ -1,0 +1,98 @@
+# FAQ
+
+Quick answers to common questions. Can't find yours? Check the [User guide](user-guide.md).
+
+## Account
+
+### I forgot my password
+
+Password reset isn't available yet ([planned](https://github.com/subhrajeetDan/QuickChess_Backend/issues/20)).
+Please contact the QuickChess team.
+
+### Can I change my username, email or password?
+
+Not yet. Account settings are [planned](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/13).
+
+### Why was I logged out?
+
+You're logged out after 7 days without visiting, or when you select **Log out**. Log in again;
+your games and record are safe.
+
+### Can two people play on one browser?
+
+No: all tabs share one login. Use two devices, two browsers, or a private window.
+
+## Starting a game
+
+### My friend's link says "No live game with this ID"
+
+The game was cancelled, usually because the creator left the waiting page for more than a
+minute. Create a new game, send the new link, and keep the page open until your friend joins.
+
+### "This game already has two players"
+
+Someone else joined first. Ask for a new link.
+
+### "Too many live games are being played"
+
+The server is at capacity. Wait a few minutes and try again.
+
+### "Enter an 8-character game ID"
+
+Game IDs are exactly 8 characters and never contain `0`, `O`, `o`, `1`, `I` or `l`. Pasting
+the whole link is easiest.
+
+## During a game
+
+### I switched tabs and lost the game
+
+Leaving the game page for more than a minute counts as leaving the game. This stops players
+abandoning games. See [the 60-second rules](game-rules.md#the-60-second-rules).
+
+### "Connection lost. Reconnecting…"
+
+Your connection dropped and QuickChess is reconnecting automatically. You have one minute.
+Reloading the page is safe: you'll return to the same position and clocks.
+
+### My move appeared and then went back
+
+The server didn't accept it, for example because it wasn't your turn or the game had already
+ended. The message above the buttons explains why.
+
+### The board is stuck and I can't move
+
+This can happen if your connection drops just as you move. **Reload the page** to continue the
+game. We're [fixing this](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/1).
+
+### My clock lost a little more time than expected
+
+The time your move takes to reach the server counts against your clock. Slow connections add a
+little on each move.
+
+### Where's the move list?
+
+It appears after the game (**View board**) and in **Past games**. A live move list is
+[planned](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/4).
+
+## After a game
+
+### The Rematch button disappeared
+
+Rematches are available for one minute, and only while both players stay on the page.
+
+### My game isn't in Past games
+
+It appears a few seconds after the game ends. If it's still missing after a minute, it couldn't
+be saved ([known issue](https://github.com/subhrajeetDan/QuickChess_Backend/issues/7)).
+
+### My game ended when the site was updated
+
+Games in progress currently end when the server restarts. We're
+[working on it](https://github.com/subhrajeetDan/QuickChess_Backend/issues/4).
+
+## Sound
+
+### I can't hear anything
+
+Browsers only play sound after you click or tap the page. Also check **Sound on / off** next to
+the game title, and your device volume.

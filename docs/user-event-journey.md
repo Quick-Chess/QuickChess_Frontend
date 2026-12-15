@@ -1,0 +1,390 @@
+# How a game works
+
+Every step and event of one game, from opening the app to the final move, with all the branches.
+
+Message names (`POST /games`, `game_state`, …) are explained in the
+[Technical reference](events-reference.md). Rules behind the timers are in [Game rules](game-rules.md).
+
+**Actors:** **A** = Alice, who creates the game. **B** = Bob, who joins. **FE** = the browser app.
+**API** = the HTTP server. **WS** = the WebSocket server. **GS** = the games service, which holds
+live games in server memory and runs their timers. **DB** = Postgres.
+
+> [!TIP]
+> **In one minute:** you log in → create a game → share the link → your friend joins → White moves within 60 s → you play with 10-minute clocks → the game ends (checkmate, time, resignation, draw, or a player away for 60 s) → it is saved → you can rematch within 60 s → it appears in Past games.
+
+## The whole journey at a glance
+
+```mermaid
+flowchart TD
+    O[Open app] --> S{GET /me}
+    S -- 200 --> L[Lobby]
+    S -- 401 --> LI[Log in / Sign up]
+    S -- no answer --> U[Cannot reach the server<br/>Try again] --> S
+    LI --> L
+    LI -- came from a game link --> G
+    L -- Create game --> G[Game page: waiting]
+    L -- Join by ID / link --> G2[Game page: active]
+    G -- opponent joins --> G2
+    G -- creator leaves / cancels --> X1[Game removed]
+    G2 -- moves --> G2
+    G2 -- an ending --> F[Finished: result panel]
+    F -- Rematch accepted --> G2
+    F -- window closes --> PG[Past games / replay]
+    F -- New game --> L
+```
+
+### Life of a game on the server
+
+```mermaid
+stateDiagram-v2
+    [*] --> waiting: POST /games
+    waiting --> active: POST /games/:id/join (second player)
+    waiting --> [*]: cancelled / creator away 60 s / 4 h cleanup
+    active --> finished: checkmate, resign, timeout, draw, no first move, disconnect
+    finished --> [*]: rematch window ends (60 s, a player leaves, or rematch starts)
+    finished --> active: rematch accepted (a NEW game, colours swapped)
+```
+
+Finished games are saved to the database when they end. After the game leaves server memory,
+it exists only in Past games.
+
+---
+
+## Stage 1 — Opening the app
+
+| #   | Trigger                 | Event                                                                              | Result                                                                                        |
+| --- | ----------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 1.1 | Page loads              | FE shows **Loading…** and calls `GET /me` (cookies sent automatically)             | —                                                                                             |
+| 1.2 | `200 { user }`          | Session = logged in                                                                | Header shows the username, Lobby, Past games, Log out. `/` redirects to `/lobby`              |
+| 1.3 | `401 TOKEN_EXPIRED`     | FE calls `POST /auth/refresh` (one at a time, across tabs), then repeats `GET /me` | Same as 1.2 if the renewal works; otherwise 1.4                                               |
+| 1.4 | `401` (any other)       | Session = nobody                                                                   | Protected pages redirect to **Log in** and remember the address if it was a game link         |
+| 1.5 | No answer / proxy error | Session = unreachable                                                              | "Cannot reach the server. Check your connection and try again." + **Try again** (repeats 1.1) |
+
+**Branches:** the address was a game link (`/game/<id>`) and the user is not logged in → after
+login or sign-up they go **straight to that game** (Stage 4). Any other remembered page
+(Past games, a replay) is ignored: login always lands in the Lobby.
+
+## Stage 2 — Sign up or log in
+
+```mermaid
+sequenceDiagram
+    actor A as Alice
+    participant FE
+    participant API
+    participant DB
+    A->>FE: fills Log in form
+    FE->>API: POST /auth/login {login, password}
+    API->>DB: find user by username or email
+    API->>API: bcrypt compare (same time for "no such user")
+    API->>DB: delete this user's expired logins, then insert a new login row
+    API-->>FE: 200 {user} + Set-Cookie qc_access (15 min), qc_refresh (7 days)
+    FE->>FE: session = user, navigate to returnTo (/lobby or the game link)
+```
+
+| Trigger                         | Server checks / events                                                                       | What the user sees                                  |
+| ------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Sign up submitted               | FE first checks the two passwords match                                                      | "The passwords do not match" (nothing sent)         |
+| `POST /auth/signup`             | Validates username (3–30, no spaces, not an email), email, password (8–72 bytes); lowercases | Field messages from the server (`VALIDATION_ERROR`) |
+|                                 | Username or email exists → `409 USERNAME_TAKEN` / `EMAIL_TAKEN`                              | Message under that field                            |
+|                                 | Success: user row, login row, cookies; log `user signed up`                                  | Lobby (or the invited game)                         |
+| `POST /auth/login`              | Wrong login or password → `401 INVALID_CREDENTIALS` (never says which)                       | "Invalid login or password"                         |
+|                                 | Success: log `user logged in`                                                                | Lobby (or the invited game)                         |
+| Request from a non-allowed site | `403 FORBIDDEN_ORIGIN` (CSRF protection)                                                     | —                                                   |
+
+## Stage 3 — Lobby: create or join
+
+On entering the lobby FE calls `GET /me/games` to show **Your current games** (games waiting or in
+progress; if this call fails the section is simply hidden).
+
+### 3a. Create a game (Alice)
+
+| #    | Trigger                                         | Server events                                                                                                                                        | Result                               |
+| ---- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 3a.1 | Alice picks White/Random/Black, **Create game** | `POST /games {color}`                                                                                                                                | —                                    |
+| 3a.2 | Server at `MAX_LIVE_GAMES`                      | `503 TOO_MANY_LIVE_GAMES`, log `game refused: live game limit reached` (warn)                                                                        | Error under the form                 |
+| 3a.3 | Accepted                                        | GS creates the game: `status = waiting`, random seat if `random`, **creator-away timer = 60 s** starts (until her page connects). Log `game created` | `201` → FE navigates to `/game/<id>` |
+
+### 3b. Join by ID or link (Bob)
+
+| #    | Trigger                    | Events                                                             | Result                                                  |
+| ---- | -------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------- |
+| 3b.1 | Bob pastes an ID or link   | FE extracts the 8-character ID; none found → message, nothing sent | "Enter an 8-character game ID, or paste the game link." |
+| 3b.2 | **Join game**              | `POST /games/<id>/join` (see Stage 5 for what the server does)     | Success → navigate to `/game/<id>`                      |
+| 3b.3 | Game missing               | `404 GAME_NOT_FOUND`                                               | "No live game with this ID."                            |
+| 3b.4 | Both seats taken by others | `409 GAME_FULL`                                                    | "This game already has two players."                    |
+
+**Branches from the lobby:** a session rejected at any call (`401`) → logged out → Log in screen.
+Selecting a line in **Your current games** → Stage 4 for that game.
+
+## Stage 4 — Opening the game page (both players, every time)
+
+Every visit to `/game/<id>` (from the lobby, a shared link, a refresh, a rematch) does the same:
+
+```mermaid
+sequenceDiagram
+    participant FE
+    participant API
+    participant WS
+    participant GS
+    FE->>API: POST /games/<id>/join
+    API->>GS: joinGame (no change if already a player)
+    API-->>FE: 200 {game, yourColor}
+    FE->>FE: show board, open WebSocket
+    FE->>WS: connect /ws (cookies + Origin)
+    WS-->>FE: authenticated {player}
+    FE->>WS: enter_game {gameId}
+    WS->>GS: verify player, put connection in the game's room, sync presence
+    WS-->>FE: game_state {game, yourColor}
+    WS-->>FE: opponent_presence {connected}
+```
+
+| Trigger                               | Events                                                                                                                                                | Result                                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `POST …/join` → `404 GAME_NOT_FOUND`  | FE asks `GET /me/past-games/<id>`                                                                                                                     | Saved game of yours → redirected to its **replay**; otherwise "No live game with this ID." |
+| `POST …/join` → `409 GAME_FULL`       | —                                                                                                                                                     | "This game already has two players."                                                       |
+| `POST …/join` → `401`                 | Logged out                                                                                                                                            | Log in screen; after login, back to this game                                              |
+| WebSocket refused by origin           | HTTP 403 on connect                                                                                                                                   | Reconnecting… (retries)                                                                    |
+| WS closes `4401`                      | Session rejected                                                                                                                                      | Logged out → Log in                                                                        |
+| WS closes `4409`                      | Access token expired: FE renews (`POST /auth/refresh`) then reconnects                                                                                | Brief "Reconnecting…"                                                                      |
+| `enter_game` for a game you're not in | `error NOT_A_PLAYER`                                                                                                                                  | Error message                                                                              |
+| Presence sync on entering             | Waiting game: creator-away timer cancelled. Active game: that player's disconnect timer cancelled; opponent gets `opponent_presence {connected:true}` | Green dot by the opponent's name                                                           |
+
+## Stage 5 — Waiting for an opponent (Alice)
+
+Alice sees "Waiting for an opponent. Send them the link.", **Copy link**, and an empty top bar
+("waiting for opponent…").
+
+| Trigger                                        | Events                                                                                                                     | Result                                                                           |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **Copy link**                                  | Clipboard write; if blocked, the link is shown in a box                                                                    | "Link copied"                                                                    |
+| Alice switches to another app/tab              | Nothing: the hidden-page rule applies only during an active game                                                           | Game keeps waiting                                                               |
+| Alice uses Back / a menu link                  | FE blocks the navigation and asks                                                                                          | **Stay and wait** or **Cancel game and leave**                                   |
+| **Cancel game and leave**                      | `DELETE /games/<id>` → game removed, link dead                                                                             | Leaves. (`404` → leaves anyway; `409 GAME_NOT_WAITING` → Bob just joined, stays) |
+| Alice closes the tab / reloads / loses network | WS closes → creator-away timer **60 s** starts                                                                             | Back within 60 s → timer cancelled                                               |
+| Creator-away timer fires                       | GS removes the game (log `waiting game removed: creator away`). Nobody is told                                             | Link → `404 GAME_NOT_FOUND`                                                      |
+| Still waiting after 4 hours                    | 4-hourly cleanup removes it                                                                                                | Same                                                                             |
+| **Bob joins** (`POST /games/<id>/join`)        | GS seats Bob, `status = active`, `startedAt` set, **first-move timer 60 s** starts, log `game joined`, emits a game update | See Stage 6                                                                      |
+
+## Stage 6 — Game starts
+
+When Bob's join is accepted the server emits one game update:
+
+1. **Presence sync**: Bob has not opened his WebSocket yet, so **his disconnect timer (60 s)**
+   starts; Alice is connected.
+2. Alice receives `game_state` (`status: active`) → **start sound**, Bob's name appears, status
+   line "White to move" / "Your move", first-move notice "Make your first move within 60 s, or
+   you lose."
+3. Bob's page connects (Stage 4) → his disconnect timer is cancelled; Alice gets
+   `opponent_presence {connected: true}`.
+
+**Branches:**
+
+| Trigger                            | Events                                                         | Result                                       |
+| ---------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
+| White doesn't move within 60 s     | First-move timer fires → game ends `no_first_move`, Black wins | Stage 9                                      |
+| Bob never opens the game page      | His disconnect timer fires after 60 s → `disconnected`         | Stage 9, Alice wins                          |
+| Draw offered before the first move | `error DRAW_TOO_EARLY` (FE also disables the button)           | "A draw can be offered after the first move" |
+
+## Stage 7 — Playing moves (the main loop)
+
+```mermaid
+sequenceDiagram
+    actor A as Alice (to move)
+    participant FEA as Alice's FE
+    participant WS
+    participant GS
+    participant FEB as Bob's FE
+    A->>FEA: drag e2→e4 (or click-click)
+    FEA->>FEA: legal per chess.js? promotion? → show the move at once (pending)
+    FEA->>WS: move {gameId, from, to, promotion?}
+    WS->>GS: makeMove
+    GS->>GS: deadlines passed? player? active? your turn? legal?
+    GS->>GS: update position, cancel draw offer, switch clocks, record move + clock, cancel first-move timer, check endings, reschedule timer
+    GS-->>WS: game updated
+    WS-->>FEA: game_state
+    WS-->>FEB: game_state
+    FEA->>FEA: replace pending with server position, sound
+    FEB->>FEB: new position, move/capture/check sound, Bob's clock starts
+```
+
+**What the server checks, in order** (the first failure is sent back as `error` to the sender
+only):
+
+| Check                                                   | Failure code                      | What the player sees                                      |
+| ------------------------------------------------------- | --------------------------------- | --------------------------------------------------------- |
+| A deadline already passed (clock, etc.)                 | game ends first, then `GAME_OVER` | Result panel                                              |
+| Game exists                                             | `GAME_NOT_FOUND`                  | "This game is no longer live (the rematch time is over)." |
+| You play in it                                          | `NOT_A_PLAYER`                    | Server message                                            |
+| Game has started / not finished                         | `GAME_NOT_ACTIVE` / `GAME_OVER`   | "…waiting for an opponent." / "The game is over."         |
+| It is your turn                                         | `NOT_YOUR_TURN`                   | "It's your opponent's turn."                              |
+| The move is legal (and has a promotion piece if needed) | `ILLEGAL_MOVE`                    | e.g. "e2-e5 is not a legal move"                          |
+
+On a refusal the pending move is dropped and the board shows the server's position again.
+
+**Effects of an accepted move:**
+
+- **Clocks:** the first move of the game starts Black's clock and costs White nothing. Every later
+  move stops the mover's clock and starts the opponent's.
+- **Draw offer:** any open offer is cancelled.
+- **Endings checked automatically:** checkmate, stalemate, insufficient material, threefold
+  repetition, 50-move rule → Stage 9.
+- **Timer:** the game's single timer is set to the earliest of: the running clock reaching zero,
+  any disconnect deadline.
+- **Sounds (both players):** capture → knock; gives check → check chime; otherwise a move click.
+  The checked king glows red and the player in check reads "Check! Your king is attacked."
+- **Clock display:** the running clock counts down every 100 ms, turns red below 30 s, and shows
+  tenths below 10 s.
+
+## Stage 8 — Events that can happen at any time during play
+
+### Draw offer
+
+```mermaid
+sequenceDiagram
+    participant FEA as Alice's FE
+    participant GS
+    participant FEB as Bob's FE
+    FEA->>GS: offer_draw
+    GS-->>FEA: game_state (drawOffer = white): "You offered a draw. Waiting…"
+    GS-->>FEB: game_state: "Your opponent offers a draw." [Accept] [Decline]
+    alt Bob accepts (or offers back)
+        FEB->>GS: accept_draw
+        GS-->>FEA: finished, draw_agreed
+        GS-->>FEB: finished, draw_agreed
+    else Bob declines
+        FEB->>GS: decline_draw
+        GS-->>FEA: game_state (drawOffer = null)
+    else Either player moves
+        GS-->>FEA: game_state (drawOffer = null)
+    end
+```
+
+Errors: `DRAW_ALREADY_OFFERED` (you already have an open offer), `NO_DRAW_OFFER` (nothing to
+answer). While Bob is answering an offer, his Resign button is hidden.
+
+### Resign
+
+**Resign** → confirm **Yes, resign** → `resign` → the game ends `resignation`, the opponent wins
+→ Stage 9. **No** closes the question; nothing is sent.
+
+### Leaving, hiding the page, losing the connection
+
+| Trigger (during an active game)        | Browser events                                 | Server events                                                                                                                   | Both players see                                                                                                                            |
+| -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page hidden (other tab, app minimised) | FE closes its WebSocket on purpose (code 1000) | Last connection gone → **disconnect timer 60 s**; opponent gets `opponent_presence false` and a `game_state` with the countdown | Away player: "Connection lost… If you're not back within 1 minute, you lose." Opponent: "Black disconnected. Waiting… (59 s)" + alert sound |
+| Page visible again                     | FE reconnects at once (Stage 4)                | Timer cancelled, `opponent_presence true`, new `game_state`                                                                     | Notices disappear                                                                                                                           |
+| Tab closed / reload                    | Socket closes                                  | Same as hidden; a reload reconnects within a second or two                                                                      | Same                                                                                                                                        |
+| Network lost (no goodbye)              | FE retries after 1, 2, 4, 8, 10, 10… s         | Heartbeat ping every 10 s; no answer to the previous ping → connection terminated (noticed in 10–20 s) → timer starts           | Same                                                                                                                                        |
+| Server restarts (deploy)               | Socket closes with 1001; FE retries            | **All live games are lost** (in memory)                                                                                         | After reconnect: "No live game with this ID"                                                                                                |
+| A second tab of the same player        | A second connection in the room                | Presence counts the player, not tabs: nothing changes until the last tab closes                                                 | —                                                                                                                                           |
+| Disconnect timer fires                 | —                                              | Game ends `disconnected`, the away player loses                                                                                 | Stage 9                                                                                                                                     |
+
+The away player's **clock keeps running**; if it reaches zero first, the result is `timeout`.
+
+### Leaving with in-app navigation
+
+Back, Lobby, Past games, Log out or the logo during an active game navigate away **without a
+warning** and close the connection, which starts the 60 s disconnect timer
+([Frontend #2](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/2)).
+
+### Session expiry during play
+
+The access token lasts 15 minutes, but an **open** WebSocket is not re-checked
+([Backend #2](https://github.com/subhrajeetDan/QuickChess_Backend/issues/2)). When the socket reconnects
+with an expired token, the server closes it with `4409`; FE renews the session and reconnects.
+If renewal fails with `401`, the player is logged out (and will lose by disconnect after 60 s).
+
+## Stage 9 — The game ends
+
+Any of these finishes the game (full table in [Game rules](game-rules.md#how-a-game-ends)):
+
+| Trigger                                                             | Source                       | `result`                                               |
+| ------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------ |
+| Move gives checkmate                                                | `move`                       | mover wins, `checkmate`                                |
+| Move gives stalemate / insufficient material / threefold / 50 moves | `move`                       | draw with that reason                                  |
+| Resign confirmed                                                    | `resign`                     | opponent wins, `resignation`                           |
+| Draw accepted, or offered back                                      | `accept_draw` / `offer_draw` | draw, `draw_agreed`                                    |
+| Running clock reaches zero                                          | game timer                   | opponent wins, `timeout` (draw if opponent can't mate) |
+| White's opening move not made in 60 s                               | game timer                   | Black wins, `no_first_move`                            |
+| A player away for 60 s                                              | game timer                   | opponent wins, `disconnected`                          |
+
+Deadlines are also checked whenever any action or lobby list arrives, so a result is never late
+even if the timer is a few milliseconds behind. If several deadlines passed, the earliest wins.
+
+**Server events when a game finishes:**
+
+1. `status = finished`, `result` and `endedAt` set, clocks stopped, offers and deadlines cleared,
+   timer cancelled, log `game ended`.
+2. **Saved to the database in the background**: the game row and every move (with the clock after
+   it). Log `game saved` (or `could not save finished game` on error; not retried —
+   [Backend #7](https://github.com/subhrajeetDan/QuickChess_Backend/issues/7)).
+3. **Rematch window: 60 s timer starts.**
+4. `game_state` sent to both players. If a player was already gone (for example lost by
+   disconnecting), the rematch window closes at once.
+
+**What players see:** a result panel over the board (**You won / You lost / Draw** + reason),
+the win/lose/draw sound, and **confetti for the winner** (only if the game ended while the page was
+open). Buttons: **⟳ Rematch**, **View board**, **New game**.
+
+## Stage 10 — After the game
+
+```mermaid
+sequenceDiagram
+    participant FEA as Alice's FE
+    participant GS
+    participant FEB as Bob's FE
+    FEA->>GS: offer_rematch
+    GS-->>FEA: "Rematch offered. Waiting for your opponent…"
+    GS-->>FEB: "Your opponent wants a rematch." [Accept] [Decline] + sound
+    alt Bob accepts (or offers too)
+        FEB->>GS: accept_rematch
+        GS->>GS: new game: same players, colours swapped, already active, first-move timer 60 s
+        GS->>GS: old game removed (no limit check: it reuses the old slot)
+        GS-->>FEA: last game_state (nextGameId, closed)
+        GS-->>FEB: last game_state (nextGameId, closed)
+        FEA->>FEA: navigate /game/<new id> → Stage 4
+        FEB->>FEB: navigate /game/<new id> → Stage 4
+    else Bob declines
+        FEB->>GS: decline_rematch
+        GS-->>FEA: "Your opponent declined the rematch." (may offer again)
+    end
+```
+
+| Trigger                                  | Events                                                              | Result                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **View board**                           | Panel closes; local replay of the moves                             | Step with ⏮ ◀ ▶ ⏭ or ← → Home End; Rematch + New game form beside the board |
+| **New game** / leave the page            | Socket closes → the rematch window closes for **both**              | Opponent's Rematch button disappears                                        |
+| 60 s pass                                | Rematch timer → last `game_state` with `closed: true`, game removed | Rematch button disappears                                                   |
+| A late click after the window            | `error GAME_NOT_FOUND`                                              | "This game is no longer live (the rematch time is over)."                   |
+| Reopening the finished game's link later | `404` on join → saved game found                                    | Redirected to its replay                                                    |
+
+## Stage 11 — Past games and replay
+
+| Trigger                | Events                                              | Result                                                                   |
+| ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
+| Open **Past games**    | `GET /me/stats`, `GET /me/past-games?result&page`   | Record (played / won / lost / drawn) and 20 games per page, newest first |
+| Filter / change page   | Address updates (`?result=win&page=2`), new request | Back/reload keep the filter                                              |
+| Select a game          | `GET /me/past-games/<id>`                           | Replay with moves and both clocks after each move                        |
+| Someone else's game id | `404 GAME_NOT_FOUND`                                | "This game is not in your past games."                                   |
+
+## Stage 12 — Log out
+
+**Log out** → session cleared in the page at once → `POST /auth/logout` (deletes this browser's
+login row, removes the cookies; if the server is unreachable the page still shows logged out) →
+Log in screen. The next login lands in the Lobby. Other devices stay logged in.
+
+---
+
+## Event catalogue by source
+
+A compact list of everything that can change a game, and where it comes from.
+
+| Source                   | Events                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Player via HTTP          | sign up, log in, refresh, log out, create game, join game, cancel waiting game, lists and replay                                  |
+| Player via WebSocket     | `enter_game`, `move`, `resign`, `offer_draw`, `accept_draw`, `decline_draw`, `offer_rematch`, `accept_rematch`, `decline_rematch` |
+| Browser lifecycle        | page hidden/visible, tab closed, reload, network lost, retry/backoff, token renewal                                               |
+| Server timers (per game) | creator away (60 s), first move (60 s), disconnect (60 s per player), clock reaches zero                                          |
+| Server timers (global)   | rematch window (60 s per finished game), waiting-game cleanup (every 4 h), heartbeat ping (10 s)                                  |
+| Server lifecycle         | startup (DB check), graceful shutdown (close sockets 1001, wait for game saves), crash                                            |
+| Server → browser         | `authenticated`, `game_state`, `opponent_presence`, `error`, close codes 4401 / 4409 / 1001                                       |
