@@ -5,6 +5,7 @@
  */
 import { createContext, useContext } from 'react';
 import { useLocation } from 'react-router';
+import { GAME_ID_PATTERN } from '../api/games.ts';
 import type { User } from '../api/types.ts';
 
 export type Session =
@@ -41,7 +42,7 @@ export interface ReturnTo {
   from?: string;
 }
 
-const GAME_PATH = /^\/game\/([A-Za-z0-9]+)$/;
+const GAME_PATH = new RegExp(`^/game/(${GAME_ID_PATTERN})$`);
 
 /**
  * Where to go after logging in or signing up: a shared game link
