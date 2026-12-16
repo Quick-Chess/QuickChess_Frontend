@@ -242,17 +242,19 @@ QuickChess runs in production at:
 
 ## Continuous integration
 
-Every pull request runs **one workflow, PR checks**. **Nothing runs until the pull request has the `READY_FOR_REVIEW` label**; then all seven checks run, and **all must pass** to merge into `main`:
+Every pull request runs **one workflow, PR checks**. **Nothing runs until the pull request has the `READY_FOR_REVIEW` label**; then all nine checks run, and **all must pass** to merge into `main`:
 
-| Check                   | What it verifies                                                                                                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ready for review        | The pull request has the `READY_FOR_REVIEW` label. Without it, this fails within seconds and nothing else runs                                                                                |
-| Issue checks            | The description closes an issue (`Closes #12`), it's assigned to the PR's author, and its Status is **In Code Review** on the [project board](https://github.com/orgs/Quick-Chess/projects/3) |
-| Type check (TypeScript) | `npm run typecheck`                                                                                                                                                                           |
-| Lint (oxlint)           | `npm run lint`                                                                                                                                                                                |
-| Formatting (Prettier)   | `npm run format:check`                                                                                                                                                                        |
-| Unit tests (Vitest)     | `npm test`                                                                                                                                                                                    |
-| Production build        | `npm run build`                                                                                                                                                                               |
+| Check                        | What it verifies                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Ready for review             | The pull request has the `READY_FOR_REVIEW` label. Without it, this fails within seconds and nothing else runs   |
+| Linked issue                 | The description closes an issue, for example `Closes #12`                                                        |
+| Issue assigned to PR author  | That issue is assigned to the pull request's author                                                              |
+| Issue status: In Code Review | That issue's Status is **In Code Review** on the [project board](https://github.com/orgs/Quick-Chess/projects/3) |
+| Type check (TypeScript)      | `npm run typecheck`                                                                                              |
+| Lint (oxlint)                | `npm run lint`                                                                                                   |
+| Formatting (Prettier)        | `npm run format:check`                                                                                           |
+| Unit tests (Vitest)          | `npm test`                                                                                                       |
+| Production build             | `npm run build`                                                                                                  |
 
 **Main build** also builds `main` after every merge.
 
