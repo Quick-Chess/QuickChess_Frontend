@@ -1,11 +1,11 @@
 # Product requirements (PRD)
 
-| Field        | Value                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Product      | QuickChess, real-time online chess                                                                                                                            |
-| Status       | v1 live (friend games); v1.1 hardening; v2 bots planned                                                                                                       |
-| Last updated | 15 December 2026                                                                                                                                              |
-| Tracking     | [Backend issues](https://github.com/subhrajeetDan/QuickChess_Backend/issues) · [Frontend issues](https://github.com/subhrajeetDan/QuickChess_Frontend/issues) |
+| Field        | Value                                                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product      | QuickChess, real-time online chess                                                                                                                        |
+| Status       | v1 live (friend games); v1.1 hardening; v2 bots planned                                                                                                   |
+| Last updated | 15 December 2026                                                                                                                                          |
+| Tracking     | [Backend issues](https://github.com/Quick-Chess/QuickChess_Backend/issues) · [Frontend issues](https://github.com/Quick-Chess/QuickChess_Frontend/issues) |
 
 > [!TIP]
 > **In short:** QuickChess is the fastest way to start a fair, timed chess game with a friend. v1 is live; v1.1 makes it robust; v2 adds play against the computer; v3 adds account features, ratings and matchmaking.
@@ -94,41 +94,41 @@ Priority: **P0** must have for launch quality, **P1** should have, **P2** nice t
 
 ### 6.3 Playing
 
-| ID    | Requirement                                                      | Priority | Status                                                                            |
-| ----- | ---------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------- |
-| PL-1  | Server validates every move; illegal moves refused with a reason | P0       | ✅                                                                                |
-| PL-2  | Server-authoritative clocks; display corrected on every update   | P0       | ✅                                                                                |
-| PL-3  | All standard endings detected automatically                      | P0       | ✅                                                                                |
-| PL-4  | Opponent presence and 60 s reconnect window                      | P0       | ✅                                                                                |
-| PL-5  | A move made during a connection drop never blocks the player     | P0       | 🟡 ([Frontend #1](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/1)) |
-| PL-6  | Warn before leaving an active game                               | P0       | ⬜                                                                                |
-| PL-7  | Live move list (SAN) during play                                 | P1       | ⬜                                                                                |
-| PL-8  | Lag compensation for clocks                                      | P1       | ⬜                                                                                |
-| PL-9  | Throttle repeated draw offers                                    | P2       | ⬜                                                                                |
-| PL-10 | Premoves, low-time warning sound                                 | P2       | ⬜                                                                                |
+| ID    | Requirement                                                      | Priority | Status                                                                          |
+| ----- | ---------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------- |
+| PL-1  | Server validates every move; illegal moves refused with a reason | P0       | ✅                                                                              |
+| PL-2  | Server-authoritative clocks; display corrected on every update   | P0       | ✅                                                                              |
+| PL-3  | All standard endings detected automatically                      | P0       | ✅                                                                              |
+| PL-4  | Opponent presence and 60 s reconnect window                      | P0       | ✅                                                                              |
+| PL-5  | A move made during a connection drop never blocks the player     | P0       | 🟡 ([Frontend #1](https://github.com/Quick-Chess/QuickChess_Frontend/issues/1)) |
+| PL-6  | Warn before leaving an active game                               | P0       | ⬜                                                                              |
+| PL-7  | Live move list (SAN) during play                                 | P1       | ⬜                                                                              |
+| PL-8  | Lag compensation for clocks                                      | P1       | ⬜                                                                              |
+| PL-9  | Throttle repeated draw offers                                    | P2       | ⬜                                                                              |
+| PL-10 | Premoves, low-time warning sound                                 | P2       | ⬜                                                                              |
 
 ### 6.4 After the game
 
-| ID   | Requirement                                                        | Priority | Status                                                                                    |
-| ---- | ------------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------- |
-| AF-1 | Result panel with reason; rematch within 60 s with colours swapped | P0       | ✅                                                                                        |
-| AF-2 | Every finished game saved with moves and clocks                    | P0       | 🟡 (no retry: [Backend #7](https://github.com/subhrajeetDan/QuickChess_Backend/issues/7)) |
-| AF-3 | Past games list, filters, record, replay                           | P0       | ✅                                                                                        |
-| AF-4 | Download a game as PGN                                             | P1       | ⬜                                                                                        |
+| ID   | Requirement                                                        | Priority | Status                                                                                  |
+| ---- | ------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------- |
+| AF-1 | Result panel with reason; rematch within 60 s with colours swapped | P0       | ✅                                                                                      |
+| AF-2 | Every finished game saved with moves and clocks                    | P0       | 🟡 (no retry: [Backend #7](https://github.com/Quick-Chess/QuickChess_Backend/issues/7)) |
+| AF-3 | Past games list, filters, record, replay                           | P0       | ✅                                                                                      |
+| AF-4 | Download a game as PGN                                             | P1       | ⬜                                                                                      |
 
 ## 7. Non-functional requirements
 
-| ID   | Requirement                                                                                   | Status                                                                                      |
-| ---- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| NF-1 | **Fairness:** no client can change the position, clocks or result                             | ✅                                                                                          |
-| NF-2 | **Latency:** a move reaches the opponent in < 200 ms (same region), server handling < 5 ms    | 🟡 (long games: [Backend #3](https://github.com/subhrajeetDan/QuickChess_Backend/issues/3)) |
-| NF-3 | **Resilience:** one client cannot degrade other games (rate limits, bounded work per message) | ⬜                                                                                          |
-| NF-4 | **Durability:** a deploy or crash does not end live games                                     | ⬜ ([Backend #4](https://github.com/subhrajeetDan/QuickChess_Backend/issues/4))             |
-| NF-5 | **Security:** OWASP top 10 covered; CSRF and XSS protections; secrets only in the environment | 🟡                                                                                          |
-| NF-6 | **Privacy:** documented data, retention periods, deletion on request                          | 🟡 ([Your data](privacy-and-data.md))                                                       |
-| NF-7 | **Accessibility:** WCAG 2.1 AA for all pages; keyboard play                                   | 🟡                                                                                          |
-| NF-8 | **Observability:** logs, health checks, alerts on errors and capacity                         | 🟡 (no alerts)                                                                              |
-| NF-9 | **Quality:** automated tests for rules, API and UI; SQL tested against a real database        | 🟡                                                                                          |
+| ID   | Requirement                                                                                   | Status                                                                                    |
+| ---- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| NF-1 | **Fairness:** no client can change the position, clocks or result                             | ✅                                                                                        |
+| NF-2 | **Latency:** a move reaches the opponent in < 200 ms (same region), server handling < 5 ms    | 🟡 (long games: [Backend #3](https://github.com/Quick-Chess/QuickChess_Backend/issues/3)) |
+| NF-3 | **Resilience:** one client cannot degrade other games (rate limits, bounded work per message) | ⬜                                                                                        |
+| NF-4 | **Durability:** a deploy or crash does not end live games                                     | ⬜ ([Backend #4](https://github.com/Quick-Chess/QuickChess_Backend/issues/4))             |
+| NF-5 | **Security:** OWASP top 10 covered; CSRF and XSS protections; secrets only in the environment | 🟡                                                                                        |
+| NF-6 | **Privacy:** documented data, retention periods, deletion on request                          | 🟡 ([Your data](privacy-and-data.md))                                                     |
+| NF-7 | **Accessibility:** WCAG 2.1 AA for all pages; keyboard play                                   | 🟡                                                                                        |
+| NF-8 | **Observability:** logs, health checks, alerts on errors and capacity                         | 🟡 (no alerts)                                                                            |
+| NF-9 | **Quality:** automated tests for rules, API and UI; SQL tested against a real database        | 🟡                                                                                        |
 
 ## 8. Roadmap
 
@@ -144,7 +144,7 @@ concurrent games and one abusive client keeps every move under 200 ms.
 
 ### Phase 2 — Play against a bot (v2)
 
-Milestone **v2 — Play vs computer** (target March 2027): [Backend #16](https://github.com/subhrajeetDan/QuickChess_Backend/issues/16), [Frontend #9](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/9). Time controls (GM-6) move into this phase because bot games use them.
+Milestone **v2 — Play vs computer** (target March 2027): [Backend #16](https://github.com/Quick-Chess/QuickChess_Backend/issues/16), [Frontend #9](https://github.com/Quick-Chess/QuickChess_Frontend/issues/9). Time controls (GM-6) move into this phase because bot games use them.
 
 **User story:** _As a player with no friend online, I want to start a game against the computer at
 a strength I choose, so I can play or practise any time._

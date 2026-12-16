@@ -22,7 +22,7 @@ import {
 } from './registry.ts';
 
 /** Where readers report a problem: a new issue in the frontend repository. */
-const REPORT_URL = 'https://github.com/subhrajeetDan/QuickChess_Frontend/issues/new';
+const REPORT_URL = 'https://github.com/Quick-Chess/QuickChess_Frontend/issues/new';
 
 const GROUP_ORDER: DocGroup[] = ['players', 'team'];
 

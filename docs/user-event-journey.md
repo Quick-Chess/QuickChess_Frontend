@@ -285,12 +285,12 @@ The away player's **clock keeps running**; if it reaches zero first, the result 
 
 Back, Lobby, Past games, Log out or the logo during an active game navigate away **without a
 warning** and close the connection, which starts the 60 s disconnect timer
-([Frontend #2](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/2)).
+([Frontend #2](https://github.com/Quick-Chess/QuickChess_Frontend/issues/2)).
 
 ### Session expiry during play
 
 The access token lasts 15 minutes, but an **open** WebSocket is not re-checked
-([Backend #2](https://github.com/subhrajeetDan/QuickChess_Backend/issues/2)). When the socket reconnects
+([Backend #2](https://github.com/Quick-Chess/QuickChess_Backend/issues/2)). When the socket reconnects
 with an expired token, the server closes it with `4409`; FE renews the session and reconnects.
 If renewal fails with `401`, the player is logged out (and will lose by disconnect after 60 s).
 
@@ -317,7 +317,7 @@ even if the timer is a few milliseconds behind. If several deadlines passed, the
    timer cancelled, log `game ended`.
 2. **Saved to the database in the background**: the game row and every move (with the clock after
    it). Log `game saved` (or `could not save finished game` on error; not retried —
-   [Backend #7](https://github.com/subhrajeetDan/QuickChess_Backend/issues/7)).
+   [Backend #7](https://github.com/Quick-Chess/QuickChess_Backend/issues/7)).
 3. **Rematch window: 60 s timer starts.**
 4. `game_state` sent to both players. If a player was already gone (for example lost by
    disconnecting), the rematch window closes at once.

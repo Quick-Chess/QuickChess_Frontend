@@ -6,12 +6,12 @@ Quick answers to common questions. Can't find yours? Check the [User guide](user
 
 ### I forgot my password
 
-Password reset isn't available yet ([planned](https://github.com/subhrajeetDan/QuickChess_Backend/issues/20)).
+Password reset isn't available yet ([planned](https://github.com/Quick-Chess/QuickChess_Backend/issues/20)).
 Please contact the QuickChess team.
 
 ### Can I change my username, email or password?
 
-Not yet. Account settings are [planned](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/13).
+Not yet. Account settings are [planned](https://github.com/Quick-Chess/QuickChess_Frontend/issues/13).
 
 ### Why was I logged out?
 
@@ -62,7 +62,7 @@ ended. The message above the buttons explains why.
 ### The board is stuck and I can't move
 
 This can happen if your connection drops just as you move. **Reload the page** to continue the
-game. We're [fixing this](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/1).
+game. We're [fixing this](https://github.com/Quick-Chess/QuickChess_Frontend/issues/1).
 
 ### My clock lost a little more time than expected
 
@@ -72,7 +72,7 @@ little on each move.
 ### Where's the move list?
 
 It appears after the game (**View board**) and in **Past games**. A live move list is
-[planned](https://github.com/subhrajeetDan/QuickChess_Frontend/issues/4).
+[planned](https://github.com/Quick-Chess/QuickChess_Frontend/issues/4).
 
 ## After a game
 
@@ -83,12 +83,12 @@ Rematches are available for one minute, and only while both players stay on the 
 ### My game isn't in Past games
 
 It appears a few seconds after the game ends. If it's still missing after a minute, it couldn't
-be saved ([known issue](https://github.com/subhrajeetDan/QuickChess_Backend/issues/7)).
+be saved ([known issue](https://github.com/Quick-Chess/QuickChess_Backend/issues/7)).
 
 ### My game ended when the site was updated
 
 Games in progress currently end when the server restarts. We're
-[working on it](https://github.com/subhrajeetDan/QuickChess_Backend/issues/4).
+[working on it](https://github.com/Quick-Chess/QuickChess_Backend/issues/4).
 
 ## Sound
 
