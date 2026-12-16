@@ -8,13 +8,13 @@ What QuickChess stores about you, who can see it, and how long it's kept.
 
 ## What we store
 
-| Data                  | What it includes                                              | Who can see it                              | Kept for                                                                                   |
-| --------------------- | ------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **Account**           | Username, email, password (encrypted one-way, never readable) | You; opponents see your username            | Until your account is deleted                                                              |
-| **Logins**            | One record per browser you're logged in on                    | Nobody                                      | 7 days after last use, or until you log out                                                |
-| **Finished games**    | Players, result, every move with clock times                  | You and your opponent                       | Kept for your history                                                                      |
-| **Games in progress** | The same, held temporarily on the server                      | Both players, and anyone with the game link | Until the game ends                                                                        |
-| **Server logs**       | Pages and actions requested, username, network address        | QuickChess administrators                   | Retention period [being set](https://github.com/subhrajeetDan/QuickChess_Backend/issues/9) |
+| Data                  | What it includes                                              | Who can see it                              | Kept for                                                                                 |
+| --------------------- | ------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Account**           | Username, email, password (encrypted one-way, never readable) | You; opponents see your username            | Until your account is deleted                                                            |
+| **Logins**            | One record per browser you're logged in on                    | Nobody                                      | 7 days after last use, or until you log out                                              |
+| **Finished games**    | Players, result, every move with clock times                  | You and your opponent                       | Kept for your history                                                                    |
+| **Games in progress** | The same, held temporarily on the server                      | Both players, and anyone with the game link | Until the game ends                                                                      |
+| **Server logs**       | Pages and actions requested, username, network address        | QuickChess administrators                   | Retention period [being set](https://github.com/Quick-Chess/QuickChess_Backend/issues/9) |
 
 ## Cookies
 
@@ -39,7 +39,7 @@ There are no advertising or analytics cookies.
 
 - **Log out** to end your login on a browser.
 - **Delete your account or get a copy of your data:** contact the QuickChess team. Doing this
-  yourself in the app is [planned](https://github.com/subhrajeetDan/QuickChess_Backend/issues/17).
+  yourself in the app is [planned](https://github.com/Quick-Chess/QuickChess_Backend/issues/17).
   When an account is deleted, its games stay in the opponent's history under the old username.
 
 ---

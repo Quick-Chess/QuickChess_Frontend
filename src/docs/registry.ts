@@ -41,8 +41,7 @@ export const GROUPS: Record<DocGroup, { title: string; description: string }> = 
 };
 
 /** Where the Markdown files live, for the "Edit this page" link. */
-export const DOCS_SOURCE_URL =
-  'https://github.com/subhrajeetDan/QuickChess_Frontend/blob/main/docs';
+export const DOCS_SOURCE_URL = 'https://github.com/Quick-Chess/QuickChess_Frontend/blob/main/docs';
 
 /** Last time the documents were reviewed against the code. */
 export const DOCS_UPDATED = '15 December 2026';

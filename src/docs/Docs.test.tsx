@@ -56,7 +56,7 @@ describe('docs pages', () => {
     // Every page offers an edit link to its Markdown source.
     expect(screen.getByRole('link', { name: /Edit this page on GitHub/ })).toHaveAttribute(
       'href',
-      'https://github.com/subhrajeetDan/QuickChess_Frontend/blob/main/docs/user-guide.md',
+      'https://github.com/Quick-Chess/QuickChess_Frontend/blob/main/docs/user-guide.md',
     );
   });
 
