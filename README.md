@@ -1,102 +1,283 @@
-# QuickChess — frontend
+# QuickChess — Frontend
 
-The web app for QuickChess: React + TypeScript, built with Vite. It talks to the QuickChess
-backend (`../QuickChess_Backend`) over HTTP and a WebSocket.
+[![Main build](https://github.com/Quick-Chess/QuickChess_Frontend/actions/workflows/main-build.yml/badge.svg)](https://github.com/Quick-Chess/QuickChess_Frontend/actions/workflows/main-build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![React 19](https://img.shields.io/badge/React-19-61dafb)
+![Vite](https://img.shields.io/badge/Vite-8-646cff)
 
-Design decisions and their reasons are in [DECISIONS.md](DECISIONS.md).
+**QuickChess** is a real-time online chess game. Create a game, share the link, and play a timed game against a friend in the browser, with moves, clocks, draw offers and rematches synced instantly.
 
-## Screens
+This repository is the **web app** (React + TypeScript + Vite). It talks to the game server in [QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend) over HTTP and a WebSocket.
 
-| Path                  | Screen                                                      | Who                          |
-| --------------------- | ----------------------------------------------------------- | ---------------------------- |
-| `/`                   | Log in, link to sign-up                                     | not logged in (else → lobby) |
-| `/signup`             | Sign-up form (username, email, password ×2)                 | not logged in (else → lobby) |
-| `/lobby`              | Create or join a game, your current games                   | logged in (else → `/`)       |
-| `/game/:gameId`       | The game: board, clocks, draw, resign, rematch              | logged in (else → `/`)       |
-| `/past-games`         | Your finished games: record, filter (won/lost/drawn), pages | logged in (else → `/`)       |
-| `/past-games/:gameId` | Replay of one finished game                                 | logged in (else → `/`)       |
+|                       | URL                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 🎮 **Play**           | https://chess.kajalcyclestores.com                                                                                                    |
+| 📖 **In-app docs**    | https://chess.kajalcyclestores.com/docs                                                                                               |
+| 🔌 **Backend API**    | https://chess-api.kajalcyclestores.com                                                                                                |
+| 🗂️ **Issues & board** | [Issues](https://github.com/Quick-Chess/QuickChess_Frontend/issues) · [Project board](https://github.com/orgs/Quick-Chess/projects/3) |
 
-Opening a game link without being logged in shows the login screen first (or sign-up); after
-that you join that game. Any other page lands in the lobby after logging in. If the server
-can't be reached when the page opens, it says so and offers "Try again".
+---
 
-## Running locally
+## Table of contents
 
-Two terminals:
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [How it fits together](#how-it-fits-together)
+- [Getting started](#getting-started)
+- [Environment variables](#environment-variables)
+- [Testing](#testing)
+- [npm scripts](#npm-scripts)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Deployment](#deployment)
+- [Continuous integration](#continuous-integration)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
 
-```sh
-# 1. backend (port 3000)
-cd ../QuickChess_Backend
-npm run dev
+---
 
-# 2. frontend (port 5173)
-npm install   # first time only
-npm run dev
+## Features
+
+| Path                   | Screen                                               | Who                                        |
+| ---------------------- | ---------------------------------------------------- | ------------------------------------------ |
+| `/`                    | Log in, link to sign-up                              | Visitors (logged-in users go to the lobby) |
+| `/signup`              | Sign-up: username, email, password                   | Visitors                                   |
+| `/lobby`               | Create or join a game; your current games and record | Logged in                                  |
+| `/game/:gameId`        | The live game: board, clocks, draw, resign, rematch  | Logged in                                  |
+| `/past-games`          | Finished games: win/loss/draw filter, pages          | Logged in                                  |
+| `/past-games/:gameId`  | Move-by-move replay of a finished game               | Logged in                                  |
+| `/docs`, `/docs/:slug` | Player guides, rules, FAQ (from [`docs/`](docs/))    | Everyone                                   |
+
+- **Game links work while logged out.** Opening a game link shows the login screen first, then joins the game.
+- **The server holds the truth.** The board updates only when the server confirms a move.
+- **Reconnects are automatic.** A refresh or lost connection resumes the game where it was.
+
+## Tech stack
+
+- **UI:** React 19, React Router 7, Tailwind CSS 4
+- **Chess board:** [react-chessboard](https://github.com/Clariity/react-chessboard), with [chess.js](https://github.com/jhlywa/chess.js) in the browser for legal-move hints, move text and replays (the server still decides)
+- **Build:** Vite 8, TypeScript (strict)
+- **Quality:** Vitest + React Testing Library (jsdom), oxlint, Prettier, GitHub Actions
+
+## How it fits together
+
+```
+ Browser ──HTTPS──▶ chess.kajalcyclestores.com        this app (static files served by nginx)
+    │
+    └──HTTPS / WSS──▶ chess-api.kajalcyclestores.com   QuickChess_Backend (Node.js) ──▶ PostgreSQL
 ```
 
-Open http://localhost:5173. Accounts you create are saved by the backend in its database.
+- **In development**, the browser only talks to the Vite dev server, which forwards backend calls to `localhost:3000` (see [Environment variables](#environment-variables)).
+- **In production**, the app calls the backend's own domain directly.
+- Design decisions and their reasons are in [DECISIONS.md](DECISIONS.md).
 
-## How the frontend reaches the backend
+---
 
-One build-time setting, `VITE_BACKEND_URL` (see `.env.example` and `src/api/backendUrl.ts`).
+## Getting started
 
-**Development (unset):** the browser only talks to the Vite dev server, which forwards backend
-calls (`server.proxy` in `vite.config.ts`):
+### Prerequisites
 
-| The page calls  | Forwarded to                   | Note                      |
-| --------------- | ------------------------------ | ------------------------- |
-| `/api/<path>`   | `http://localhost:3000/<path>` | `/api` is removed         |
-| `/ws`           | `ws://localhost:3000/ws`       | WebSocket                 |
-| everything else | the React app (`index.html`)   | so `/game/ABCD1234` works |
+| Tool                                                                    | Version                                            |
+| ----------------------------------------------------------------------- | -------------------------------------------------- |
+| [Node.js](https://nodejs.org)                                           | 22 or newer (24 recommended; CI uses 24)           |
+| [Git](https://git-scm.com)                                              | any recent                                         |
+| [QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend) | running locally, to play (the tests don't need it) |
 
-**Production (set):** the backend has its own domain and the page calls it directly:
+### 1. Get the code
 
+Contributors outside the team: **fork** the repository on GitHub first, then clone your fork.
+
+```bash
+git clone https://github.com/Quick-Chess/QuickChess_Frontend.git
+cd QuickChess_Frontend
+npm ci
 ```
-VITE_BACKEND_URL=https://chess-api.example.com
-  HTTP:      https://chess-api.example.com/<path>   (no /api prefix)
-  WebSocket: wss://chess-api.example.com/ws
+
+### 2. Start the backend
+
+Follow the [backend's Getting started](https://github.com/Quick-Chess/QuickChess_Backend#getting-started). It runs on http://localhost:3000, and its `CORS_ORIGINS` must include `http://localhost:5173` (the default in its `.env.example`).
+
+### 3. Start the app
+
+```bash
+npm run dev          # http://localhost:5173, hot reload
 ```
 
-Set it before `npm run build` (in `.env.production`, or on the command line): Vite writes it
-into the built files.
+Open http://localhost:5173, sign up, and create a game.
 
-**Who you are:** the backend keeps the login tokens in httpOnly cookies that page code
-can't read; every call is made with `credentials: 'include'`, so the browser sends it, also to
-another domain. One player per browser (all tabs share the cookie): to play yourself, use a
-private window or a second browser. The backend must allow the frontend's domain:
-`CORS_ORIGINS=https://chess.example.com` in its settings. The site serving `dist/` must answer
-unknown paths with `index.html`, so links like `/game/ABCD1234` work.
+- **No `.env` is needed for development.**
+- **Two players on one computer:** each browser holds one login, so use a normal and a private window, or two browsers.
 
-## Scripts
+### Troubleshooting
 
-| Command             | What it does                               |
-| ------------------- | ------------------------------------------ |
-| `npm run dev`       | Dev server with hot reload on port 5173    |
-| `npm run build`     | Type-check, then build to `dist/`          |
-| `npm run preview`   | Serve the built `dist/` locally            |
-| `npm test`          | Tests (Vitest; no backend needed)          |
-| `npm run typecheck` | TypeScript only                            |
-| `npm run lint`      | oxlint                                     |
-| `npm run format`    | Prettier (write); `format:check` to verify |
+| Problem                                     | Fix                                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| "Cannot reach the server" on page load      | The backend isn't running on port 3000. Start it with `npm run dev` in the backend folder.                                            |
+| `403 FORBIDDEN_ORIGIN` when creating a game | Add `http://localhost:5173` to the backend's `CORS_ORIGINS` and restart it.                                                           |
+| Logged out right after logging in           | Use `http://localhost:5173`, not a LAN IP. The session cookie is `Secure`, and browsers only allow that over HTTPS or on `localhost`. |
+| Port 5173 already in use                    | Stop the other process, or run `npm run dev -- --port 5174` and add that origin to the backend's `CORS_ORIGINS`.                      |
 
-## Folder map
+---
+
+## Environment variables
+
+There's one **build-time** setting, documented in [`.env.example`](.env.example) and read in [`src/api/backendUrl.ts`](src/api/backendUrl.ts):
+
+| Variable           | Development | Production                               |
+| ------------------ | ----------- | ---------------------------------------- |
+| `VITE_BACKEND_URL` | **unset**   | `https://chess-api.kajalcyclestores.com` |
+
+**Unset (development):** the page calls its own address, and Vite's dev server (`server.proxy` in [`vite.config.ts`](vite.config.ts)) forwards the calls:
+
+| The page calls | Forwarded to                                    |
+| -------------- | ----------------------------------------------- |
+| `/api/<path>`  | `http://localhost:3000/<path>` (`/api` removed) |
+| `/ws`          | `ws://localhost:3000/ws`                        |
+
+**Set (production):** HTTP calls go to `<VITE_BACKEND_URL>/<path>` (no `/api` prefix), and the WebSocket to `wss://<host>/ws`.
+
+**Rules for this variable:**
+
+- **It's baked into the build.** Vite writes it into the files at `npm run build`, so set it before building, in `.env.production` or on the command line:
+
+  ```bash
+  VITE_BACKEND_URL=https://chess-api.kajalcyclestores.com npm run build
+  ```
+
+- **It's public.** Every `VITE_` variable ends up in the browser, so never put secrets in one.
+- **`.env` files aren't committed**; `.env*` is in `.gitignore`, except `.env.example`.
+
+**How login works across domains:**
+
+- The backend keeps the login in httpOnly cookies.
+- Every request is made with `credentials: 'include'`, so the browser sends the cookies to the API's domain too.
+- The backend must list this app's origin in its `CORS_ORIGINS`.
+
+---
+
+## Testing
+
+```bash
+npm test             # all tests once (Vitest + React Testing Library, jsdom)
+npm run test:watch   # re-run on file changes
+```
+
+- **No backend needed:** tests use a fake backend and a fake WebSocket ([`src/test/helpers.tsx`](src/test/helpers.tsx)), so they run without the server.
+- **Where tests go:** next to the code they test (`Something.test.tsx`).
+- **Every change needs tests.** A bug fix starts with a test that fails without it, and existing tests aren't removed without a replacement.
+
+**Before pushing, run what CI runs:**
+
+```bash
+npm run typecheck && npm run lint && npm run format:check && npm test && npm run build
+```
+
+## npm scripts
+
+| Command                           | What it does                            |
+| --------------------------------- | --------------------------------------- |
+| `npm run dev`                     | Dev server with hot reload on port 5173 |
+| `npm run build`                   | Type-check, then build to `dist/`       |
+| `npm run preview`                 | Serve the built `dist/` locally         |
+| `npm test` / `test:watch`         | Run the tests / re-run on changes       |
+| `npm run typecheck`               | TypeScript only                         |
+| `npm run lint`                    | oxlint                                  |
+| `npm run format` / `format:check` | Prettier: write / check only            |
+
+## Project structure
 
 ```
 src/
-  main.tsx          entry: React root + router
-  App.tsx           header and routes (see Screens)
-  index.css         Tailwind
-  api/types.ts      backend types, COPIED from the backend (keep in sync by hand)
-  api/backendUrl.ts where the backend is (VITE_BACKEND_URL or the dev proxy)
-  api/http.ts       api(): calls the backend with the session cookies, renews the session,
-                    turns backend errors into ApiError
-  api/games.ts      create, join, cancel, past games; extractGameId (ID from a pasted link)
-  session/          who is playing (user / nobody / server unreachable): SessionProvider,
-                    useSession(), RequireSession (sends visitors without a session to login)
-  components/       form building blocks, the New game form, confetti
-  game/             useGameSocket (live connection), GameBoard, replay, clock, sounds, texts
-  game/live/        the live game screen: LiveGame and its parts (player bars, controls, …)
-  pages/            Login, Signup, Lobby (+ CurrentGames, YourRecord), Game, PastGames,
-                    PastGame (replay), NotFound
-  test/             test helpers: fake backend and fake WebSocket
+  main.tsx, App.tsx   Entry point, header and routes
+  api/                Backend access: types (copied from the backend), URLs, HTTP client, games API
+  session/            Who is logged in: SessionProvider, useSession(), RequireSession
+  game/               Live connection (useGameSocket), board, clocks, sounds, replay
+  game/live/          The live game screen and its parts
+  pages/              Login, Signup, Lobby, Game, Past games, Replay, Not found
+  components/         Shared form parts, New game form, confetti
+  docs/               The in-app /docs pages (render the Markdown in docs/)
+  test/               Test setup, fake backend, fake WebSocket
+docs/                 Player and team documentation (also shown in the app at /docs)
+public/               Static files copied as-is into the build
 ```
+
+**Keep `src/api/types.ts` in sync with the backend.** It's a hand-made copy of the backend's types. When the backend's API changes, update it in the same change.
+
+## Documentation
+
+| Document                                                                                                       | Contents                                      |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| [docs/getting-started.md](docs/getting-started.md)                                                             | Play your first game                          |
+| [docs/user-guide.md](docs/user-guide.md)                                                                       | Every screen and button                       |
+| [docs/game-rules.md](docs/game-rules.md)                                                                       | Clocks, draws, how games end                  |
+| [docs/faq.md](docs/faq.md)                                                                                     | Common problems                               |
+| [docs/privacy-and-data.md](docs/privacy-and-data.md)                                                           | What is stored and why                        |
+| [docs/prd.md](docs/prd.md)                                                                                     | Product requirements and roadmap              |
+| [docs/user-event-journey.md](docs/user-event-journey.md), [docs/events-reference.md](docs/events-reference.md) | How each user action flows through the system |
+| [docs/issues.md](docs/issues.md)                                                                               | Known issues                                  |
+| [DECISIONS.md](DECISIONS.md)                                                                                   | Why things are built the way they are         |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                                                             | How to contribute                             |
+
+The player docs are also published inside the app at [/docs](https://chess.kajalcyclestores.com/docs). A new page in `docs/` must be registered in [`src/docs/registry.ts`](src/docs/registry.ts).
+
+For the API and WebSocket protocol, see the [backend's documentation](https://github.com/Quick-Chess/QuickChess_Backend#documentation).
+
+---
+
+## Deployment
+
+QuickChess runs in production at:
+
+| Part                 | Where                                             | URL                                    |
+| -------------------- | ------------------------------------------------- | -------------------------------------- |
+| Frontend (this repo) | Static build (`dist/`) served by nginx over HTTPS | https://chess.kajalcyclestores.com     |
+| Backend              | Node.js on AWS EC2 behind nginx                   | https://chess-api.kajalcyclestores.com |
+
+- **Deployments are done by the maintainers** from `main`, so contributors don't need server access. A merged pull request goes out with the next deployment.
+- **Hosting your own copy:**
+  1. Build with `VITE_BACKEND_URL` set to your backend.
+  2. Serve `dist/` from any static host.
+  3. Make the host answer unknown paths with `index.html`, so links like `/game/ABCD1234` work.
+
+## Continuous integration
+
+Every pull request runs these checks (GitHub Actions). **All must pass** to merge into `main`:
+
+| Check                        | What it verifies                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Ready-for-review label       | The PR has the `READY_FOR_REVIEW` label (the code checks run only then)                                          |
+| Linked issue                 | The description closes an issue, for example `Closes #12`                                                        |
+| Issue assigned to PR author  | That issue is assigned to the PR's author                                                                        |
+| Issue status: In Code Review | That issue's Status is **In Code Review** on the [project board](https://github.com/orgs/Quick-Chess/projects/3) |
+| Type check (TypeScript)      | `npm run typecheck`                                                                                              |
+| Lint (oxlint)                | `npm run lint`                                                                                                   |
+| Formatting (Prettier)        | `npm run format:check`                                                                                           |
+| Unit tests (Vitest)          | `npm test`                                                                                                       |
+| Production build             | `npm run build`                                                                                                  |
+
+**Other checks you'll see:**
+
+- **Issue status: In Code Review (fork):** only does work on pull requests from forks, and shows as "Skipped" otherwise. It isn't required.
+- **Main build:** builds `main` after every merge.
+
+Merging needs **one approving review**. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+## Contributing
+
+Contributions are welcome: bug fixes, tests, docs, accessibility and features.
+
+1. **Find an issue** in [Issues](https://github.com/Quick-Chess/QuickChess_Frontend/issues), or open one, and ask to be assigned.
+2. **Branch and code.** Fork the repository, or branch if you're on the team, then make your change with tests.
+3. **Run checks.** Run the CI commands above locally.
+4. **Open a pull request** with `Closes #<issue>` in the description and fill in the template.
+
+Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full workflow, branch naming, commit style and how the checks work.
+
+## Security
+
+**Please don't report security vulnerabilities in public issues.** Report them privately through GitHub: **Security → Report a vulnerability** in this repository.
+
+## License
+
+[MIT](LICENSE) © QuickChess contributors
