@@ -206,18 +206,20 @@ public/               Static files copied as-is into the build
 
 ## Documentation
 
-| Document                                                                                                       | Contents                                      |
-| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| [docs/getting-started.md](docs/getting-started.md)                                                             | Play your first game                          |
-| [docs/user-guide.md](docs/user-guide.md)                                                                       | Every screen and button                       |
-| [docs/game-rules.md](docs/game-rules.md)                                                                       | Clocks, draws, how games end                  |
-| [docs/faq.md](docs/faq.md)                                                                                     | Common problems                               |
-| [docs/privacy-and-data.md](docs/privacy-and-data.md)                                                           | What is stored and why                        |
-| [docs/prd.md](docs/prd.md)                                                                                     | Product requirements and roadmap              |
-| [docs/user-event-journey.md](docs/user-event-journey.md), [docs/events-reference.md](docs/events-reference.md) | How each user action flows through the system |
-| [docs/issues.md](docs/issues.md)                                                                               | Known issues                                  |
-| [DECISIONS.md](DECISIONS.md)                                                                                   | Why things are built the way they are         |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                                                                             | How to contribute                             |
+| Document                                                                                                       | Contents                                                                               |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [docs/getting-started.md](docs/getting-started.md)                                                             | Play your first game                                                                   |
+| [docs/user-guide.md](docs/user-guide.md)                                                                       | Every screen and button                                                                |
+| [docs/game-rules.md](docs/game-rules.md)                                                                       | Clocks, draws, how games end                                                           |
+| [docs/faq.md](docs/faq.md)                                                                                     | Common problems                                                                        |
+| [docs/privacy-and-data.md](docs/privacy-and-data.md)                                                           | What is stored and why                                                                 |
+| [docs/prd.md](docs/prd.md)                                                                                     | Product requirements and roadmap                                                       |
+| [docs/user-event-journey.md](docs/user-event-journey.md), [docs/events-reference.md](docs/events-reference.md) | How each user action flows through the system                                          |
+| [docs/issues.md](docs/issues.md)                                                                               | Known issues                                                                           |
+| [AGENTS.md](AGENTS.md)                                                                                         | Short project context for contributors and AI coding assistants (`CLAUDE.md` loads it) |
+| [docs/dev/codebase-map.md](docs/dev/codebase-map.md)                                                           | Every source file and what it exports; state, error texts, tests, build and CI         |
+| [DECISIONS.md](DECISIONS.md)                                                                                   | Why things are built the way they are                                                  |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                                                             | How to contribute                                                                      |
 
 The player docs are also published inside the app at [/docs](https://chess.kajalcyclestores.com/docs). A new page in `docs/` must be registered in [`src/docs/registry.ts`](src/docs/registry.ts).
 
