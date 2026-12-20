@@ -138,4 +138,21 @@ describe('ApiClient', () => {
     });
     expect(requests.map((r) => r.path)).toEqual(['/me', '/auth/refresh']);
   });
+
+  it('a request with no answer gives up after the time limit → NETWORK_ERROR (#93)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
+      ),
+    );
+    const api = new ApiClient({ url, requestTimeoutMs: 50 });
+
+    await expect(api.get('/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+  });
 });

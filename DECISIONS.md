@@ -374,6 +374,21 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F38 — Fix: the Android app hung on the loading screen (GitHub issue #93)
+
+- **Bug:** `secureStorage.ts` returned the Capacitor plugin object from an `async` helper.
+  Capacitor's plugin proxy answers every property as a native method, so resolving the helper
+  called a native `then`, which doesn't exist and never answers. The app reads secure storage
+  at start (after `401 MISSING_TOKEN`, #72), so the session stayed "loading" forever; the docs,
+  which need no session, worked. The unit tests mocked the plugin with a plain object.
+- **Fix:** `withPlugin(action)` calls the method right after the import and returns only the
+  method's promise. The test mock now behaves like the real proxy (answers `then`; unknown
+  methods never answer): it hangs on the old code.
+- **No more waiting forever:** `withTimeout` (`shared/lib/timeout.ts`) on native calls (secure
+  storage 5 s, `App.getInfo` 3 s, falling back to no version) and a 20 s limit on every HTTP
+  request (`AbortController` → `NETWORK_ERROR`, so the page offers to retry).
+- **Rule** in AGENTS.md: never return or `await` a plugin object.
+
 ## Step F37 — The signed release pipeline (GitHub issue #75)
 
 - **A separate workflow** (`android-release.yml`), not a job in the debug workflow: different
