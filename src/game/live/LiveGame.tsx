@@ -23,6 +23,7 @@ import { useGameSounds } from './useGameSounds.ts';
 import { useOneShotActions } from './useOneShotActions.ts';
 import { type Color, type PromotionPiece } from '../../entities/game/index.ts';
 import { toUserMessage } from '../../shared/lib/errors.ts';
+import { Alert, AlertDialog, Button } from '../../shared/ui/index.ts';
 
 /** A move shown on the board before the server confirms it (see `displayFen`). */
 interface PendingMove {
@@ -191,42 +192,33 @@ export function LiveGame(props: {
 
         {/* Under the board, where the player is looking: the connection notices. */}
         {opponentAwayLeft !== undefined && (
-          <p
-            role="alert"
-            className="rounded-md bg-amber-500/15 px-3 py-2 text-sm font-semibold text-amber-200"
-          >
+          <Alert tone="warning">
             {`${cap(opponentColor)} disconnected. Waiting for them to reconnect… (${Math.ceil(
               opponentAwayLeft / 1000,
             )} s)`}
-          </p>
+          </Alert>
         )}
         {youAreAway && (
-          <p
-            role="alert"
-            className="rounded-md bg-red-900/70 px-3 py-2 text-sm font-semibold text-red-100"
-          >
+          <Alert tone="danger">
             Connection lost. Reconnecting… If you're not back within 1 minute, you lose.
-          </p>
+          </Alert>
         )}
         {status === 'limited' && (
-          <p
-            role="alert"
-            className="rounded-md bg-red-900/70 px-3 py-2 text-sm font-semibold text-red-100"
-          >
+          <Alert tone="danger">
             Too many actions or open tabs. Wait a moment and reload the page.
             {/* The server's 1-minute away rule runs once no tab of yours has the game open. */}
             {game.status === 'active' &&
               " If no other tab has this game open, you lose unless you're back within 1 minute."}
-          </p>
+          </Alert>
         )}
         {closedWhileWaiting && (
-          <p role="alert" className="rounded-md bg-stone-800 px-3 py-2 text-sm">
+          <Alert tone="neutral" announce="urgent">
             This game was closed.{' '}
-            <Link to="/lobby" className="text-amber-400 underline">
+            <Link to="/lobby" className="text-accent-strong underline">
               Start a new one from the lobby
             </Link>
             .
-          </p>
+          </Alert>
         )}
       </div>
 
@@ -243,19 +235,23 @@ export function LiveGame(props: {
         </div>
         {endedLive && youWon && <Confetti />}
 
-        <p
-          className={`rounded-md px-3 py-2 ${
+        {/* The status line changes on every move: shown, not announced (the board and the
+            notices above are). */}
+        <Alert
+          announce={false}
+          small={false}
+          tone={
             game.status === 'finished'
-              ? 'bg-amber-500/15 font-semibold text-amber-300'
+              ? 'warning'
               : youAreInCheck(game, yourColor)
-                ? 'bg-red-900/60 font-semibold text-red-200'
-                : 'bg-stone-800'
-          }`}
+                ? 'danger'
+                : 'neutral'
+          }
         >
           {closedWhileWaiting
             ? 'This game was closed before anyone joined.'
             : statusText(game, yourColor)}
-        </p>
+        </Alert>
 
         {/* After "View board": under the result, Rematch and the New game form (the lobby's),
             so the next game starts from here without going through the lobby. */}
@@ -283,47 +279,30 @@ export function LiveGame(props: {
           </p>
         )}
 
-        {error && (
-          <p role="alert" className="rounded-md bg-red-950 px-3 py-2 text-sm text-red-300">
-            {toUserMessage(error, { context: 'action' })}
-          </p>
-        )}
+        {error && <Alert tone="error">{toUserMessage(error, { context: 'action' })}</Alert>}
 
         {game.status === 'active' && !connectionEnded && (
           <div className="space-y-2">
             <DrawControls game={game} yourColor={yourColor} socket={socket} />
             {/* While answering the opponent's draw offer, only Accept / Decline are shown;
                 Resign comes back once the offer is answered (or a move ends it). */}
-            {answeringDraw ? null : confirmResign ? (
-              <div className="flex items-center gap-2">
-                <span className="text-sm">Resign this game?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    socket.resign();
-                    setConfirmResign(false);
-                  }}
-                  className="rounded-md bg-red-700 px-3 py-1 text-sm font-semibold hover:bg-red-600"
-                >
-                  Yes, resign
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmResign(false)}
-                  className="rounded-md border border-stone-600 px-3 py-1 text-sm hover:bg-stone-800"
-                >
-                  No
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmResign(true)}
-                className="rounded-md border border-stone-600 px-3 py-1 text-sm hover:bg-stone-800"
-              >
+            {!answeringDraw && (
+              <Button size="sm" onClick={() => setConfirmResign(true)}>
                 Resign
-              </button>
+              </Button>
             )}
+            <AlertDialog
+              open={confirmResign && !answeringDraw}
+              title="Resign this game?"
+              description="Your opponent wins. This can't be undone."
+              cancelLabel="No"
+              confirmLabel="Yes, resign"
+              onClose={() => setConfirmResign(false)}
+              onConfirm={() => {
+                socket.resign();
+                setConfirmResign(false);
+              }}
+            />
           </div>
         )}
       </div>

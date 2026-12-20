@@ -15,6 +15,7 @@ This page lives in `docs/dev/` on purpose: files directly in `docs/` are bundled
 - [game/](#game)
 - [game/live/](#gamelive)
 - [components/](#components)
+- [shared/ui/ (the UI kit)](#sharedui-the-ui-kit)
 - [docs/ (in-app documentation)](#docs-in-app-documentation)
 - [State, timing and browser APIs](#state-timing-and-browser-apis)
 - [Backend error codes the app explains](#backend-error-codes-the-app-explains)
@@ -30,7 +31,7 @@ This page lives in `docs/dev/` on purpose: files directly in `docs/` are bundled
 | `src/app/[[...slug]]/ClientApp.tsx` |    14 | `'use client'`: loads `ClientRoot` with `next/dynamic` and `ssr: false` (the app reads `window`, `localStorage` and the WebSocket at start).                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `src/ClientRoot.tsx`                |    28 | `createBrowserRouter` with one catch-all route rendering `<SessionProvider><App /></SessionProvider>`, in `StrictMode`. A data router is used only so `useBlocker` works (`LeaveWaitingGameGuard`).                                                                                                                                                                                                                                                                                                                                                |
 | `src/App.tsx`                       |   158 | `App`: the `Header` and the `<Routes>`: `/` `LoginPage`, `/signup`, `/lobby`, `/game/:gameId` (`GameRoute`), `/past-games`, `/past-games/:gameId` (`PastGameRoute`), `/docs` and `/docs/:slug` (lazy `DocsRoute` in `Suspense`), `*` `NotFoundPage`. Logged-in pages are wrapped in `RequireSession`. **Header:** Back button (in-app history, or home when opened from a link: `location.key === 'default'`), QuickChess link (home = `/lobby` logged in, `/` otherwise), the player's name, Log out (logout, then `/` without a return address). |
-| `src/index.css`                     |       | Tailwind 4 import and theme, typography plugin, base styles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `src/index.css`                     |       | Tailwind 4 import, design tokens (`@theme inline`: surfaces, lines, ink, accent, danger, success, radii, card/dialog spacing), typography plugin, base styles                                                                                                                                                                                                                                                                                                                                                                                      |
 | `src/markdown.d.ts`                 |     5 | types `import x from '*.md'` as a string                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `src/shared/config/env.ts`          |    33 | `parseBackendUrl(raw)` (zod: empty or an http(s) address, trailing slashes removed; throws otherwise), `env.backendUrl` from `NEXT_PUBLIC_BACKEND_URL`                                                                                                                                                                                                                                                                                                                                                                                             |
 
@@ -104,11 +105,28 @@ All backend access. Nothing else calls `fetch`; only `game/useGameSocket.ts` ope
 
 ## components/
 
-| File                 | Lines | Exports                                                                                              |
-| -------------------- | ----: | ---------------------------------------------------------------------------------------------------- |
-| `forms.tsx`          |    72 | `Field`, `FormError`, `PrimaryButton`, `InviteNote`, `AuthCard` (login and sign-up building blocks). |
-| `CreateGameForm.tsx` |    76 | color choice + Create → `POST /games` → navigate to the game (lobby and the finished-game page).     |
-| `Confetti.tsx`       |    84 | canvas confetti for 4.5 s; skipped with reduced motion.                                              |
+| File                 | Lines | Exports                                                                                          |
+| -------------------- | ----: | ------------------------------------------------------------------------------------------------ |
+| `forms.tsx`          |    22 | `InviteNote`, `AuthCard` (the login and sign-up frame, built from the UI kit).                   |
+| `CreateGameForm.tsx` |    76 | color choice + Create → `POST /games` → navigate to the game (lobby and the finished-game page). |
+| `Confetti.tsx`       |    84 | canvas confetti for 4.5 s; skipped with reduced motion.                                          |
+
+## shared/ui/ (the UI kit)
+
+Screens build their controls from these; `index.ts` exports them all. Tests: `ui.test.tsx`.
+
+| File             | Lines | Exports                                                                                                                                                                                           |
+| ---------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button.tsx`     |    43 | `Button`: variants primary, secondary, danger, success, ghost, option (`aria-pressed` / `aria-current`), link; sizes sm, md; `busy` (disabled, `aria-busy`, spinner); `type="button"` by default. |
+| `classes.ts`     |    67 | `buttonClassName` (a `<Link>` that looks like a button), `cardClassName`, `listClassName` (bordered list of rows).                                                                                |
+| `Dialog.tsx`     |   161 | `Dialog` (modal: focus moves in, Tab trapped, Escape → `onClose`, focus restored, `aria-modal`, labelled by title and description); `AlertDialog` (cancel + confirm, focus on cancel, `busy`).    |
+| `Alert.tsx`      |    67 | `Alert`: tones error, danger, warning, accent, neutral; `role="alert"` for urgent tones, `status` otherwise; `announce={false}` / `'urgent'`; renders nothing without content.                    |
+| `Field.tsx`      |    56 | `Input`, `Field` (label + input + error, `aria-invalid`, `aria-describedby`).                                                                                                                     |
+| `Card.tsx`       |    21 | `Card` (`as` element, optional h2 `title`).                                                                                                                                                       |
+| `Badge.tsx`      |    28 | `Badge`: tones neutral, accent, success, danger.                                                                                                                                                  |
+| `Spinner.tsx`    |    24 | `Spinner`: decorative, or `role="status"` with `label`.                                                                                                                                           |
+| `PageHeader.tsx` |    22 | `PageHeader`: h1, description, actions.                                                                                                                                                           |
+| `cx.ts`          |    39 | `cx`: joins classes; tailwind-merge (knows the tokens) so a later class of the same kind wins.                                                                                                    |
 
 ## docs/ (in-app documentation)
 

@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { gamesApi, type PlayerStats } from '../entities/game/index.ts';
+import { cardClassName } from '../shared/ui/index.ts';
 
 export function YourRecord() {
   const [record, setRecord] = useState<PlayerStats>();
@@ -44,7 +45,7 @@ function Stat({
   className?: string;
 }) {
   return (
-    <div className="min-w-20 rounded-lg border border-stone-700 bg-stone-950/40 px-4 py-2 text-center">
+    <div className={cardClassName('min-w-20 px-4 py-2 text-center')}>
       <div className={`text-2xl font-semibold tabular-nums ${className}`}>{value}</div>
       <div className="text-xs uppercase tracking-wide text-stone-400">{label}</div>
     </div>

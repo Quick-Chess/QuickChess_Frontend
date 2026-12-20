@@ -3,23 +3,18 @@
  * server didn't answer ('unreachable', with a button to ask again).
  */
 import { useSession } from './session.ts';
+import { Alert, Button, Spinner } from '../shared/ui/index.ts';
 
 export function SessionPending() {
   const { session, retry } = useSession();
 
-  if (session.kind !== 'unreachable') return <p className="text-stone-400">Loading…</p>;
+  if (session.kind !== 'unreachable') return <Spinner label="Loading…" />;
   return (
     <div className="space-y-3">
-      <p role="alert" className="rounded-md bg-red-950 px-3 py-2 text-sm text-red-300">
-        Cannot reach the server. Check your connection and try again.
-      </p>
-      <button
-        type="button"
-        onClick={retry}
-        className="rounded-md border border-stone-600 px-3 py-1.5 text-sm hover:bg-stone-800"
-      >
+      <Alert tone="error">Cannot reach the server. Check your connection and try again.</Alert>
+      <Button size="sm" onClick={retry}>
         Try again
-      </button>
+      </Button>
     </div>
   );
 }

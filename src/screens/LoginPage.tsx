@@ -4,7 +4,8 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { AuthCard, Field, FormError, InviteNote, PrimaryButton } from '../components/forms.tsx';
+import { AuthCard, InviteNote } from '../components/forms.tsx';
+import { Alert, Button, Field } from '../shared/ui/index.ts';
 import { SessionPending } from '../session/SessionPending.tsx';
 import {
   invitedGameId,
@@ -67,10 +68,10 @@ export default function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <FormError>{error}</FormError>
-        <PrimaryButton type="submit" busy={busy}>
+        <Alert tone="error">{error}</Alert>
+        <Button type="submit" variant="primary" fullWidth busy={busy}>
           {busy ? 'Logging in…' : 'Log in'}
-        </PrimaryButton>
+        </Button>
       </form>
 
       <p className="text-center text-sm text-stone-400">

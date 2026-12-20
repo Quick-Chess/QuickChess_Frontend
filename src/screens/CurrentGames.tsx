@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { gamesApi, type GameSummary } from '../entities/game/index.ts';
+import { listClassName } from '../shared/ui/index.ts';
 
 export function CurrentGames() {
   const [games, setGames] = useState<GameSummary[]>();
@@ -29,7 +30,7 @@ export function CurrentGames() {
   return (
     <div className="space-y-3">
       <h2 className="text-lg font-semibold">Your current games</h2>
-      <ul className="divide-y divide-stone-700 overflow-hidden rounded-xl border border-stone-700">
+      <ul className={listClassName()}>
         {games.map((game) => (
           <li key={game.gameId}>
             <Link

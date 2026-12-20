@@ -13,6 +13,7 @@ import { useSession } from '../session/session.ts';
 import { YourRecord } from './YourRecord.tsx';
 import { gamesApi, type PastGamesPage, type ResultFilter } from '../entities/game/index.ts';
 import { isSessionRejected } from '../shared/api/index.ts';
+import { Alert, Badge, Button, listClassName, PageHeader, Spinner } from '../shared/ui/index.ts';
 
 const FILTERS: { value: ResultFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -83,33 +84,29 @@ export default function PastGamesPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Past games</h1>
+      <PageHeader title="Past games" />
 
       <YourRecord />
 
       <div role="group" aria-label="Filter by result" className="flex flex-wrap gap-2">
         {FILTERS.map((filter) => (
-          <button
+          <Button
             key={filter.value}
-            type="button"
+            variant="option"
             aria-pressed={result === filter.value}
             onClick={() => show({ result: filter.value })}
-            className={`rounded-md border px-4 py-1.5 text-sm ${
-              result === filter.value
-                ? 'border-amber-500 bg-amber-500/15 text-amber-300'
-                : 'border-stone-600 hover:bg-stone-800'
-            }`}
+            className="py-1.5"
           >
             {filter.label}
-          </button>
+          </Button>
         ))}
       </div>
 
-      {load.state === 'loading' && <p className="text-stone-400">Loading…</p>}
+      {load.state === 'loading' && <Spinner label="Loading…" />}
       {load.state === 'error' && (
-        <p role="alert" className="rounded-md bg-red-950 px-3 py-2 text-red-300">
+        <Alert tone="error" small={false}>
           {load.message}
-        </p>
+        </Alert>
       )}
       {load.state === 'ready' && (
         <GameList data={load.data} filtered={result !== 'all'} onPage={(p) => show({ page: p })} />
@@ -132,9 +129,9 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
     return (
       <p className="text-stone-400">
         There is no page {data.page}.{' '}
-        <button type="button" onClick={() => onPage(1)} className="text-amber-400 underline">
+        <Button variant="link" onClick={() => onPage(1)}>
           Go to page 1
-        </button>
+        </Button>
       </p>
     );
   }
@@ -144,18 +141,16 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
 
   return (
     <div className="space-y-4">
-      <ul className="divide-y divide-stone-700 overflow-hidden rounded-xl border border-stone-700">
+      <ul className={listClassName()}>
         {data.games.map((game) => (
           <li key={game.gameId}>
             <Link
               to={`/past-games/${game.gameId}`}
               className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-stone-800"
             >
-              <span
-                className={`w-12 rounded px-2 py-0.5 text-center text-xs font-semibold uppercase ${OUTCOME_STYLE[game.outcome]}`}
-              >
+              <Badge tone={OUTCOME_TONE[game.outcome]} className="w-12 text-center uppercase">
                 {OUTCOME_LABEL[game.outcome]}
-              </span>
+              </Badge>
               <span className="text-xl leading-none">{game.yourColor === 'white' ? '♔' : '♚'}</span>
               <span className="min-w-40">
                 vs <span className="font-medium">{game.opponent.name}</span>
@@ -180,11 +175,7 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
 }
 
 const OUTCOME_LABEL = { win: 'Won', loss: 'Lost', draw: 'Draw' } as const;
-const OUTCOME_STYLE = {
-  win: 'bg-green-500/15 text-green-400',
-  loss: 'bg-red-500/15 text-red-400',
-  draw: 'bg-stone-700 text-stone-300',
-} as const;
+const OUTCOME_TONE = { win: 'success', loss: 'danger', draw: 'neutral' } as const;
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {
@@ -208,40 +199,27 @@ function Pagination(props: { page: number; totalPages: number; onPage(page: numb
     .filter((p) => p >= 1 && p <= totalPages)
     .sort((a, b) => a - b);
 
-  const button = 'rounded-md border border-stone-600 px-3 py-1 text-sm';
   return (
     <nav aria-label="Pages" className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        disabled={page <= 1}
-        onClick={() => onPage(page - 1)}
-        className={`${button} hover:bg-stone-800 disabled:opacity-40`}
-      >
+      <Button size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
         ← Previous
-      </button>
+      </Button>
       {shown.map((p, i) => (
         <span key={p} className="flex items-center gap-2">
           {i > 0 && p - shown[i - 1]! > 1 && <span className="text-stone-500">…</span>}
-          <button
-            type="button"
+          <Button
+            variant="option"
+            size="sm"
             aria-current={p === page ? 'page' : undefined}
             onClick={() => onPage(p)}
-            className={`${button} ${
-              p === page ? 'border-amber-500 bg-amber-500/15 text-amber-300' : 'hover:bg-stone-800'
-            }`}
           >
             {p}
-          </button>
+          </Button>
         </span>
       ))}
-      <button
-        type="button"
-        disabled={page >= totalPages}
-        onClick={() => onPage(page + 1)}
-        className={`${button} hover:bg-stone-800 disabled:opacity-40`}
-      >
+      <Button size="sm" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>
         Next →
-      </button>
+      </Button>
     </nav>
   );
 }

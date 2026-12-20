@@ -41,6 +41,8 @@ src/app/           Next.js: layout.tsx (the HTML page) and [[...slug]]/ (every a
 src/ClientRoot.tsx createBrowserRouter with ONE catch-all route → <SessionProvider><App/>
                    (a data router only so the leave-game guard can use useBlocker); browser only
 src/shared/config/ env.ts: build-time settings, checked with zod
+src/shared/ui/     the UI kit: Button (+ buttonClassName for links), Dialog/AlertDialog, Alert, Card, Field/Input,
+                   Badge, Spinner, PageHeader, cx (tailwind-merge); colours etc. are tokens in index.css @theme
 src/App.tsx        Header (Back button, QuickChess link, name, logout) + <Routes>, each page in <RequireSession>
 src/app/providers.tsx  TanStack Query provider (+ devtools in dev), wrapped around the router in ClientRoot
 src/shared/api/    ALL backend HTTP access: ApiClient class (fetch, cookies, renewal, zod check), ApiError,
@@ -76,7 +78,7 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 - **Server data through TanStack Query** for new code (query keys in the API module's `queryKeys.ts`). A 401 from any query or mutation logs the player out (`shared/api/sessionEvents.ts`).
 - **The server decides.** Never apply results, clocks or game rules locally; chess.js is used only for move hints, the promotion chooser, the instant move preview and texts.
 - **Errors:** the app rewrites a few backend `code`s as its own sentence, all in `toUserMessage` (`shared/lib/errors.ts`; `context: 'action'` for game actions), and otherwise shows the server's `message` (written for players). Branch on `code`, never on message text.
-- **Components:** function components and hooks; screens in `src/screens/`, the live game in `src/game/`, shared parts in `src/components/`. Tailwind classes; usable on phones; accessible (labels, roles, keyboard, contrast).
+- **Components:** function components and hooks; screens in `src/screens/`, the live game in `src/game/`, shared parts in `src/components/`. Build screens from the UI kit (`src/shared/ui`): no hand-styled buttons, dialogs, alerts or inputs in screens; use the design tokens (`bg-panel`, `text-accent-strong`, `rounded-control`, …) rather than raw stone/amber colours in new code; confirmations are an `AlertDialog`, never `window.confirm`. Usable on phones; accessible (labels, roles, keyboard, contrast).
 - **TypeScript strict** (TypeScript 7 default): no `any`; avoid `as` where a real type works; imports keep the `.ts`/`.tsx` extension; `erasableSyntaxOnly` (no `enum`, no parameter properties).
 - **Comments and docs:** plain English, explaining _why_. Update the README, `docs/` (player docs, shown at `/docs`) and `.env.example` in the same PR. Record design choices in [DECISIONS.md](DECISIONS.md) as the next `Step F<n>` (check the highest number: the file isn't in number order).
 - **Secrets:** never commit `.env*` files. `NEXT_PUBLIC_` variables end up in the public bundle: never put secrets in them.

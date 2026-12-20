@@ -1,6 +1,39 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
+/* ── Design tokens (GitHub issue #48) ─────────────────────────────────────────
+   The app's stone/amber look as named tokens; the UI kit (src/shared/ui) uses these names, so
+   a colour or radius changes here once. `inline`: utilities use the stone/amber values
+   directly. Opacity modifiers work as usual (bg-sunken/40). */
+@theme inline {
+  /* Surfaces, from the page down to sunken cards */
+  --color-canvas: var(--color-stone-900);
+  --color-panel: var(--color-stone-800);
+  --color-sunken: var(--color-stone-950);
+  /* Borders */
+  --color-line: var(--color-stone-700);
+  --color-line-strong: var(--color-stone-600);
+  /* Text */
+  --color-ink: var(--color-stone-100);
+  --color-ink-muted: var(--color-stone-300);
+  --color-ink-subtle: var(--color-stone-400);
+  /* The accent (primary actions, focus, highlights) */
+  --color-accent: var(--color-amber-500);
+  --color-accent-strong: var(--color-amber-400);
+  --color-accent-soft: var(--color-amber-200);
+  --color-on-accent: var(--color-stone-900);
+  /* Status */
+  --color-danger: var(--color-red-700);
+  --color-danger-strong: var(--color-red-600);
+  --color-success: var(--color-green-600);
+  --color-success-strong: var(--color-green-500);
+  /* Shapes and spacing */
+  --radius-control: var(--radius-md);
+  --radius-card: var(--radius-xl);
+  --spacing-card: 1.5rem;
+  --spacing-dialog: 1.25rem;
+}
+
 /* ── Documentation pages (/docs) ─────────────────────────────────────────────
    Long-form text: the typography plugin's `prose` styles, tuned to the app's dark stone/amber
    look. Tables and diagrams are drawn by their own components (Markdown.tsx). */

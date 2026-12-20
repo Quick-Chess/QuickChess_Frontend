@@ -9,6 +9,7 @@ import PastGamesPage from './screens/PastGamesPage.tsx';
 import SignupPage from './screens/SignupPage.tsx';
 import { RequireSession } from './session/RequireSession.tsx';
 import { displayName, useSession } from './session/session.ts';
+import { Button } from './shared/ui/index.ts';
 
 // The documentation is its own bundle: downloaded only when a docs page is opened.
 const DocsRoute = lazy(() => import('./docs/DocsRoute.tsx'));
@@ -111,15 +112,16 @@ function Header() {
     <header className="flex items-center justify-between border-b border-stone-700 px-6 py-3">
       <div className="flex items-center gap-3">
         {showBack && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onBack}
             aria-label="Back"
             title="Back"
-            className="rounded-md px-2 py-1 text-lg leading-none text-stone-300 hover:bg-stone-800 hover:text-amber-300"
+            className="px-2 text-lg leading-none"
           >
             ←
-          </button>
+          </Button>
         )}
         <Link to={home} className="text-xl font-bold tracking-tight">
           QuickChess
@@ -143,13 +145,9 @@ function Header() {
         {name && (
           <>
             <span>{name}</span>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="rounded-md border border-stone-600 px-3 py-1 hover:bg-stone-800"
-            >
+            <Button size="sm" onClick={onLogout}>
               Log out
-            </button>
+            </Button>
           </>
         )}
       </div>

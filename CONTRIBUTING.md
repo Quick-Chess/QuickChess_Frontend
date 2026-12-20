@@ -202,7 +202,7 @@ After each merge, **Main build** checks that `main` still builds.
 - **Components:**
   - Use function components and hooks.
   - Screens live in `src/screens/`, the live game in `src/game/`, and shared parts in `src/components/`.
-- **Styling:** use Tailwind classes. Keep screens usable on phones, and keep them accessible: labels, keyboard use and contrast.
+- **Styling:** build screens from the UI kit in `src/shared/ui` (Button, AlertDialog, Alert, Card, Field, Badge, Spinner, PageHeader); add a variant there rather than styling a button or alert by hand. Colours, radii and spacing are design tokens in `src/index.css` (`@theme`): use `bg-panel`, `text-ink-muted`, `rounded-control` and so on in new code. Adjust a kit component with `className` (later classes win, via `cx`). Keep screens usable on phones, and keep them accessible: labels, keyboard use and contrast.
 - **Backend access:**
   - Only through `apiClient` (`src/shared/api/`), from an API module such as `gamesApi`. Never hard-code the backend's URL; `urls.ts` decides it.
   - Every answer is checked with a zod schema in `src/entities/*/model/`, which mirror the backend's types. Update them whenever the backend's API changes.

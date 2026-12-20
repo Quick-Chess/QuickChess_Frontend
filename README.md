@@ -204,7 +204,8 @@ src/
   shared/config/      Build-time settings (env.ts)
   entities/           Games and players: zod schemas (the API shapes), gamesApi, query keys
   features/auth/      authApi
-  components/         Shared form parts, New game form, confetti
+  shared/ui/          The UI kit: buttons, dialogs, alerts, cards, inputs, badges, spinner
+  components/         Login/sign-up frame, New game form, confetti
   docs/               The in-app /docs pages (render the Markdown in docs/)
   test/               Test setup, fake backend, fake WebSocket
 docs/                 Player and team documentation (also shown in the app at /docs)
