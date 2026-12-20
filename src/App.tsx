@@ -36,7 +36,7 @@ export default function App() {
       <AppUpdate />
       <PwaShell />
       <Header />
-      <main className={`mx-auto p-6 ${wide ? 'max-w-7xl' : 'max-w-5xl'}`}>
+      <main className={`mx-auto p-3 sm:p-6 ${wide ? 'max-w-7xl' : 'max-w-5xl'}`}>
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -107,7 +107,7 @@ function Header() {
   }
 
   return (
-    <header className="flex items-center justify-between border-b border-stone-700 px-6 py-3">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-stone-700 px-3 py-2 sm:px-6 sm:py-3">
       <div className="flex items-center gap-3">
         {showBack && (
           <Button
@@ -127,7 +127,7 @@ function Header() {
         </Link>
         <AppVersion onCheck={() => void updater.check({ byHand: true })} />
       </div>
-      <div className="flex items-center gap-4 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:gap-x-4">
         {name && (
           <>
             <Link to="/lobby" className="text-stone-300 hover:text-amber-300">
@@ -145,7 +145,8 @@ function Header() {
         </Link>
         {name && (
           <>
-            <span>{name}</span>
+            {/* Phones: the name is in the lobby; the header keeps room for the links. */}
+            <span className="hidden sm:inline">{name}</span>
             <Button size="sm" onClick={onLogout}>
               Log out
             </Button>

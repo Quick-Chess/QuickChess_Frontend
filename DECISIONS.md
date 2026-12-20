@@ -15,6 +15,28 @@ Format per entry: **Decision** — why. _Alternatives:_ what was not chosen and 
 - **Own decisions log** (this file) instead of a section in the backend's: the frontend is a
   separate project and will likely be a separate repository.
 
+## Step F43 — The game screen made for phones (GitHub issue #67)
+
+- **Board first:** less page padding on phones (`p-3`) and a header that wraps instead of
+  growing (the name moves out below `sm`), so on a 360 × 640 phone the board fills the width with
+  both clocks visible. The board sits in a reserved square (`aspect-square`): no layout shift
+  while it loads.
+- **Thumb reach:** during a game, Offer draw / Resign (and the draw answer) are one toolbar,
+  fixed at the bottom on phones (above the gesture bar: `env(safe-area-inset-bottom)`), back in
+  the side panel from `md` and on phones turned sideways. Resign still asks first.
+- **Sideways phones:** a custom Tailwind variant, `short-landscape` (landscape and at most 520 px
+  high), puts the side panel next to a board sized from the screen's height.
+- **Touch, in CSS only** (index.css): no double-tap zoom anywhere (`touch-action: manipulation`,
+  pinch still works); on the board no scrolling, zooming, selection or long-press menu
+  (`.board-surface`); and while a board is shown (`html:has(.board-surface)`), no pull-to-refresh
+  or bounce. Buttons are at least 44 px on touch screens (`pointer-coarse:min-h-11` in the kit);
+  the promotion chooser's pieces grow from 64 to 80 px from `sm` and have names.
+- **Clocks:** amber under 30 s, red and pulsing under 10 s (no pulse with reduced motion);
+  `clockUrgency` in clock.ts. The last move and check were already highlighted, and the pieces are
+  SVG, so they stay sharp.
+- **Real phones:** layout and touch need checking on an Android phone and an iPhone in both
+  orientations (screenshots in the PR), which the tests can't do.
+
 ## Step F42 — The Home Screen app (PWA) for iPhone and Android browsers (GitHub issue #68)
 
 - **Manifest** (`start_url` `/lobby`, standalone, the brand colours and #69's icons) and the iOS

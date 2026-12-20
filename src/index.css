@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
+/* Phones turned sideways (#67): little height, so the side panel goes next to the board. */
+@custom-variant short-landscape (@media (orientation: landscape) and (max-height: 520px));
+
 /* ── Design tokens (GitHub issue #48) ─────────────────────────────────────────
    The app's stone/amber look as named tokens; the UI kit (src/shared/ui) uses these names, so
    a colour or radius changes here once. `inline`: utilities use the stone/amber values
@@ -142,6 +145,22 @@
    gesture bar; keep the content clear of them. All four are 0 on desktop browsers. */
 html {
   background-color: var(--color-stone-900);
+}
+/* ── Touch (GitHub issue #67) ──────────────────────────────────────────────────
+   No double-tap zoom anywhere (pinch zoom still works). On the board: no scrolling, zooming,
+   text selection or long-press menu while dragging or tapping pieces; and while a board is on
+   screen, no pull-to-refresh or bounce that could reload the page in the middle of a game. */
+html {
+  touch-action: manipulation;
+}
+html:has(.board-surface) {
+  overscroll-behavior-y: contain;
+}
+.board-surface {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 #root {
   padding-top: env(safe-area-inset-top);

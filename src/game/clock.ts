@@ -53,3 +53,10 @@ export function formatClock(ms: number): string {
   if (ms < 10_000) return `0:0${seconds}.${Math.floor((ms % 1000) / 100)}`;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
+
+/** How urgent a clock looks (#67): amber under 30 s, red and pulsing under 10 s. */
+export function clockUrgency(ms: number): 'normal' | 'low' | 'critical' {
+  if (ms < 10_000) return 'critical';
+  if (ms < 30_000) return 'low';
+  return 'normal';
+}

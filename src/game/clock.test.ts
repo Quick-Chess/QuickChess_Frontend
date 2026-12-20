@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { sampleGame } from '../test/helpers.tsx';
-import { clockMsLeft, disconnectMsLeft, firstMoveMsLeft, formatClock } from './clock.ts';
+import {
+  clockMsLeft,
+  clockUrgency,
+  disconnectMsLeft,
+  firstMoveMsLeft,
+  formatClock,
+} from './clock.ts';
 
 describe('formatClock', () => {
   it.each([
@@ -48,5 +54,15 @@ describe('counting down from the server numbers', () => {
     const finished = { ...active, status: 'finished' as const };
     expect(firstMoveMsLeft(finished, receivedAt, 11_000)).toBeUndefined();
     expect(disconnectMsLeft(finished, 'black', receivedAt, 11_000)).toBeUndefined();
+  });
+});
+
+describe('clockUrgency (#67)', () => {
+  it('amber under 30 s, red under 10 s', () => {
+    expect(clockUrgency(30_000)).toBe('normal');
+    expect(clockUrgency(29_999)).toBe('low');
+    expect(clockUrgency(10_000)).toBe('low');
+    expect(clockUrgency(9_999)).toBe('critical');
+    expect(clockUrgency(0)).toBe('critical');
   });
 });

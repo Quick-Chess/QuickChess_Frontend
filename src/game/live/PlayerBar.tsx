@@ -1,8 +1,19 @@
-import { formatClock } from '../clock.ts';
+import { clockUrgency, formatClock } from '../clock.ts';
 import { type Color } from '../../entities/game/index.ts';
 import { type Player } from '../../entities/player/index.ts';
 
 /** One player's name, presence dot and clock, above or below the board. */
+
+const CLOCK_RUNNING = {
+  normal: 'bg-stone-100 text-stone-900',
+  low: 'bg-amber-400 text-stone-900',
+  critical: 'bg-red-600 text-white animate-pulse motion-reduce:animate-none',
+};
+const CLOCK_STOPPED = {
+  normal: 'bg-stone-900 text-stone-400',
+  low: 'bg-stone-900 text-amber-300',
+  critical: 'bg-stone-900 text-red-400',
+};
 
 export function PlayerBar(props: {
   player: Player | null;
@@ -14,12 +25,13 @@ export function PlayerBar(props: {
   showPresence?: boolean;
 }) {
   const { player, color, ms, running, you, connected, showPresence } = props;
+  const urgency = clockUrgency(ms);
   return (
-    <div className="flex items-center justify-between rounded-md bg-stone-800 px-3 py-2">
-      <div className="flex items-center gap-2">
+    <div className="flex items-center justify-between gap-2 rounded-md bg-stone-800 px-3 py-2">
+      <div className="flex min-w-0 items-center gap-2">
         <span className="text-xl leading-none">{color === 'white' ? '♔' : '♚'}</span>
         {player ? (
-          <span className="font-medium">
+          <span className="truncate font-medium">
             {player.name}
             {you && <span className="text-stone-400"> — you</span>}
           </span>
@@ -34,12 +46,9 @@ export function PlayerBar(props: {
         )}
       </div>
       <span
-        className={`rounded px-2 py-1 font-mono text-lg tabular-nums ${
-          running
-            ? ms < 30_000
-              ? 'bg-red-600 text-white'
-              : 'bg-stone-100 text-stone-900'
-            : 'bg-stone-900 text-stone-400'
+        data-urgency={urgency}
+        className={`shrink-0 rounded px-2 py-1 font-mono text-lg tabular-nums ${
+          running ? CLOCK_RUNNING[urgency] : CLOCK_STOPPED[urgency]
         }`}
       >
         {formatClock(ms)}

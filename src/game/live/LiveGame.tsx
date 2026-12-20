@@ -153,8 +153,16 @@ export function LiveGame(props: {
     if (opponentAway) feedback.attention();
   }, [opponentAway]);
 
+  const showActions = game.status === 'active' && !connectionEnded;
+
   return (
-    <section className="grid gap-6 md:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
+    // Phones: the board fills the width, the actions sit in a bar at the bottom (thumb reach);
+    // wider screens and phones turned sideways: the side panel next to the board (#67).
+    <section
+      className={`grid gap-4 sm:gap-6 md:grid-cols-[minmax(0,560px)_minmax(0,1fr)] short-landscape:grid-cols-[auto_minmax(0,1fr)] ${
+        showActions ? 'pb-24 md:pb-0 short-landscape:pb-0' : ''
+      }`}
+    >
       {/* Leaving asks first while there is something to lose: a waiting game is cancelled, an
           active one is lost after 1 minute away (#74). A closed game asks nothing. */}
       <LeaveGameGuard
@@ -163,7 +171,8 @@ export function LiveGame(props: {
         active={game.status === 'active' && !connectionEnded}
       />
       {/* ── Board ─────────────────────────────────────────────────────── */}
-      <div className="space-y-3">
+      {/* Sideways phones: the board column as wide as the height allows (bars included). */}
+      <div className="space-y-3 short-landscape:w-[calc(100dvh-9rem)] short-landscape:min-w-56">
         <PlayerBar
           player={game[opponentColor]}
           color={opponentColor}
@@ -310,8 +319,12 @@ export function LiveGame(props: {
 
         {error && <Alert tone="error">{toUserMessage(error, { context: 'action' })}</Alert>}
 
-        {game.status === 'active' && !connectionEnded && (
-          <div className="space-y-2">
+        {showActions && (
+          <div
+            role="toolbar"
+            aria-label="Game actions"
+            className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-center gap-2 border-t border-line bg-canvas/95 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:static md:z-auto md:block md:space-y-2 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none short-landscape:static short-landscape:block short-landscape:space-y-2 short-landscape:border-0 short-landscape:bg-transparent short-landscape:p-0"
+          >
             <DrawControls game={game} yourColor={yourColor} socket={socket} />
             {/* While answering the opponent's draw offer, only Accept / Decline are shown;
                 Resign comes back once the offer is answered (or a move ends it). */}

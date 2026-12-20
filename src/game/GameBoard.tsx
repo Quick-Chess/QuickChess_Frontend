@@ -130,8 +130,10 @@ export function GameBoard({ fen, orientation, canMoveAs, lastMove, onMove }: Gam
     squareStyles[target.to] = { ...squareStyles[target.to], ...(target.isCapture ? RING : DOT) };
   }
 
+  // A square box reserved before the board draws (no layout shift); board-surface: no scroll,
+  // zoom or text selection while touching it (index.css, #67).
   return (
-    <div className="relative">
+    <div className="board-surface relative aspect-square w-full" data-testid="board">
       <Chessboard
         options={{
           id: 'game-board',
@@ -191,7 +193,8 @@ function PromotionChooser({
               type="button"
               title={p.name}
               onClick={() => onChoose(p.piece)}
-              className="h-16 w-16 rounded-md bg-stone-200 text-5xl leading-none text-stone-900 hover:bg-amber-300"
+              aria-label={p.name}
+              className="h-16 w-16 rounded-md bg-stone-200 text-5xl leading-none text-stone-900 hover:bg-amber-300 sm:h-20 sm:w-20"
             >
               {color === 'white' ? p.white : p.black}
             </button>
