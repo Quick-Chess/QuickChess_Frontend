@@ -122,7 +122,10 @@ export class ApiClient {
   async endSession(): Promise<void> {
     const tokenAuth = this.#options.tokenAuth;
     if (!tokenAuth) {
-      await this.#send('POST', '/auth/logout', {});
+      // keepalive: the browser finishes it even if the page navigates or the tab closes right
+      // after "Log out"; otherwise it is cancelled, the cookies stay, and the next visit is still
+      // logged in (#112). A simple request (no body, no custom header): no preflight needed.
+      await this.#send('POST', '/auth/logout', { keepalive: true });
       return;
     }
     const refreshToken = await tokenAuth.refreshToken();
@@ -191,7 +194,11 @@ export class ApiClient {
   }
 
   /** One request. Resolves with the JSON body (undefined if none); throws ApiError otherwise. */
-  async #send(method: Method, path: string, options: { body?: unknown }): Promise<unknown> {
+  async #send(
+    method: Method,
+    path: string,
+    options: { body?: unknown; keepalive?: boolean },
+  ): Promise<unknown> {
     const doFetch = this.#options.fetch ?? fetch;
     const tokenAuth = this.#options.tokenAuth;
     const headers: Record<string, string> = {
@@ -211,6 +218,7 @@ export class ApiClient {
       res = await doFetch(this.#options.url(path), {
         signal: controller.signal,
         method,
+        ...(options.keepalive && { keepalive: true }),
         // The app never sends cookies: it can't have any, and the backend refuses both kinds.
         credentials: tokenAuth ? 'omit' : 'include',
         headers,

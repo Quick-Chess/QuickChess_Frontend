@@ -176,4 +176,18 @@ describe('ApiClient on the website (cookies) is unchanged', () => {
     ]);
     expect(requests[0]!.client).toBeUndefined();
   });
+
+  it('logout survives the page closing or navigating: keepalive on the website only (#112)', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const initOf = (call: number) =>
+      (fetchMock.mock.calls[call] as unknown as [string, RequestInit])[1];
+
+    await new ApiClient({ url }).endSession();
+    expect(initOf(0)).toMatchObject({ method: 'POST', keepalive: true, credentials: 'include' });
+    expect(initOf(0).body).toBeUndefined(); // a simple request: no preflight
+
+    await appClient(memoryStorage('refresh.1.x')).api.endSession();
+    expect(initOf(1).keepalive).toBeUndefined(); // the app forgets its tokens locally anyway
+  });
 });
