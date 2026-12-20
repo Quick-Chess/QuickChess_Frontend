@@ -74,7 +74,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/quickchess-debug.apk"
           ls -l "$GITHUB_WORKSPACE/quickchess-debug.apk"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: quickchess-debug-${{ env.VERSION_NAME }}
           path: quickchess-debug.apk
