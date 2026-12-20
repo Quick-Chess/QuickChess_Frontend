@@ -54,6 +54,16 @@ export function onAppActiveChange(listener: (active: boolean) => void): Unsubscr
   };
 }
 
+/**
+ * The native app's version name (e.g. "1.4.2", debug builds "1.4.2-debug"); undefined on the
+ * website. Sent to the backend as the client version (backend #99, #100).
+ */
+export async function getAppVersion(): Promise<string | undefined> {
+  if (!isNativeApp()) return undefined;
+  const { App } = await import('@capacitor/app');
+  return (await App.getInfo()).version;
+}
+
 /** Hides the launch screen (shown until the first screen is ready, see capacitor.config.ts). */
 export async function hideSplashScreen(): Promise<void> {
   if (!isNativeApp()) return;

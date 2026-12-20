@@ -12,6 +12,11 @@
  * If the connection drops (server restart, network), it reconnects after 1 s, 2 s, 4 s … up to
  * 10 s; the server sends the full current state again.
  * Close code 4401 (no session, or it was rejected) stops retrying and calls onAuthFailed.
+ *
+ * In the Android app (GitHub issue #72) there are no cookies: before every connect and reconnect
+ * the app gets a single-use ticket (apiClient.socketParams → POST /ws-tickets) and opens
+ * /ws/games/<id>?ticket=…&client=…. A 4401 there first tries once more with a new ticket (the
+ * old one may have expired on a slow network), then calls onAuthFailed.
  * Close code 4409 (the access token has expired, or a logout) renews the session, then
  * reconnects.
  * Close codes that end the connection for good, without retrying (see FINAL_STATUSES): 4000
@@ -125,10 +130,42 @@ export function useGameSocket(options: {
     // True while the page is hidden during an active game and the connection is closed on
     // purpose (see onVisibilityChange).
     let away = false;
+    // True while the URL's query (the app's ticket) is being fetched: a connection is on its way.
+    let preparing = false;
+    // The app: a 4401 already led to one try with a new ticket (reset once authenticated).
+    let ticketRetried = false;
     stoppedRef.current = false; // a new game id starts fresh
 
     function connect() {
-      const socket = new WebSocket(socketUrl(gameId));
+      // The website: the cookie goes along, nothing to fetch first.
+      if (!apiClient.usesTokens) {
+        open(socketUrl(gameId));
+        return;
+      }
+      if (preparing) return;
+      preparing = true;
+      apiClient.socketParams(gameId).then(
+        (params) => {
+          preparing = false;
+          if (disposed || stoppedRef.current || away || socketRef.current) return;
+          open(socketUrl(gameId, params));
+        },
+        (error: unknown) => {
+          preparing = false;
+          if (disposed) return;
+          if (isSessionRejected(error)) {
+            onAuthFailedRef.current();
+            return;
+          }
+          // The ticket couldn't be fetched (no network, server down): try again later.
+          setStatus('reconnecting');
+          reconnectLater();
+        },
+      );
+    }
+
+    function open(url: string) {
+      const socket = new WebSocket(url);
       socketRef.current = socket;
 
       // The browser sends the session cookie with the connection request; the server checks
@@ -152,6 +189,7 @@ export function useGameSocket(options: {
         switch (message.type) {
           case 'authenticated':
             retryDelayMs = 1_000;
+            ticketRetried = false;
             setStatus('open');
             break;
           case 'game_state':
@@ -176,6 +214,12 @@ export function useGameSocket(options: {
         if (socketRef.current === socket) socketRef.current = null;
         if (disposed) return;
         if (event.code === CLOSE_CODES.AUTH_FAILED) {
+          if (url.includes('ticket=') && !ticketRetried) {
+            ticketRetried = true;
+            setStatus('reconnecting');
+            connect(); // once more, with a new ticket
+            return;
+          }
           onAuthFailedRef.current();
           return;
         }
@@ -207,7 +251,7 @@ export function useGameSocket(options: {
 
     function reconnectLater() {
       // Left, ended for good, or already connecting again.
-      if (disposed || stoppedRef.current || away || socketRef.current) return;
+      if (disposed || stoppedRef.current || away || socketRef.current || preparing) return;
       clearTimeout(retryTimer);
       retryTimer = setTimeout(connect, retryDelayMs);
       retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
