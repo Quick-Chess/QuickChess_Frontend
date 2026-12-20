@@ -15,6 +15,26 @@ Format per entry: **Decision** — why. _Alternatives:_ what was not chosen and 
 - **Own decisions log** (this file) instead of a section in the backend's: the frontend is a
   separate project and will likely be a separate repository.
 
+## Step F41 — The QuickChess mark and generated icons (GitHub issue #69)
+
+- **A real mark** replaces the template's lightning-bolt favicon and Capacitor's default Android
+  icons: a "Q" drawn as a clock face (quick games, the clocks) with a pawn inside, amber and light
+  on the app's dark background, the UI kit's own colours. Geometry only, no fonts, so it renders the
+  same in every tool, and stays readable at 48 px.
+- **One master, one command:** `assets/brand/mark.svg` + `scripts/make-brand-assets.mjs`
+  (`npm run brand`) with `sharp` (already installed through Next; now a direct dev dependency).
+  `@capacitor/assets` was not used: it would need PNG masters made by hand and doesn't make the
+  monochrome layer or our web icons the way the manifest needs them, so one small script covers
+  all of it.
+- **Android:** adaptive icon with a dark background colour, the mark scaled into the 66 dp safe zone,
+  and a monochrome layer for Android 13 themed icons; Android 12+ launch screen from the same
+  layer on the brand background (`windowSplashScreen*`), generated `splash.png` for older
+  versions. The unused default vector drawables were removed.
+- **Web:** favicon (SVG), 180 px `apple-touch-icon`, 192/512 icons in "any" and "maskable" form
+  (used by the manifest, #68). The header shows the mark.
+- **Screenshots** for the download page and a Play listing need the real app on phones; they are
+  left to the manual checks of #67/#68.
+
 ## Step F0 — Project setup
 
 - **Separate sibling folder `QuickChess/QuickChess_Frontend`.** Builds and deploys on its own;

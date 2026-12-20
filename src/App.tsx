@@ -119,7 +119,8 @@ function Header() {
             ←
           </Button>
         )}
-        <Link to={home} className="text-xl font-bold tracking-tight">
+        <Link to={home} className="flex items-center gap-2 text-xl font-bold tracking-tight">
+          <img src="/favicon.svg" alt="" width={28} height={28} className="h-7 w-7" />
           QuickChess
         </Link>
         <AppVersion onCheck={() => void updater.check({ byHand: true })} />

@@ -15,7 +15,8 @@
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "android:sync": "npm run build && cap sync android",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "brand": "node scripts/make-brand-assets.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -56,6 +57,7 @@
     "prettier": "^3.10.2",
     "raw-loader": "^4.0.2",
     "serve": "^14.2.8",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
