@@ -18,6 +18,7 @@ import { useSession } from '../session/session.ts';
 import { gamesApi, type Color, type PastGame } from '../entities/game/index.ts';
 import { type Player } from '../entities/player/index.ts';
 import { ApiError, isSessionRejected } from '../shared/api/index.ts';
+import { Alert } from '../shared/ui/index.ts';
 
 type Load =
   { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; game: PastGame };
@@ -61,7 +62,9 @@ function Message({ gameId, text }: { gameId: string; text: string }) {
       <h1 className="text-2xl font-semibold">
         Game <span className="font-mono">{gameId}</span>
       </h1>
-      <p className="rounded-md bg-red-950 px-3 py-2 text-red-300">{text}</p>
+      <Alert tone="error" small={false}>
+        {text}
+      </Alert>
     </section>
   );
 }
@@ -121,11 +124,7 @@ function Replay({ game }: { game: PastGame }) {
           </p>
         </div>
 
-        {!hasMoves && (
-          <p className="rounded-md bg-stone-800 px-3 py-2 text-sm text-stone-300">
-            No moves were played in this game.
-          </p>
-        )}
+        {!hasMoves && <Alert announce={false}>No moves were played in this game.</Alert>}
       </div>
     </section>
   );

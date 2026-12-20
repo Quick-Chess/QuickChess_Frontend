@@ -2,19 +2,19 @@
 import { useState } from 'react';
 import { setMuted, useMuted } from '../sounds.ts';
 import type { ConnectionStatus } from '../useGameSocket.ts';
+import { Badge, Button, Input, Spinner } from '../../shared/ui/index.ts';
 
 export function SoundToggle() {
   const muted = useMuted();
   return (
-    <button
-      type="button"
+    <Button
+      size="sm"
       onClick={() => setMuted(!muted)}
       title={muted ? 'Turn sounds on' : 'Turn sounds off'}
       aria-pressed={!muted}
-      className="rounded-md border border-stone-600 px-3 py-1 text-sm hover:bg-stone-800"
     >
       {muted ? '🔇 Sound off' : '🔊 Sound on'}
-    </button>
+    </Button>
   );
 }
 
@@ -22,9 +22,10 @@ export function SoundToggle() {
 export function ConnectionBadge({ status }: { status: ConnectionStatus }) {
   if (status !== 'connecting' && status !== 'reconnecting') return null;
   return (
-    <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs text-amber-300">
+    <Badge tone="accent" className="inline-flex items-center gap-1.5 font-normal">
+      <Spinner className="size-3 border" />
       {status === 'connecting' ? 'Connecting…' : 'Connection lost. Reconnecting…'}
-    </span>
+    </Badge>
   );
 }
 
@@ -48,24 +49,20 @@ export function CopyLinkButton() {
 
   if (showLink) {
     return (
-      <input
+      <Input
         readOnly
         aria-label="Game link"
         value={window.location.href}
         ref={(input) => input?.select()}
         onFocus={(event) => event.currentTarget.select()}
-        className="w-full rounded-md border border-stone-600 bg-stone-800 px-2 py-1 text-sm"
+        className="px-2 py-1 text-sm"
       />
     );
   }
 
   return (
-    <button
-      type="button"
-      onClick={() => void copy()}
-      className="rounded-md border border-stone-600 px-3 py-1 text-sm hover:bg-stone-800"
-    >
+    <Button size="sm" onClick={() => void copy()}>
       {copied ? 'Link copied' : 'Copy link'}
-    </button>
+    </Button>
   );
 }

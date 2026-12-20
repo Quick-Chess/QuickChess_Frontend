@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { describeMoves } from './moveText.ts';
 import { type PlayedMove } from '../entities/game/index.ts';
+import { Button } from '../shared/ui/index.ts';
 
 export function MoveReplay(props: {
   moves: PlayedMove[];
@@ -48,16 +49,16 @@ function StepButton(props: {
   children: string;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      size="sm"
       aria-label={props.label}
       title={props.label}
       onClick={props.onClick}
       disabled={props.disabled}
-      className="rounded-md border border-stone-600 px-3 py-1 hover:bg-stone-800 disabled:opacity-40"
+      className="text-base"
     >
       {props.children}
-    </button>
+    </Button>
   );
 }
 

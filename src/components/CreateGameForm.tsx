@@ -5,10 +5,10 @@
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { FormError, PrimaryButton } from './forms.tsx';
 import { gamesApi, type ColorChoice } from '../entities/game/index.ts';
 import { isSessionRejected } from '../shared/api/index.ts';
 import { toUserMessage } from '../shared/lib/errors.ts';
+import { Alert, Button, Card } from '../shared/ui/index.ts';
 
 const COLOR_OPTIONS: { value: ColorChoice; label: string; piece: string }[] = [
   { value: 'white', label: 'White', piece: '♔' },
@@ -40,36 +40,31 @@ export function CreateGameForm(props: {
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-stone-700 bg-stone-950/40 p-6">
-      <h2 className="text-lg font-semibold">New game</h2>
+    <Card title="New game">
       <fieldset className="space-y-2">
-        <legend className="text-sm text-stone-300">Play as</legend>
+        <legend className="text-sm text-ink-muted">Play as</legend>
         <div className="grid grid-cols-3 gap-2">
           {COLOR_OPTIONS.map((option) => (
-            <button
+            <Button
               key={option.value}
-              type="button"
+              variant="option"
               aria-pressed={color === option.value}
               onClick={() => setColor(option.value)}
-              className={`rounded-md border px-3 py-3 text-center ${
-                color === option.value
-                  ? 'border-amber-500 bg-amber-500/15 text-amber-300'
-                  : 'border-stone-600 hover:bg-stone-800'
-              }`}
+              className="flex-col gap-1 py-3"
             >
               <span className="block text-2xl leading-none">{option.piece}</span>
-              <span className="mt-1 block text-sm">{option.label}</span>
-            </button>
+              <span className="block text-sm">{option.label}</span>
+            </Button>
           ))}
         </div>
       </fieldset>
-      <FormError>{error}</FormError>
-      <PrimaryButton type="button" busy={creating} onClick={() => void onCreate()}>
+      <Alert tone="error">{error}</Alert>
+      <Button variant="primary" fullWidth busy={creating} onClick={() => void onCreate()}>
         {creating ? 'Creating…' : 'Create game'}
-      </PrimaryButton>
+      </Button>
       <p className="text-xs text-stone-500">
         You get a game ID and a link to send to your opponent.
       </p>
-    </div>
+    </Card>
   );
 }

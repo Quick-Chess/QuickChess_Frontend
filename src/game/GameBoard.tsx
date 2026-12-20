@@ -8,6 +8,7 @@ import { Chess, type Square as ChessSquare } from 'chess.js';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Chessboard, type PieceDropHandlerArgs, type SquareHandlerArgs } from 'react-chessboard';
 import { type Color, type PromotionPiece } from '../entities/game/index.ts';
+import { Button } from '../shared/ui/index.ts';
 
 interface GameBoardProps {
   fen: string;
@@ -196,9 +197,9 @@ function PromotionChooser({
             </button>
           ))}
         </div>
-        <button type="button" onClick={onCancel} className="text-sm text-stone-400 underline">
+        <Button variant="link" onClick={onCancel} className="text-ink-subtle hover:text-ink">
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );

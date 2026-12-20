@@ -6,12 +6,12 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { CreateGameForm } from '../components/CreateGameForm.tsx';
-import { FormError, PrimaryButton } from '../components/forms.tsx';
 import { displayName, useSession } from '../session/session.ts';
 import { CurrentGames } from './CurrentGames.tsx';
 import { extractGameId, gamesApi } from '../entities/game/index.ts';
 import { isSessionRejected } from '../shared/api/index.ts';
 import { toUserMessage } from '../shared/lib/errors.ts';
+import { Alert, Button, Card, Field, PageHeader } from '../shared/ui/index.ts';
 
 export default function LobbyPage() {
   const { session, logout } = useSession();
@@ -52,43 +52,36 @@ export default function LobbyPage() {
 
   return (
     <section className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold">Lobby</h1>
-        <p className="text-stone-400">
-          Playing as <span className="font-semibold text-stone-100">{displayName(session)}</span>.
-          Games are 10 minutes per player.
-        </p>
-      </div>
+      <PageHeader
+        title="Lobby"
+        description={
+          <>
+            Playing as <span className="font-semibold text-ink">{displayName(session)}</span>. Games
+            are 10 minutes per player.
+          </>
+        }
+      />
 
       <div className="grid gap-6 md:grid-cols-2">
         <CreateGameForm onAuthFailed={logout} />
 
         {/* ── Join ───────────────────────────────────────────────────────── */}
-        <form
-          onSubmit={onJoin}
-          noValidate
-          className="space-y-4 rounded-xl border border-stone-700 bg-stone-950/40 p-6"
-        >
-          <h2 className="text-lg font-semibold">Join a game</h2>
-          <div className="space-y-1">
-            <label htmlFor="gameId" className="block text-sm text-stone-300">
-              Game ID or link
-            </label>
-            <input
-              id="gameId"
-              value={joinInput}
-              onChange={(e) => setJoinInput(e.target.value)}
-              placeholder="e.g. k7Fq2xPa"
-              autoComplete="off"
-              spellCheck={false}
-              className="w-full rounded-md border border-stone-600 bg-stone-800 px-3 py-2 font-mono text-stone-100 outline-none focus:ring-2 focus:ring-amber-500"
-            />
-          </div>
-          <FormError>{joinError}</FormError>
-          <PrimaryButton type="submit" busy={joining}>
+        <Card as="form" title="Join a game" onSubmit={onJoin} noValidate>
+          <Field
+            id="gameId"
+            label="Game ID or link"
+            value={joinInput}
+            onChange={(e) => setJoinInput(e.target.value)}
+            placeholder="e.g. k7Fq2xPa"
+            autoComplete="off"
+            spellCheck={false}
+            className="font-mono"
+          />
+          <Alert tone="error">{joinError}</Alert>
+          <Button type="submit" variant="primary" fullWidth busy={joining}>
             {joining ? 'Joining…' : 'Join game'}
-          </PrimaryButton>
-        </form>
+          </Button>
+        </Card>
       </div>
 
       <CurrentGames />

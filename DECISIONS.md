@@ -374,6 +374,29 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F31 — UI kit and design tokens (GitHub issue #48)
+
+- **Problem:** every screen styled its own buttons, alerts, inputs and dialogs with long class
+  strings (four copies of the small button, three of the error box), so the look drifted and the
+  redesign (#45) would have to touch every copy.
+- **`src/shared/ui`:** Button, Dialog/AlertDialog, Alert, Card, Field/Input, Badge, Spinner,
+  PageHeader. Screens use these; links that look like buttons use `buttonClassName`.
+  _Alternative:_ a component library (Radix, shadcn/ui) — more than this app needs today, and
+  its look would still need these tokens; can be adopted behind the same components later.
+- **Design tokens in `src/index.css` (`@theme inline`):** surfaces, lines, ink, accent,
+  danger, success, two radii, card/dialog spacing, mapped to the current stone/amber values, so
+  the page looks the same and a colour changes in one place.
+- **`cx` uses tailwind-merge** (taught the token names): a screen's `className` replaces the
+  kit's value of the same kind (`px-2` over `px-3`) instead of both landing in the page,
+  where CSS order would decide.
+- **Dialogs are our own small component** (fixed overlay, focus trap, Escape, focus restored,
+  `aria-modal`), not `<dialog>`: tests run in jsdom, which doesn't implement `showModal`.
+- **Resign is now an AlertDialog** (was an inline "Resign this game? Yes / No"); focus starts on
+  "No". The leave-a-waiting-game question uses the same AlertDialog.
+- **Alerts announce by tone:** errors and disconnects are `role="alert"`, the rest
+  `status`; the game's status line is not announced (it changes every move).
+- **Not converted:** the in-app docs (moved in #52) and the board's promotion chooser.
+
 ## Step F30 — Shared layer: zod models, the ApiClient class, TanStack Query, one error mapping (GitHub issue #47)
 
 - **Problem:** the API types were a hand copy of the backend's (`src/api/types.ts`) and answers

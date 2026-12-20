@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router';
 import { gamesApi } from '../../entities/game/index.ts';
 import { ApiError } from '../../shared/api/index.ts';
+import { Alert, AlertDialog } from '../../shared/ui/index.ts';
 
 /**
  * While your game waits for an opponent, leaving the page in the app (the browser's Back
@@ -52,45 +53,18 @@ export function LeaveWaitingGameGuard(props: { gameId: string; waiting: boolean 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="leave-title"
-        aria-describedby="leave-text"
-        className="w-full max-w-sm space-y-4 rounded-xl border border-stone-700 bg-stone-900 p-5"
-      >
-        <h2 id="leave-title" className="text-lg font-semibold">
-          Leave and cancel this game?
-        </h2>
-        <p id="leave-text" className="text-sm text-stone-300">
-          Nobody has joined yet. If you leave now, the game is cancelled and the link you shared
-          will stop working.
-        </p>
-        {problem && (
-          <p role="alert" className="rounded-md bg-red-950 px-3 py-2 text-sm text-red-300">
-            {problem}
-          </p>
-        )}
-        <div className="flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            onClick={stay}
-            disabled={busy}
-            className="rounded-md border border-stone-600 px-3 py-1.5 text-sm hover:bg-stone-800"
-          >
-            Stay and wait
-          </button>
-          <button
-            type="button"
-            onClick={() => void cancelAndLeave()}
-            disabled={busy}
-            className="rounded-md bg-red-700 px-3 py-1.5 text-sm font-semibold hover:bg-red-600 disabled:opacity-60"
-          >
-            {busy ? 'Cancelling…' : 'Cancel game and leave'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <AlertDialog
+      open
+      title="Leave and cancel this game?"
+      description="Nobody has joined yet. If you leave now, the game is cancelled and the link you shared will stop working."
+      cancelLabel="Stay and wait"
+      confirmLabel="Cancel game and leave"
+      busyLabel="Cancelling…"
+      busy={busy}
+      onClose={stay}
+      onConfirm={() => void cancelAndLeave()}
+    >
+      <Alert tone="error">{problem}</Alert>
+    </AlertDialog>
   );
 }

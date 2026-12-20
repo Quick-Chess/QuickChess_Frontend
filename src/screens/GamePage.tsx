@@ -17,6 +17,7 @@ import { useSession } from '../session/session.ts';
 import { gamesApi } from '../entities/game/index.ts';
 import { ApiError, isSessionRejected } from '../shared/api/index.ts';
 import { messageForCode, toUserMessage } from '../shared/lib/errors.ts';
+import { Alert, Spinner } from '../shared/ui/index.ts';
 
 type Load =
   | { state: 'loading' }
@@ -97,7 +98,7 @@ function GamePage({ gameId }: { gameId: string }) {
     };
   }, [gameId, logout, showNotLive]);
 
-  if (load.state === 'loading') return <p className="text-stone-400">Opening game…</p>;
+  if (load.state === 'loading') return <Spinner label="Opening game…" />;
 
   if (load.state === 'error') {
     return (
@@ -105,7 +106,9 @@ function GamePage({ gameId }: { gameId: string }) {
         <h1 className="text-2xl font-semibold">
           Game <span className="font-mono">{gameId}</span>
         </h1>
-        <p className="rounded-md bg-red-950 px-3 py-2 text-red-300">{load.message}</p>
+        <Alert tone="error" small={false}>
+          {load.message}
+        </Alert>
         {load.lobbyLink && (
           <Link to="/lobby" className="inline-block text-amber-400 underline">
             Go to the lobby

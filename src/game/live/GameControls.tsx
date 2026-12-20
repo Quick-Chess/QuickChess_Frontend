@@ -2,10 +2,7 @@
 import { Link } from 'react-router';
 import type { Socket } from './useOneShotActions.ts';
 import { type Color, type GameView } from '../../entities/game/index.ts';
-
-const BUTTON_SMALL = 'rounded-md border border-stone-600 px-3 py-1 text-sm hover:bg-stone-700';
-const BUTTON_SMALL_PRIMARY =
-  'rounded-md bg-amber-500 px-3 py-1 text-sm font-semibold text-stone-900 hover:bg-amber-400';
+import { Button, buttonClassName } from '../../shared/ui/index.ts';
 
 /**
  * "Rematch": the same opponent again, colors swapped. Both screens move to the new game.
@@ -26,7 +23,10 @@ export function RematchControls(props: {
   // server memory (the connection closes with 4000), and it is in the player's past games.
   if (closed) {
     return (
-      <Link to={`/past-games/${encodeURIComponent(game.gameId)}`} className={BUTTON_SMALL}>
+      <Link
+        to={`/past-games/${encodeURIComponent(game.gameId)}`}
+        className={buttonClassName({ size: 'sm' })}
+      >
         View in past games
       </Link>
     );
@@ -39,12 +39,12 @@ export function RematchControls(props: {
     return (
       <div className="flex flex-wrap items-center justify-center gap-2">
         <span className="text-sm text-amber-200">Your opponent wants a rematch.</span>
-        <button type="button" onClick={socket.acceptRematch} className={BUTTON_SMALL_PRIMARY}>
+        <Button variant="primary" size="sm" onClick={socket.acceptRematch}>
           Accept
-        </button>
-        <button type="button" onClick={socket.declineRematch} className={BUTTON_SMALL}>
+        </Button>
+        <Button size="sm" onClick={socket.declineRematch}>
           Decline
-        </button>
+        </Button>
       </div>
     );
   }
@@ -53,14 +53,13 @@ export function RematchControls(props: {
       {declinedBy && declinedBy !== yourColor && (
         <p className="text-sm text-stone-400">Your opponent declined the rematch.</p>
       )}
-      <button
-        type="button"
+      <Button
+        variant="success"
         onClick={socket.offerRematch}
         disabled={socket.waitingFor.offerRematch}
-        className="rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:opacity-60"
       >
         ⟳ Rematch
-      </button>
+      </Button>
     </>
   );
 }
@@ -79,36 +78,28 @@ export function DrawControls({
   }
   if (game.drawOffer !== null) {
     return (
-      <div className="flex flex-wrap items-center gap-2 rounded-md bg-stone-800 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-control bg-panel px-3 py-2">
         <span className="text-sm">Your opponent offers a draw.</span>
-        <button
-          type="button"
-          onClick={socket.acceptDraw}
-          className="rounded-md bg-amber-500 px-3 py-1 text-sm font-semibold text-stone-900 hover:bg-amber-400"
-        >
+        <Button variant="primary" size="sm" onClick={socket.acceptDraw}>
           Accept
-        </button>
-        <button
-          type="button"
-          onClick={socket.declineDraw}
-          className="rounded-md border border-stone-600 px-3 py-1 text-sm hover:bg-stone-700"
-        >
+        </Button>
+        <Button size="sm" onClick={socket.declineDraw}>
           Decline
-        </button>
+        </Button>
       </div>
     );
   }
   // The server refuses a draw before the first move (DRAW_TOO_EARLY); say so up front.
   const tooEarly = game.moves.length === 0;
   return (
-    <button
-      type="button"
+    <Button
+      size="sm"
       onClick={socket.offerDraw}
       disabled={tooEarly || socket.waitingFor.offerDraw}
       title={tooEarly ? 'A draw can be offered after the first move' : undefined}
-      className="mr-2 rounded-md border border-stone-600 px-3 py-1 text-sm hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+      className="mr-2"
     >
       Offer draw
-    </button>
+    </Button>
   );
 }
