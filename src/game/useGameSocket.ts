@@ -24,7 +24,10 @@
  * game), 4429 (too many messages or connections). `status` then says which.
  *
  * During an active game, hiding the page (another tab or app) closes the connection on purpose
- * and showing it again reconnects: being away for 1 minute loses (see onVisibilityChange).
+ * and showing it again reconnects at once: being away for 1 minute loses (see onActiveChange).
+ * In the Android app "hidden" is the app going to the background (a call, another app, the
+ * screen locked) and "shown" is it coming back (GitHub issue #74); on the website, the page's
+ * visibility (shared/native onAppActiveChange).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -36,6 +39,7 @@ import {
   serverMessageSchema,
 } from '../entities/game/index.ts';
 import { apiClient, isSessionRejected, socketUrl } from '../shared/api/index.ts';
+import { onAppActiveChange } from '../shared/native/index.ts';
 
 /**
  * Why the connection ended for good (no more retries):
@@ -83,6 +87,11 @@ export interface GameSocket {
   opponentConnected?: boolean;
   /** The last action the server refused (illegal move, not your turn, …). */
   error?: SocketError;
+  /**
+   * performance.now() when the connection was lost, while it is being re-established (the
+   * server's away countdown runs from about then, #74); undefined while connected.
+   */
+  lostAt?: number;
   move(from: string, to: string, promotion?: PromotionPiece): void;
   resign(): void;
   offerDraw(): void;
@@ -106,6 +115,7 @@ export function useGameSocket(options: {
   const [snapshot, setSnapshot] = useState<GameSnapshot>(options.initial);
   const [opponentConnected, setOpponentConnected] = useState<boolean>();
   const [error, setError] = useState<SocketError>();
+  const [lostAt, setLostAt] = useState<number>();
   const socketRef = useRef<WebSocket | null>(null);
   // True once the server closed with a final code: never connect again for this game, and
   // actions say the connection has ended (not "Reconnecting…"). A ref so `send` can read it.
@@ -128,7 +138,7 @@ export function useGameSocket(options: {
     let retryDelayMs = 1_000;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     // True while the page is hidden during an active game and the connection is closed on
-    // purpose (see onVisibilityChange).
+    // purpose (see onActiveChange).
     let away = false;
     // True while the URL's query (the app's ticket) is being fetched: a connection is on its way.
     let preparing = false;
@@ -190,6 +200,7 @@ export function useGameSocket(options: {
           case 'authenticated':
             retryDelayMs = 1_000;
             ticketRetried = false;
+            setLostAt(undefined);
             setStatus('open');
             break;
           case 'game_state':
@@ -232,6 +243,7 @@ export function useGameSocket(options: {
           return;
         }
         setStatus('reconnecting');
+        setLostAt((before) => before ?? performance.now()); // the first drop of this outage
         if (event.code === CLOSE_CODES.TOKEN_EXPIRED) {
           apiClient.renewSession().then(reconnectLater, (error: unknown) => {
             if (disposed) return;
@@ -264,9 +276,9 @@ export function useGameSocket(options: {
      * back (visible again) reconnects at once. Not before or after the game: while waiting you
      * may need another app to share the link, and after it the rematch offer must stay open.
      */
-    function onVisibilityChange() {
+    function onActiveChange(visible: boolean) {
       if (stoppedRef.current) return;
-      if (document.visibilityState === 'hidden') {
+      if (!visible) {
         if (!activeRef.current || away) return;
         away = true;
         clearTimeout(retryTimer);
@@ -278,12 +290,12 @@ export function useGameSocket(options: {
         connect();
       }
     }
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    const stopWatchingActive = onAppActiveChange(onActiveChange);
 
     connect();
     return () => {
       disposed = true;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopWatchingActive();
       clearTimeout(retryTimer);
       socketRef.current?.close();
       socketRef.current = null;
@@ -315,6 +327,7 @@ export function useGameSocket(options: {
     snapshot,
     opponentConnected,
     error,
+    lostAt,
     move: (from, to, promotion) =>
       send({ type: 'move', from, to, ...(promotion && { promotion }) }),
     resign: () => send({ type: 'resign' }),

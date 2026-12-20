@@ -23,6 +23,9 @@ describe('resultReason (one short sentence; never who won)', () => {
     expect(resultReason({ winner: 'white', reason: 'disconnected' }, 'white')).toBe(
       'Black left the game.',
     );
+    expect(resultReason({ winner: 'white', reason: 'disconnected' }, 'black')).toBe(
+      'You were away for over 1 minute.',
+    );
     expect(resultReason({ winner: 'white', reason: 'checkmate' }, 'black')).toBe('Checkmate.');
   });
 
