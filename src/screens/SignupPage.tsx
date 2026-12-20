@@ -4,7 +4,6 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { ApiError } from '../api/http.ts';
 import { AuthCard, Field, FormError, InviteNote, PrimaryButton } from '../components/forms.tsx';
 import { SessionPending } from '../session/SessionPending.tsx';
 import {
@@ -14,6 +13,8 @@ import {
   useSession,
   type ReturnTo,
 } from '../session/session.ts';
+import { ApiError } from '../shared/api/index.ts';
+import { toUserMessage } from '../shared/lib/errors.ts';
 
 type FieldName = 'username' | 'email' | 'password' | 'confirm';
 
@@ -50,7 +51,7 @@ export default function SignupPage() {
     } catch (e) {
       setBusy(false);
       if (!(e instanceof ApiError)) {
-        setError('Something went wrong. Please try again.');
+        setError(toUserMessage(e));
       } else if (e.code === 'USERNAME_TAKEN') {
         setFieldErrors({ username: e.message });
       } else if (e.code === 'EMAIL_TAKEN') {
@@ -58,7 +59,7 @@ export default function SignupPage() {
       } else if (e.code === 'VALIDATION_ERROR') {
         setFieldErrors(e.fieldErrors);
       } else {
-        setError(e.message);
+        setError(toUserMessage(e));
       }
     }
   }

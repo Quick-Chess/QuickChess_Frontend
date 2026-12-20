@@ -15,7 +15,7 @@ The web app of **QuickChess**: two people play a timed chess game in the browser
 
 ## Stack
 
-React 19, Next.js 16.5.2 (static export, Turbopack; pinned exactly: 16.5.3's native binary is blocked by Windows Smart App Control), TypeScript 7 (`strict`), React Router 7 (library mode inside a data router), Tailwind CSS 4 (+ typography), chess.js (move hints and texts only), react-chessboard 5, react-markdown + remark-gfm + Mermaid (in-app docs), zod (settings checks), Vitest 5 + React Testing Library + jsdom (Vitest still runs on Vite; Next.js isn't involved in tests), oxlint, Prettier.
+React 19, Next.js 16.5.2 (static export, Turbopack; pinned exactly: 16.5.3's native binary is blocked by Windows Smart App Control), TypeScript 7 (`strict`), React Router 7 (library mode inside a data router), Tailwind CSS 4 (+ typography), chess.js (move hints and texts only), react-chessboard 5, react-markdown + remark-gfm + Mermaid (in-app docs), zod 4 (API, socket and settings checks), TanStack Query 5 (server data), Vitest 5 + React Testing Library + jsdom (Vitest still runs on Vite; Next.js isn't involved in tests), oxlint, Prettier.
 
 ## Commands
 
@@ -42,8 +42,13 @@ src/ClientRoot.tsx createBrowserRouter with ONE catch-all route → <SessionProv
                    (a data router only so the leave-game guard can use useBlocker); browser only
 src/shared/config/ env.ts: build-time settings, checked with zod
 src/App.tsx        Header (Back button, QuickChess link, name, logout) + <Routes>, each page in <RequireSession>
-src/api/           ALL backend access: backendUrl.ts (URLs), http.ts (fetch wrapper, ApiError, token renewal),
-                   games.ts (game/past-game/stats calls, error texts), types.ts (hand copy of the backend's types)
+src/app/providers.tsx  TanStack Query provider (+ devtools in dev), wrapped around the router in ClientRoot
+src/shared/api/    ALL backend HTTP access: ApiClient class (fetch, cookies, renewal, zod check), ApiError,
+                   the app's instance (instance.ts), URLs (urls.ts), query client, session-rejected events
+src/shared/lib/    errors.ts: toUserMessage(error), the ONE error → sentence mapping
+src/entities/      game/ and player/: zod schemas (types via z.infer) for every API and socket shape;
+                   gamesApi + gameKeys (query keys); game id helpers
+src/features/auth/ authApi (me, login, signup, logout, refresh) + authKeys
 src/session/       who is logged in: Session = loading | unreachable | none | user (from GET /me); RequireSession
 src/screens/       one file per route, plus lobby sections (CurrentGames, YourRecord). Not `pages/`:
                    Next.js would treat that folder as its Pages Router.
@@ -58,7 +63,7 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 
 ## Key flows
 
-- **Session:** the backend sets httpOnly cookies; the app never sees tokens. Every call uses `credentials: 'include'`. On `401 TOKEN_EXPIRED`, `http.ts` calls `POST /auth/refresh` once (one renewal at a time in a tab, and across tabs with `navigator.locks`) and retries. A rejected session → back to login. After login, only a shared `/game/<id>` link is returned to (`useReturnTo`); otherwise the lobby.
+- **Session:** the backend sets httpOnly cookies; the app never sees tokens. Every call uses `credentials: 'include'`. On `401 TOKEN_EXPIRED`, the `ApiClient` calls `POST /auth/refresh` once (one renewal at a time in a tab, and across tabs with `navigator.locks`) and retries. A rejected session → back to login. After login, only a shared `/game/<id>` link is returned to (`useReturnTo`); otherwise the lobby.
 - **Lobby:** create a game (`POST /games`, color choice) or join by id or link (`POST /games/:id/join`, then navigate); current games and the win/loss record.
 - **Game page:** `GamePage` joins over HTTP (idempotent), then renders `LiveGame`. `GAME_NOT_FOUND` (from the join, or `4404` from the socket) → opens the saved past game if there is one (`showNotLive`).
 - **Live game** (`useGameSocket`): one connection per game at `/ws/games/<id>` (backend #86) → `authenticated` + `game_state` (full state; replaces the old) + `opponent_presence`, with nothing to send first → actions without a game id (`move`, `resign`, draw and rematch offers). Reconnects with backoff 1 s → 10 s. Close `4401` → login; `4409` → renew the session, reconnect. **Final codes** (no retry; board and game buttons locked): `4000` the game left server memory (finished → "View in past games"; waiting → "This game was closed"), `4404` → as a 404 on the join, `4403` → "not a player", `4429` → "Too many actions or open tabs". A hidden page during an active game closes the socket (the server's 1-minute away rule applies). Rematch accepted → navigate to `nextGameId`.
@@ -67,9 +72,10 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 
 ## Rules
 
-- **Backend access only through `src/api/`.** Never hard-code the backend URL. Keep `src/api/types.ts` equal to the backend's types; change both in the same release (until #39 shares them).
+- **Backend access only through `shared/api` (`apiClient`), with a zod schema for every answer.** Calls live in API modules (`entities/game` `gamesApi`, `features/auth` `authApi`). Never hard-code the backend URL. Keep the schemas in `src/entities/*/model` equal to the backend's types; change both in the same release (until #39 shares them). A response or socket message that doesn't match is reported and refused, never shown raw.
+- **Server data through TanStack Query** for new code (query keys in the API module's `queryKeys.ts`). A 401 from any query or mutation logs the player out (`shared/api/sessionEvents.ts`).
 - **The server decides.** Never apply results, clocks or game rules locally; chess.js is used only for move hints, the promotion chooser, the instant move preview and texts.
-- **Errors:** the app rewrites a few backend `code`s as its own sentence (`gameErrorMessage`, `actionErrorText`) and otherwise shows the server's `message` (written for players). Branch on `code`, never on message text.
+- **Errors:** the app rewrites a few backend `code`s as its own sentence, all in `toUserMessage` (`shared/lib/errors.ts`; `context: 'action'` for game actions), and otherwise shows the server's `message` (written for players). Branch on `code`, never on message text.
 - **Components:** function components and hooks; screens in `src/screens/`, the live game in `src/game/`, shared parts in `src/components/`. Tailwind classes; usable on phones; accessible (labels, roles, keyboard, contrast).
 - **TypeScript strict** (TypeScript 7 default): no `any`; avoid `as` where a real type works; imports keep the `.ts`/`.tsx` extension; `erasableSyntaxOnly` (no `enum`, no parameter properties).
 - **Comments and docs:** plain English, explaining _why_. Update the README, `docs/` (player docs, shown at `/docs`) and `.env.example` in the same PR. Record design choices in [DECISIONS.md](DECISIONS.md) as the next `Step F<n>` (check the highest number: the file isn't in number order).

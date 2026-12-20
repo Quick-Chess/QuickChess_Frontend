@@ -5,12 +5,11 @@
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { Color, PromotionPiece } from '../../api/types.ts';
 import { Confetti } from '../../components/Confetti.tsx';
 import { CreateGameForm } from '../../components/CreateGameForm.tsx';
 import { clockMsLeft, disconnectMsLeft, firstMoveMsLeft, useNow } from '../clock.ts';
 import { GameBoard } from '../GameBoard.tsx';
-import { actionErrorText, statusText, youAreInCheck } from '../gameText.ts';
+import { statusText, youAreInCheck } from '../gameText.ts';
 import { MoveReplay } from '../MoveReplay.tsx';
 import { clocksAt, useReplay } from '../replay.ts';
 import { playSound } from '../sounds.ts';
@@ -22,6 +21,8 @@ import { LeaveWaitingGameGuard } from './LeaveWaitingGameGuard.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
 import { useGameSounds } from './useGameSounds.ts';
 import { useOneShotActions } from './useOneShotActions.ts';
+import { type Color, type PromotionPiece } from '../../entities/game/index.ts';
+import { toUserMessage } from '../../shared/lib/errors.ts';
 
 /** A move shown on the board before the server confirms it (see `displayFen`). */
 interface PendingMove {
@@ -284,7 +285,7 @@ export function LiveGame(props: {
 
         {error && (
           <p role="alert" className="rounded-md bg-red-950 px-3 py-2 text-sm text-red-300">
-            {actionErrorText(error.code, error.message)}
+            {toUserMessage(error, { context: 'action' })}
           </p>
         )}
 

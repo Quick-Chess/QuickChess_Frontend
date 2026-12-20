@@ -87,7 +87,7 @@ describe('useGameSocket', () => {
     FakeWebSocket.last = null;
   });
 
-  it('ignores a non-JSON frame with console.warn and keeps working', () => {
+  it('ignores a non-JSON or malformed frame with console.warn and keeps working', () => {
     vi.stubGlobal('WebSocket', FakeWebSocket);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -100,8 +100,15 @@ describe('useGameSocket', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('status')).toHaveTextContent('connecting');
 
+    // A known type with the wrong shape is checked (serverMessageSchema) and ignored too.
     act(() => {
       ws.emitMessage(JSON.stringify({ type: 'authenticated' }));
+    });
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('status')).toHaveTextContent('connecting');
+
+    act(() => {
+      ws.emitMessage(JSON.stringify({ type: 'authenticated', player: { name: 'alice' } }));
     });
     expect(screen.getByTestId('status')).toHaveTextContent('open');
     expect(ws.sent).toEqual([]); // nothing to send: the game id is in the URL (backend #86)

@@ -22,16 +22,15 @@
  * and showing it again reconnects: being away for 1 minute loses (see onVisibilityChange).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { socketUrl } from '../api/backendUrl.ts';
-import { isSessionRejected, renewSession } from '../api/http.ts';
 import {
   CLOSE_CODES,
   type ClientMessage,
   type Color,
   type GameView,
   type PromotionPiece,
-  type ServerMessage,
-} from '../api/types.ts';
+  serverMessageSchema,
+} from '../entities/game/index.ts';
+import { apiClient, isSessionRejected, socketUrl } from '../shared/api/index.ts';
 
 /**
  * Why the connection ended for good (no more retries):
@@ -142,14 +141,14 @@ export function useGameSocket(options: {
           console.warn('Ignoring malformed socket message', err);
           return;
         }
-        if (
-          !parsed ||
-          typeof parsed !== 'object' ||
-          typeof (parsed as { type?: unknown }).type !== 'string'
-        ) {
+        // Check the shape (entities/game/model/socket.ts): a message the app doesn't know, or one
+        // that doesn't match, is a bug or a newer server; report it and ignore it.
+        const checked = serverMessageSchema.safeParse(parsed);
+        if (!checked.success) {
+          console.warn('Ignoring an unexpected socket message', checked.error.issues);
           return;
         }
-        const message = parsed as ServerMessage;
+        const message = checked.data;
         switch (message.type) {
           case 'authenticated':
             retryDelayMs = 1_000;
@@ -190,7 +189,7 @@ export function useGameSocket(options: {
         }
         setStatus('reconnecting');
         if (event.code === CLOSE_CODES.TOKEN_EXPIRED) {
-          renewSession().then(reconnectLater, (error: unknown) => {
+          apiClient.renewSession().then(reconnectLater, (error: unknown) => {
             if (disposed) return;
             if (isSessionRejected(error)) onAuthFailedRef.current();
             else reconnectLater(); // e.g. the server can't be reached

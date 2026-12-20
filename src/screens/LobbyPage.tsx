@@ -5,12 +5,13 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { extractGameId, gameErrorMessage, joinGame } from '../api/games.ts';
-import { ApiError, isSessionRejected } from '../api/http.ts';
 import { CreateGameForm } from '../components/CreateGameForm.tsx';
 import { FormError, PrimaryButton } from '../components/forms.tsx';
 import { displayName, useSession } from '../session/session.ts';
 import { CurrentGames } from './CurrentGames.tsx';
+import { extractGameId, gamesApi } from '../entities/game/index.ts';
+import { isSessionRejected } from '../shared/api/index.ts';
+import { toUserMessage } from '../shared/lib/errors.ts';
 
 export default function LobbyPage() {
   const { session, logout } = useSession();
@@ -26,8 +27,7 @@ export default function LobbyPage() {
       logout(); // RequireSession then shows the login screen
       return;
     }
-    if (error instanceof ApiError) show(gameErrorMessage(error.code, error.message));
-    else show('Something went wrong. Please try again.');
+    show(toUserMessage(error));
   }
 
   async function onJoin(event: FormEvent) {
@@ -42,7 +42,7 @@ export default function LobbyPage() {
 
     setJoining(true);
     try {
-      await joinGame(gameId); // check now, so errors show here in the lobby
+      await gamesApi.join(gameId); // check now, so errors show here in the lobby
       navigate(`/game/${gameId}`);
     } catch (error) {
       handleError(error, setJoinError);

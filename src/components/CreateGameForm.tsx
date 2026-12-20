@@ -5,10 +5,10 @@
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { createGame, gameErrorMessage } from '../api/games.ts';
-import { ApiError, isSessionRejected } from '../api/http.ts';
-import type { ColorChoice } from '../api/types.ts';
 import { FormError, PrimaryButton } from './forms.tsx';
+import { gamesApi, type ColorChoice } from '../entities/game/index.ts';
+import { isSessionRejected } from '../shared/api/index.ts';
+import { toUserMessage } from '../shared/lib/errors.ts';
 
 const COLOR_OPTIONS: { value: ColorChoice; label: string; piece: string }[] = [
   { value: 'white', label: 'White', piece: '♔' },
@@ -30,13 +30,12 @@ export function CreateGameForm(props: {
     setCreating(true);
     setError(undefined);
     try {
-      const game = await createGame(color);
+      const game = await gamesApi.create(color);
       navigate(`/game/${game.gameId}`);
     } catch (caught) {
       setCreating(false);
       if (isSessionRejected(caught)) onAuthFailed();
-      else if (caught instanceof ApiError) setError(gameErrorMessage(caught.code, caught.message));
-      else setError('Something went wrong. Please try again.');
+      else setError(toUserMessage(caught));
     }
   }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router';
-import { cancelGame } from '../../api/games.ts';
-import { ApiError } from '../../api/http.ts';
+import { gamesApi } from '../../entities/game/index.ts';
+import { ApiError } from '../../shared/api/index.ts';
 
 /**
  * While your game waits for an opponent, leaving the page in the app (the browser's Back
@@ -36,7 +36,7 @@ export function LeaveWaitingGameGuard(props: { gameId: string; waiting: boolean 
     setBusy(true);
     setProblem(undefined);
     try {
-      await cancelGame(gameId);
+      await gamesApi.cancel(gameId);
       blocker.proceed?.();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') {

@@ -4,7 +4,7 @@
  * arrived, and resets to the server's numbers on every new message.
  */
 import { useEffect, useState } from 'react';
-import type { Color, GameView } from '../api/types.ts';
+import { type Color, type GameView } from '../entities/game/index.ts';
 
 /** performance.now(), refreshed every `intervalMs` while `active`. */
 export function useNow(active: boolean, intervalMs = 100): number {

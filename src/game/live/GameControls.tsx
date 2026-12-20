@@ -1,7 +1,7 @@
 /** The draw and rematch buttons (offer, accept, decline) of the live game. */
 import { Link } from 'react-router';
-import type { Color, GameView } from '../../api/types.ts';
 import type { Socket } from './useOneShotActions.ts';
+import { type Color, type GameView } from '../../entities/game/index.ts';
 
 const BUTTON_SMALL = 'rounded-md border border-stone-600 px-3 py-1 text-sm hover:bg-stone-700';
 const BUTTON_SMALL_PRIMARY =

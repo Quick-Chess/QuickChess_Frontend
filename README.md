@@ -122,7 +122,7 @@ Open http://localhost:5173, sign up, and create a game.
 
 ## Environment variables
 
-There's one **build-time** setting, documented in [`.env.example`](.env.example) and read in [`src/api/backendUrl.ts`](src/api/backendUrl.ts):
+There's one **build-time** setting, documented in [`.env.example`](.env.example) and read in [`src/shared/api/urls.ts`](src/shared/api/urls.ts):
 
 | Variable                  | Development | Production                               |
 | ------------------------- | ----------- | ---------------------------------------- |
@@ -193,14 +193,17 @@ npm run typecheck && npm run lint && npm run format:check && npm test && npm run
 ```
 src/
   app/                Next.js entry: the HTML page and one catch-all page that loads the app
-  ClientRoot.tsx      The client-side app: router and session
+  ClientRoot.tsx      The client-side app: providers, router and session
   App.tsx             Header and routes
-  api/                Backend access: types (copied from the backend), URLs, HTTP client, games API
   session/            Who is logged in: SessionProvider, useSession(), RequireSession
   game/               Live connection (useGameSocket), board, clocks, sounds, replay
   game/live/          The live game screen and its parts
   screens/            Login, Signup, Lobby, Game, Past games, Replay, Not found
+  shared/api/         Backend access: ApiClient, URLs, TanStack Query client
+  shared/lib/         Error texts for players (toUserMessage)
   shared/config/      Build-time settings (env.ts)
+  entities/           Games and players: zod schemas (the API shapes), gamesApi, query keys
+  features/auth/      authApi
   components/         Shared form parts, New game form, confetti
   docs/               The in-app /docs pages (render the Markdown in docs/)
   test/               Test setup, fake backend, fake WebSocket
@@ -208,7 +211,7 @@ docs/                 Player and team documentation (also shown in the app at /d
 public/               Static files copied as-is into the build
 ```
 
-**Keep `src/api/types.ts` in sync with the backend.** It's a hand-made copy of the backend's types. When the backend's API changes, update it in the same change.
+**Keep the schemas in `src/entities/*/model/` in sync with the backend.** They mirror the backend's types, and every answer is checked against them, so an out-of-date schema shows up as an "unexpected answer" error in the browser console. When the backend's API changes, update them in the same change.
 
 ## Documentation
 

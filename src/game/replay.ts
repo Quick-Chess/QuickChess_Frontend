@@ -8,7 +8,7 @@
  */
 import { Chess } from 'chess.js';
 import { useEffect, useMemo, useState } from 'react';
-import type { Color, PlayedMove } from '../api/types.ts';
+import { type Color, type PlayedMove } from '../entities/game/index.ts';
 
 const STARTING_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 

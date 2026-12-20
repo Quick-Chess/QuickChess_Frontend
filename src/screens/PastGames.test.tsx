@@ -4,7 +4,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PastGame, PastGameSummary, PastGamesPage } from '../api/types.ts';
 import {
   ALICE_USER,
   errorBody,
@@ -14,6 +13,7 @@ import {
   type FakeResponse,
   type SentRequest,
 } from '../test/helpers.tsx';
+import { type PastGame, type PastGameSummary, type PastGamesPage } from '../entities/game/index.ts';
 
 beforeEach(() => {
   useFakeWebSocket();

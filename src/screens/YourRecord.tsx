@@ -4,15 +4,14 @@
  * Nothing is shown with no games yet (the list below already says so).
  */
 import { useEffect, useState } from 'react';
-import { getMyStats } from '../api/games.ts';
-import type { PlayerStats } from '../api/types.ts';
+import { gamesApi, type PlayerStats } from '../entities/game/index.ts';
 
 export function YourRecord() {
   const [record, setRecord] = useState<PlayerStats>();
 
   useEffect(() => {
     let cancelled = false;
-    getMyStats().then(
+    gamesApi.stats().then(
       (result) => {
         if (!cancelled) setRecord(result);
       },

@@ -7,7 +7,7 @@
 import { Chess, type Square as ChessSquare } from 'chess.js';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Chessboard, type PieceDropHandlerArgs, type SquareHandlerArgs } from 'react-chessboard';
-import type { Color, PromotionPiece } from '../api/types.ts';
+import { type Color, type PromotionPiece } from '../entities/game/index.ts';
 
 interface GameBoardProps {
   fen: string;

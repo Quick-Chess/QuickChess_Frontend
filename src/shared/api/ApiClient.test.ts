@@ -1,0 +1,141 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { errorBody, fakeBackend } from '../../test/helpers.tsx';
+import { ApiClient } from './ApiClient.ts';
+import { ApiError } from './ApiError.ts';
+
+const url = (path: string) => `/api${path}`;
+const okSchema = z.object({ ok: z.boolean() });
+
+function client(reportInvalidResponse = vi.fn()) {
+  return { api: new ApiClient({ url, reportInvalidResponse }), reportInvalidResponse };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('ApiClient', () => {
+  it('sends to /api with the session cookies and the JSON body; returns the checked JSON', async () => {
+    const requests = fakeBackend(() => ({ status: 201, body: { ok: true, extra: 'dropped' } }));
+
+    const result = await client().api.post('/games', {
+      body: { color: 'white' },
+      schema: okSchema,
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(requests).toEqual([
+      { method: 'POST', path: '/games', body: { color: 'white' }, withCookies: true },
+    ]);
+  });
+
+  it('without a schema the answer is ignored', async () => {
+    fakeBackend(() => ({ status: 204 }));
+
+    await expect(client().api.delete('/games/x')).resolves.toBeUndefined();
+  });
+
+  it("an error response → ApiError with the server's code and message", async () => {
+    fakeBackend(() => ({ status: 409, body: errorBody('GAME_FULL', 'Full') }));
+
+    await expect(client().api.post('/games/x/join')).rejects.toMatchObject({
+      status: 409,
+      code: 'GAME_FULL',
+      message: 'Full',
+    });
+  });
+
+  it('validation errors → the first message per field', async () => {
+    fakeBackend(() => ({
+      status: 400,
+      body: errorBody('VALIDATION_ERROR', 'Invalid', [
+        { path: 'password', message: 'Too short' },
+        { path: 'password', message: 'Second problem' },
+        { path: 'email', message: 'Bad email' },
+      ]),
+    }));
+
+    const error = (await client()
+      .api.post('/auth/signup')
+      .catch((e: unknown) => e)) as ApiError;
+
+    expect(error.fieldErrors).toEqual({ password: 'Too short', email: 'Bad email' });
+  });
+
+  it('server unreachable (fetch fails, or the proxy answers without our error body)', async () => {
+    const { api } = client();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(api.get('/x')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Bad gateway', { status: 502 })));
+    await expect(api.get('/x')).rejects.toMatchObject({ status: 502, code: 'NETWORK_ERROR' });
+  });
+
+  it('an answer that does not match the schema is reported as a bug, not shown raw', async () => {
+    fakeBackend(() => ({ status: 200, body: { ok: 'yes' } }));
+    const { api, reportInvalidResponse } = client();
+
+    const error = await api.get('/x', { schema: okSchema }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      code: 'INVALID_RESPONSE',
+      message: 'Something went wrong. Please try again.',
+    });
+    expect(reportInvalidResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'GET', path: '/x', issues: expect.any(Array) }),
+    );
+  });
+
+  it('TOKEN_EXPIRED → renews the session once, then repeats the call', async () => {
+    let expired = true;
+    const requests = fakeBackend(({ path }) => {
+      if (path === '/auth/refresh') {
+        expired = false;
+        return { status: 204 };
+      }
+      return expired
+        ? { status: 401, body: errorBody('TOKEN_EXPIRED', 'Expired') }
+        : { status: 200, body: { ok: true } };
+    });
+
+    await expect(client().api.get('/me', { schema: okSchema })).resolves.toEqual({ ok: true });
+    expect(requests.map((r) => r.path)).toEqual(['/me', '/auth/refresh', '/me']);
+  });
+
+  it('calls that expire together share ONE renewal (a refresh token works only once)', async () => {
+    let expired = true;
+    const requests = fakeBackend(({ path }) => {
+      if (path === '/auth/refresh') {
+        expired = false;
+        return { status: 204 };
+      }
+      return expired
+        ? { status: 401, body: errorBody('TOKEN_EXPIRED', 'Expired') }
+        : { status: 200, body: { ok: true } };
+    });
+    const { api } = client();
+
+    await Promise.all([
+      api.get('/a', { schema: okSchema }),
+      api.get('/b', { schema: okSchema }),
+      api.get('/c', { schema: okSchema }),
+    ]);
+
+    expect(requests.filter((r) => r.path === '/auth/refresh')).toHaveLength(1);
+  });
+
+  it('a failed renewal → ApiError 401 (log in again), without a second attempt', async () => {
+    const requests = fakeBackend(({ path }) =>
+      path === '/auth/refresh'
+        ? { status: 401, body: errorBody('INVALID_REFRESH_TOKEN', 'Log in again') }
+        : { status: 401, body: errorBody('TOKEN_EXPIRED', 'Expired') },
+    );
+
+    await expect(client().api.get('/me', { schema: okSchema })).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(requests.map((r) => r.path)).toEqual(['/me', '/auth/refresh']);
+  });
+});

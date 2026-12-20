@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { Color, GameResult } from '../../api/types.ts';
 import { resultHeadline, resultReason } from '../gameText.ts';
+import { type Color, type GameResult } from '../../entities/game/index.ts';
 
 /** Shown over the board when the game ends; "View board" closes it to see the final position. */
 export function GameOverPanel(props: {

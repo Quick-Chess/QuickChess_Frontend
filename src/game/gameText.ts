@@ -1,5 +1,5 @@
+import { type Color, type GameResult, type GameView } from '../entities/game/index.ts';
 /** Sentences shown to the player about the game's state and result. */
-import type { Color, GameResult, GameView } from '../api/types.ts';
 
 const colorName = (color: Color) => (color === 'white' ? 'White' : 'Black');
 
@@ -63,20 +63,4 @@ export function statusText(game: GameView, yourColor: Color): string {
 export function resultHeadline(result: GameResult, yourColor: Color): string {
   if (result.winner === null) return 'Draw';
   return result.winner === yourColor ? 'You won' : 'You lost';
-}
-
-/** Error codes from the server, in plain words (others show the server's message). */
-export function actionErrorText(code: string, fallback: string): string {
-  switch (code) {
-    case 'NOT_YOUR_TURN':
-      return "It's your opponent's turn.";
-    case 'GAME_OVER':
-      return 'The game is over.';
-    case 'GAME_NOT_ACTIVE':
-      return 'The game has not started yet: waiting for an opponent.';
-    case 'GAME_NOT_FOUND':
-      return 'This game is no longer live (the rematch time is over).';
-    default:
-      return fallback;
-  }
 }

@@ -4,7 +4,6 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { ApiError } from '../api/http.ts';
 import { AuthCard, Field, FormError, InviteNote, PrimaryButton } from '../components/forms.tsx';
 import { SessionPending } from '../session/SessionPending.tsx';
 import {
@@ -14,6 +13,7 @@ import {
   useSession,
   type ReturnTo,
 } from '../session/session.ts';
+import { toUserMessage } from '../shared/lib/errors.ts';
 
 export default function LoginPage() {
   const { session, login } = useSession();
@@ -37,11 +37,7 @@ export default function LoginPage() {
       navigate(returnTo, { replace: true });
     } catch (e) {
       // A field problem (e.g. "Enter a valid username or email") says more than the message.
-      setError(
-        e instanceof ApiError
-          ? (Object.values(e.fieldErrors)[0] ?? e.message)
-          : 'Something went wrong. Please try again.',
-      );
+      setError(toUserMessage(e, { preferFieldError: true }));
       setBusy(false);
     }
   }
