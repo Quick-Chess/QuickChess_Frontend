@@ -11,9 +11,9 @@ This repository is the **web app** (React + TypeScript, built with Next.js as st
 
 |                       | URL                                                                                                                                   |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 🎮 **Play**           | https://chess.kajalcyclestores.com                                                                                                    |
-| 📖 **In-app docs**    | https://chess.kajalcyclestores.com/docs                                                                                               |
-| 🔌 **Backend API**    | https://chess-api.kajalcyclestores.com                                                                                                |
+| 🎮 **Play**           | https://chess.quadtekk.in                                                                                                             |
+| 📖 **In-app docs**    | https://chess.quadtekk.in/docs                                                                                                        |
+| 🔌 **Backend API**    | https://chess-api.quadtekk.in                                                                                                         |
 | 🗂️ **Issues & board** | [Issues](https://github.com/Quick-Chess/QuickChess_Frontend/issues) · [Project board](https://github.com/orgs/Quick-Chess/projects/3) |
 
 ---
@@ -63,9 +63,9 @@ This repository is the **web app** (React + TypeScript, built with Next.js as st
 ## How it fits together
 
 ```
- Browser ──HTTPS──▶ chess.kajalcyclestores.com        this app (static files served by nginx)
+ Browser ──HTTPS──▶ chess.quadtekk.in         this app (static files on AWS Amplify)
     │
-    └──HTTPS / WSS──▶ chess-api.kajalcyclestores.com   QuickChess_Backend (Node.js) ──▶ PostgreSQL
+    └──HTTPS / WSS──▶ chess-api.quadtekk.in   QuickChess_Backend (Node.js) ──▶ PostgreSQL
 ```
 
 - **In development**, the browser calls the Next.js dev server, which forwards backend calls to `localhost:3000`; the game's WebSocket connects to `localhost:3000` directly (see [Environment variables](#environment-variables)).
@@ -124,9 +124,9 @@ Open http://localhost:5173, sign up, and create a game.
 
 There's one **build-time** setting, documented in [`.env.example`](.env.example) and read in [`src/shared/api/urls.ts`](src/shared/api/urls.ts):
 
-| Variable                  | Development | Production                               |
-| ------------------------- | ----------- | ---------------------------------------- |
-| `NEXT_PUBLIC_BACKEND_URL` | **unset**   | `https://chess-api.kajalcyclestores.com` |
+| Variable                  | Development | Production                      |
+| ------------------------- | ----------- | ------------------------------- |
+| `NEXT_PUBLIC_BACKEND_URL` | **unset**   | `https://chess-api.quadtekk.in` |
 
 `VITE_BACKEND_URL`, the old name, is still accepted for one release; rename it.
 
@@ -144,7 +144,7 @@ There's one **build-time** setting, documented in [`.env.example`](.env.example)
 - **It's baked into the build.** Next.js writes it into the files at `npm run build`, so set it before building, in `.env.production` or on the command line:
 
   ```bash
-  NEXT_PUBLIC_BACKEND_URL=https://chess-api.kajalcyclestores.com npm run build
+  NEXT_PUBLIC_BACKEND_URL=https://chess-api.quadtekk.in npm run build
   ```
 
 - **It's checked.** A value that isn't an `http(s)://` address fails the build; a production build without it prints a warning.
@@ -237,7 +237,7 @@ capacitor.config.ts   App id, name, launch screen and system bars of the Android
 | [DECISIONS.md](DECISIONS.md)                                                                                   | Why things are built the way they are                                                  |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                                                             | How to contribute                                                                      |
 
-The player docs are also published inside the app at [/docs](https://chess.kajalcyclestores.com/docs). A new page in `docs/` must be registered in [`src/features/docs/model/registry.ts`](src/features/docs/model/registry.ts).
+The player docs are also published inside the app at [/docs](https://chess.quadtekk.in/docs). A new page in `docs/` must be registered in [`src/features/docs/model/registry.ts`](src/features/docs/model/registry.ts).
 
 For the API and WebSocket protocol, see the [backend's documentation](https://github.com/Quick-Chess/QuickChess_Backend#documentation).
 
@@ -252,12 +252,13 @@ The Android app bundles this website's build in a [Capacitor](https://capacitorj
 
 QuickChess runs in production at:
 
-| Part                 | Where                                             | URL                                    |
-| -------------------- | ------------------------------------------------- | -------------------------------------- |
-| Frontend (this repo) | Static build (`dist/`) served by nginx over HTTPS | https://chess.kajalcyclestores.com     |
-| Backend              | Node.js on AWS EC2 behind nginx                   | https://chess-api.kajalcyclestores.com |
+| Part                 | Where                                         | URL                           |
+| -------------------- | --------------------------------------------- | ----------------------------- |
+| Frontend (this repo) | Static build (`dist/`) on AWS Amplify (HTTPS) | https://chess.quadtekk.in     |
+| Backend              | Node.js on AWS EC2 behind nginx               | https://chess-api.quadtekk.in |
 
 - **Deployments are done by the maintainers** from `main`, so contributors don't need server access. A merged pull request goes out with the next deployment.
+- **AWS Amplify** builds the site from `main`. Its settings must have the environment variable `NEXT_PUBLIC_BACKEND_URL=https://chess-api.quadtekk.in` (written into the build, so change it and redeploy together) and a rewrite of every path without a file extension to `/index.html` (200), so links like `/game/<id>` open the app. The backend's `CORS_ORIGINS` must contain `https://chess.quadtekk.in`.
 - **Hosting your own copy:**
   1. Build with `NEXT_PUBLIC_BACKEND_URL` set to your backend.
   2. Serve `dist/` from any static host.
