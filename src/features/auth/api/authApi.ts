@@ -23,9 +23,9 @@ export const authApi = {
     });
   },
 
-  /** Only the backend can remove the httpOnly cookies. */
+  /** Only the backend can remove the httpOnly cookies; the app also forgets its tokens. */
   logout(): Promise<void> {
-    return apiClient.post('/auth/logout');
+    return apiClient.endSession();
   },
 
   /** New session cookies (normally done by the ApiClient on TOKEN_EXPIRED). */

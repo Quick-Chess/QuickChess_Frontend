@@ -28,6 +28,9 @@ export interface SentRequest {
   path: string;
   body: unknown;
   withCookies: boolean;
+  /** The Android app's headers (GitHub issue #72); undefined on the website. */
+  authorization?: string;
+  client?: string;
 }
 
 type Handler = (request: SentRequest) => FakeResponse | undefined;
@@ -46,6 +49,8 @@ export function fakeBackend(handler: Handler): SentRequest[] {
         path: url.replace(/^\/api/, ''),
         body: init.body ? JSON.parse(String(init.body)) : undefined,
         withCookies: init.credentials === 'include',
+        authorization: (init.headers as Record<string, string> | undefined)?.authorization,
+        client: (init.headers as Record<string, string> | undefined)?.['x-quickchess-client'],
       };
       requests.push(request);
       const { status, body } = handler(request) ?? {

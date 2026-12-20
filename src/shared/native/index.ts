@@ -1,5 +1,12 @@
 /** Native app adapters (Android, Capacitor). Each one is a no-op on the website. */
-export { exitApp, hideSplashScreen, onAppActiveChange, onBackButton, openExternal } from './app.ts';
+export {
+  exitApp,
+  getAppVersion,
+  hideSplashScreen,
+  onAppActiveChange,
+  onBackButton,
+  openExternal,
+} from './app.ts';
 export {
   closeOverlay,
   decideBack,

@@ -10,6 +10,9 @@
  * expired/unknown one) means "nobody"; no answer at all (server down) means "unreachable",
  * and the page offers to try again rather than showing the login screen.
  *
+ * The Android app has no cookies (GitHub issue #72): the ApiClient keeps tokens instead, and
+ * GET /me at start renews from the refresh token in secure storage. Nothing here changes.
+ *
  * A 401 from any later query or mutation is reported through shared/api/sessionEvents.ts and
  * also means "nobody" (RequireSession then shows the login screen).
  */

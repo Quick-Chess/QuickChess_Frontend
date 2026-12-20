@@ -374,6 +374,30 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F34 — Token login in the Android app (GitHub issue #72)
+
+- **Problem:** the bundled app's page is `https://localhost`; the API's `SameSite=Lax` cookies are
+  never sent there (and third-party cookies are blocked anyway). Backend #99 added token login.
+- **One switch:** `shared/api/instance.ts` gives the ApiClient a `TokenAuth` only when
+  `isNativeApp()`. Session code, queries and screens are unchanged: they still call
+  `authApi.me/login/signup/logout`. The website path is byte-for-byte the old one (its tests are
+  untouched, and the socket opens synchronously as before).
+- **Storage:** the access token only in memory (15 minutes, gone when the app is killed); the
+  refresh token in `capacitor-secure-storage-plugin` (Android Keystore AES key; maintained,
+  Capacitor 9 peer). _Why not Preferences/localStorage:_ readable from a rooted phone's or an
+  adb backup's files. Backups are already off (F33), this is the second layer.
+- **Restore at start:** no access token after a restart, so `GET /me` gets `401 MISSING_TOKEN`;
+  with a stored refresh token the client renews once and repeats. No special start-up code.
+- **Renewal** keeps the web rules: one at a time (shared promise), retry once. No cross-tab lock
+  (one WebView). A refused refresh token clears both tokens. Logout clears them **before**
+  calling the backend, so an offline logout still logs out on the phone.
+- **WebSocket:** a ticket before every connect and reconnect (`socketParams` →
+  `POST /ws-tickets`), with `client=android/<version>` for backend #100. A 4401 retries once
+  with a new ticket (it may have expired on a slow network), then logs out. A ticket request
+  that fails for the network retries with the usual back-off; a 401 logs out.
+- **The tokens never leave the ApiClient:** zod schemas drop `tokens` from the answers the rest
+  of the app sees; nothing is logged; the only token-like thing in a URL is the 30 s ticket.
+
 ## Step F33 — The Android app's foundation (GitHub issue #71)
 
 - **Capacitor 9** (the issue said 8; 9.2 was current when the work started): `capacitor.config.ts`

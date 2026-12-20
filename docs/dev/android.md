@@ -76,6 +76,7 @@ Debug builds can be inspected from desktop Chrome: connect the phone (USB debugg
 - **Back button / gesture:** closes an open dialog; on the lobby (or the login page) the first press shows "Press back again to exit" and a second within 2 s closes the app; elsewhere it goes back, through the game's own leave guard; without history (opened on a game link) it goes to the start screen.
 - **Outside links** (GitHub, the docs' "Edit this page") open in the phone's browser.
 - **Offline:** "Cannot reach the server" retries by itself when the connection returns, and after 5, 10, 20, then every 30 s.
+- **Login** (#72): the app can't use the API's cookies (its page is `https://localhost`), so it logs in with tokens (backend #99). The access token stays in memory; the refresh token is in secure storage encrypted by the Android Keystore (`capacitor-secure-storage-plugin`), never in `localStorage`. Every request carries `X-QuickChess-Client: android/<versionName>` and `Authorization: Bearer`. Opening the app restores the login silently from the refresh token (the first `401 MISSING_TOKEN` renews and repeats). Game connections use a single-use 30 s ticket: `POST /ws-tickets`, then `/ws/games/<id>?ticket=…&client=…`. Logout forgets both tokens even offline. Needs backend #99 deployed; the backend allows `https://localhost` by default (`APP_ORIGINS`).
 - **Addresses:** any path without a "." gets `index.html` (Capacitor's default), which React Router needs for `/game/<id>` and the other screens (DECISIONS F29).
 
 ## Upgrading Capacitor
