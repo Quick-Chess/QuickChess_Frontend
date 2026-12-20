@@ -35,6 +35,7 @@ export function Heatmap({ grid }: { grid: number[][] }) {
             {row.map((value, hour) => (
               <span
                 key={hour}
+                role="img"
                 title={`${WEEKDAYS[day]} ${hourName(hour)}: ${formatCount(value)} games`}
                 aria-label={`${WEEKDAYS[day]} ${hourName(hour)}: ${formatCount(value)} games`}
                 className="h-5 rounded-[3px] sm:h-6 hover:outline hover:outline-1 hover:outline-ink-subtle"

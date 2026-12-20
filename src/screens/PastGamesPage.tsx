@@ -158,7 +158,7 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
               <span className="text-sm text-stone-300">
                 {resultReason(game.result, game.yourColor)}
               </span>
-              <span className="ml-auto text-right text-xs text-stone-500">
+              <span className="ml-auto text-right text-xs text-stone-400">
                 {game.movesPlayed} moves · {formatDate(game.endedAt)}
               </span>
             </Link>
@@ -206,7 +206,7 @@ function Pagination(props: { page: number; totalPages: number; onPage(page: numb
       </Button>
       {shown.map((p, i) => (
         <span key={p} className="flex items-center gap-2">
-          {i > 0 && p - shown[i - 1]! > 1 && <span className="text-stone-500">…</span>}
+          {i > 0 && p - shown[i - 1]! > 1 && <span className="text-stone-400">…</span>}
           <Button
             variant="option"
             size="sm"

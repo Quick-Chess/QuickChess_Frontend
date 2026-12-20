@@ -8,7 +8,12 @@ export function Sparkline({ values, color = SERIES[0] }: { values: number[]; col
   return (
     <div className="h-8" aria-hidden>
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 120, height: 32 }}>
-        <AreaChart data={data} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
+        {/* Decoration (the number beside it is the content): no keyboard focus inside. */}
+        <AreaChart
+          data={data}
+          margin={{ top: 2, right: 0, bottom: 2, left: 0 }}
+          accessibilityLayer={false}
+        >
           <Area
             type="monotone"
             dataKey="v"

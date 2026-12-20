@@ -99,7 +99,7 @@ function MoveStrip(props: { moves: PlayedMove[]; ply: number; onSelect(ply: numb
             return (
               <li key={i} className="flex items-center">
                 {move.color === 'white' && (
-                  <span className={`${i === 0 ? '' : 'ml-2 '}mr-1 text-stone-500`}>{number}.</span>
+                  <span className={`${i === 0 ? '' : 'ml-2 '}mr-1 text-stone-400`}>{number}.</span>
                 )}
                 <button
                   ref={isCurrent ? currentRef : undefined}

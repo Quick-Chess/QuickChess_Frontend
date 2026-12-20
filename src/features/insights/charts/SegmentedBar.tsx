@@ -10,7 +10,10 @@ export interface Part {
   label: string;
   value: number;
   color: string;
-  /** Text inside the coloured block: white, or near-black on light fills. */
+  /**
+   * Text inside the coloured block. Near-black by default: white on the series colours is below
+   * 4.5:1 for small text (axe, #114).
+   */
   ink?: 'light' | 'dark';
 }
 
@@ -32,6 +35,7 @@ export function SegmentedBar({ parts, label }: { parts: Part[]; label: string })
             return (
               <div
                 key={p.key}
+                role="img"
                 tabIndex={0}
                 title={`${p.label}: ${formatCount(p.value)} (${formatPercent(share, 0)})`}
                 aria-label={`${p.label}: ${formatCount(p.value)}, ${formatPercent(share, 0)}`}
@@ -39,7 +43,7 @@ export function SegmentedBar({ parts, label }: { parts: Part[]; label: string })
                 style={{
                   width: `${share * 100}%`,
                   background: p.color,
-                  color: p.ink === 'dark' ? '#0b0b0b' : '#ffffff',
+                  color: p.ink === 'light' ? '#ffffff' : '#0b0b0b',
                 }}
               >
                 {share >= 0.12 && <span aria-hidden>{formatPercent(share, 0)}</span>}

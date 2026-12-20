@@ -117,7 +117,7 @@ function Replay({ game }: { game: PastGame }) {
             {resultHeadline(game.result, yourColor)}
           </p>
           <p className="text-sm text-stone-300">{resultReason(game.result, yourColor)}</p>
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-stone-400">
             {new Date(game.endedAt).toLocaleString()} · {game.movesPlayed} moves ·{' '}
             {Math.round(game.timeControl.initialMs / 60_000)} min
             {game.timeControl.incrementMs > 0 && ` + ${game.timeControl.incrementMs / 1000} s`}

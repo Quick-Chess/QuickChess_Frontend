@@ -62,7 +62,7 @@ export function CreateGameForm(props: {
       <Button variant="primary" fullWidth busy={creating} onClick={() => void onCreate()}>
         {creating ? 'Creating…' : 'Create game'}
       </Button>
-      <p className="text-xs text-stone-500">
+      <p className="text-xs text-stone-400">
         You get a game ID and a link to send to your opponent.
       </p>
     </Card>
