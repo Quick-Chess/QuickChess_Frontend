@@ -123,9 +123,18 @@ jobs:
 
       - name: Verify the signature and checksum
         run: |
+          set -o pipefail
           APK=android/app/build/outputs/apk/release/app-release.apk
           BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          # apksigner's exit status says whether the signature verifies (#95). Its whole output is
+          # shown (the certificate's DN and fingerprints are public); the labels differ between
+          # build-tools versions ("Signer #1 …", "Signer (minSdkVersion=…) …"), so only require
+          # that a certificate fingerprint was printed.
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee signer.txt
+          if ! grep -q "certificate SHA-256 digest" signer.txt; then
+            echo "::error::apksigner printed no signing certificate: is the APK signed?"
+            exit 1
+          fi
           cp "$APK" quickchess.apk
           sha256sum quickchess.apk | cut -d' ' -f1 > quickchess.apk.sha256
           echo "SHA256=$(cat quickchess.apk.sha256)" >> "$GITHUB_ENV"
