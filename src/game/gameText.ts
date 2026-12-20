@@ -24,7 +24,8 @@ export function resultReason(result: GameResult | null, yourColor: Color): strin
     case 'no_first_move':
       return `${who} didn't make a move.`;
     case 'disconnected':
-      return `${who} left the game.`;
+      // Yours: say exactly why (#74), it may have been a phone call or another app.
+      return loser === yourColor ? 'You were away for over 1 minute.' : `${who} left the game.`;
     case 'stalemate':
       return 'Stalemate: no legal moves left.';
     case 'insufficient_material':

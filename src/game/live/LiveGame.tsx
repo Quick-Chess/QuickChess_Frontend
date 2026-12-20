@@ -22,7 +22,7 @@ import {
   VibrationToggle,
 } from './GameHeaderButtons.tsx';
 import { GameOverPanel } from './GameOverPanel.tsx';
-import { LeaveWaitingGameGuard } from './LeaveWaitingGameGuard.tsx';
+import { LeaveGameGuard } from './LeaveGameGuard.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
 import { useGameSounds } from './useGameSounds.ts';
 import { useOneShotActions } from './useOneShotActions.ts';
@@ -38,6 +38,9 @@ interface PendingMove {
   /** performance.now() when it was sent. */
   at: number;
 }
+
+/** The server's away rule: a player with no connection for this long loses (backend). */
+const AWAY_LIMIT_MS = 60_000;
 
 export function LiveGame(props: {
   gameId: string;
@@ -129,6 +132,12 @@ export function LiveGame(props: {
   // Disconnects: the opponent's countdown to come back (or lose).
   const opponentAwayLeft = disconnectMsLeft(game, opponentColor, receivedAt, now);
   const youAreAway = game.status === 'active' && socket.status === 'reconnecting';
+  // Your own countdown while away (#74): the server stops sending while you're disconnected,
+  // so it is counted here from when the connection dropped (the server's rule: 1 minute).
+  const youAwayLeft =
+    youAreAway && socket.lostAt !== undefined
+      ? Math.min(AWAY_LIMIT_MS, Math.max(0, AWAY_LIMIT_MS - (now - socket.lostAt)))
+      : undefined;
 
   // The opponent offered a draw and it's waiting for your answer.
   const answeringDraw = game.drawOffer === opponentColor;
@@ -146,10 +155,12 @@ export function LiveGame(props: {
 
   return (
     <section className="grid gap-6 md:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
-      {/* A closed game has nothing left to cancel: leaving it asks nothing. */}
-      <LeaveWaitingGameGuard
+      {/* Leaving asks first while there is something to lose: a waiting game is cancelled, an
+          active one is lost after 1 minute away (#74). A closed game asks nothing. */}
+      <LeaveGameGuard
         gameId={props.gameId}
         waiting={game.status === 'waiting' && !closedWhileWaiting}
+        active={game.status === 'active' && !connectionEnded}
       />
       {/* ── Board ─────────────────────────────────────────────────────── */}
       <div className="space-y-3">
@@ -212,6 +223,7 @@ export function LiveGame(props: {
         {youAreAway && (
           <Alert tone="danger">
             Connection lost. Reconnecting… If you're not back within 1 minute, you lose.
+            {youAwayLeft !== undefined && ` (${Math.ceil(youAwayLeft / 1000)} s left)`}
           </Alert>
         )}
         {status === 'limited' && (

@@ -257,14 +257,71 @@ describe('leaving a game nobody has joined', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
-  it('once the opponent has joined, Back just goes back (no question)', async () => {
+  it('once the opponent has joined, Back asks the "leave the game" question instead, cancelling nothing', async () => {
     const { requests, router } = await waitingGame();
     stateIs(sampleGame());
 
     await goBack(router);
 
-    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'Leave the game?' })).toBeVisible();
     expect(deletes(requests)).toEqual([]);
+  });
+});
+
+describe('leaving a game being played (GitHub issue #74)', () => {
+  /** You (White) play a game you opened from the lobby. */
+  async function activeGame() {
+    const requests = backend(sampleGame());
+    const { router } = renderApp('/game/AbCd2345', ['/lobby']);
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
+    act(() => lastSocket().open());
+    act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
+    stateIs(sampleGame());
+    return { requests, router };
+  }
+
+  const goBack = (router: { navigate(to: number): Promise<void> }) =>
+    act(() => router.navigate(-1));
+
+  it('Back → "Leave the game? If you\'re not back within 1 minute, you lose." with Stay focused', async () => {
+    const { router } = await activeGame();
+
+    await goBack(router);
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Leave the game?' });
+    expect(dialog).toHaveTextContent("If you're not back within 1 minute, you lose.");
+    expect(within(dialog).getByRole('button', { name: 'Stay' })).toHaveFocus();
+  });
+
+  it('Stay keeps the game; Leave goes back', async () => {
+    const { router } = await activeGame();
+    const user = userEvent.setup();
+
+    await goBack(router);
+    await user.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Game/ })).toBeInTheDocument();
+
+    await goBack(router);
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+  });
+
+  it('the game ends while the question is open → it closes and the player stays', async () => {
+    const { router } = await activeGame();
+    await goBack(router);
+    expect(screen.getByRole('alertdialog', { name: 'Leave the game?' })).toBeVisible();
+
+    stateIs(
+      sampleGame({
+        status: 'finished',
+        result: { winner: 'white', reason: 'resignation' },
+        firstMoveMsLeft: null,
+      }),
+    );
+
+    expect(screen.queryByRole('alertdialog', { name: 'Leave the game?' })).not.toBeInTheDocument();
   });
 });
 
@@ -688,6 +745,28 @@ describe('connection', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       "Connection lost. Reconnecting… If you're not back within 1 minute, you lose.",
     );
+  });
+
+  it('while you are away, your own countdown is shown (#74)', async () => {
+    const socket = await openGame();
+
+    act(() => socket.drop());
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/\((60|59) s left\)/);
+  });
+
+  it('losing by being away says so plainly (#74)', async () => {
+    await openGame();
+
+    stateIs(
+      sampleGame({
+        status: 'finished',
+        result: { winner: 'black', reason: 'disconnected' },
+        firstMoveMsLeft: null,
+      }),
+    );
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('You were away for over 1 minute.');
   });
 
   it('the server rejects the session (4401) → logged out, back to the login screen', async () => {

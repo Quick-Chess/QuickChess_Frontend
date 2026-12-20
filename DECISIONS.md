@@ -374,6 +374,24 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F36 — Leaving a game on a phone (GitHub issue #74)
+
+- **The rule doesn't change** (60 s away loses); phones make it visible and recover fast.
+- **One leave guard:** `LeaveWaitingGameGuard` became `LeaveGameGuard` with two questions:
+  waiting (cancel and leave) and active ("Leave the game? If you're not back within 1 minute,
+  you lose.", Stay focused). _Why one component:_ React Router supports one blocker at a time.
+  If the game changes while a question is open (the opponent joins, the game ends) it closes
+  and the player stays. The phone's Back reaches it through the router (F33's back handler).
+- **Background/foreground** comes from `onAppActiveChange` (Capacitor `appStateChange` in the
+  app, `visibilitychange` on the web and Home Screen app), replacing the socket's own
+  `visibilitychange` listener: the WebView doesn't always report hidden on Android when the app is
+  paused. Same behaviour: close on background during an active game, reconnect at once on return.
+- **Your own countdown:** the server sends nothing while you're disconnected, so the socket
+  records `lostAt` in its close handler (not during render) and the banner counts down from
+  60 s. It's an estimate (the server's timer starts when it notices), clamped to 0–60.
+- **The result says why:** "You were away for over 1 minute." instead of "You left the game."
+  (it may have been a phone call); the opponent still reads "White left the game."
+
 ## Step F35 — Vibration and sound through one adapter (GitHub issue #73)
 
 - **`shared/lib/feedback.ts`** is the only thing game code calls: `feedback.move()`,
