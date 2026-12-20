@@ -2,7 +2,7 @@
  * F1: log in, sign up, staying logged in, and being sent to the login screen
  * (and back) when a page needs a player.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -121,6 +121,45 @@ describe('an earlier session', () => {
     loggedIn = true;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+  });
+
+  it('server unreachable → asks again by itself after 5 s, with a countdown', async () => {
+    // Fake timers that still run on their own, so the page's own waits keep working.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+      renderApp('/');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server');
+      expect(screen.getByText('Trying again in 5 s…')).toBeInTheDocument();
+
+      fakeBackend(backend);
+      loggedIn = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      // GET /me, then the lobby and its lists: give a loaded test machine more than 1 s.
+      expect(
+        await screen.findByRole('heading', { name: 'Lobby' }, { timeout: 3000 }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('server unreachable → asks again at once when the connection comes back', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    renderApp('/');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server');
+
+    fakeBackend(backend);
+    loggedIn = true;
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    // GET /me, then the lobby and its lists: give a loaded test machine more than 1 s.
+    expect(
+      await screen.findByRole('heading', { name: 'Lobby' }, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 });
 

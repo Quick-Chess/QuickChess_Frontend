@@ -1,0 +1,105 @@
+# Android app (GitHub issues #71, #75): builds the APK with the web build bundled inside it.
+#
+#   Pull requests that touch the app   debug APK, attached to the run, and published as the
+#                                      pre-release "android-debug-preview" (one stable link)
+#   Every change on main               debug APK, published as the pre-release
+#                                      "android-debug-latest"
+#   By hand (Actions → Android app → Run workflow) the same as main.
+#
+# Not a required check. Debug builds install as "QuickChess Dev" (in.quadtekk.chess.debug), next
+# to the signed release app (release workflow: android-release.yml). Setup: docs/dev/android.md.
+
+name: Android app
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'src/shared/native/**'
+      - 'src/features/app-shell/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-debug-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # publish the pre-release with the APK
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  # The API the app talks to. Override with the repository variable APP_BACKEND_URL.
+  NEXT_PUBLIC_BACKEND_URL: ${{ vars.APP_BACKEND_URL || 'https://chess-api.kajalcyclestores.com' }}
+
+jobs:
+  debug-apk:
+    name: Debug APK
+    # Pull requests from forks can't publish releases; they still build (the artifact).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 0.1.${{ github.run_number }}
+      RELEASE_TAG: ${{ github.event_name == 'pull_request' && 'android-debug-preview' || 'android-debug-latest' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the web app and copy it into the Android project
+        run: npm run android:sync
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build the debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/quickchess-debug.apk"
+          ls -l "$GITHUB_WORKSPACE/quickchess-debug.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: quickchess-debug-${{ env.VERSION_NAME }}
+          path: quickchess-debug.apk
+          retention-days: 14
+
+      - name: Publish the pre-release
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Quoted: an unquoted " #" would start a YAML comment and cut the expression off.
+          SOURCE: "${{ github.event_name == 'pull_request' && format('pull request #{0} ({1})', github.event.pull_request.number, github.head_ref) || 'main' }}"
+        run: |
+          # One rolling pre-release per channel: replace the previous build.
+          gh release delete "$RELEASE_TAG" --cleanup-tag --yes 2>/dev/null || true
+          cat > notes.md <<NOTES
+          **Debug build for testing**, from $SOURCE, commit $SHA (version $VERSION_NAME).
+
+          Install: open this link on the phone, then tap the file:
+          https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/quickchess-debug.apk
+
+          It installs as **QuickChess Dev**, next to the release app. Android asks once to allow
+          installs from your browser; Play Protect may call the app unrecognised (normal outside
+          the Play Store): More details → Install anyway.
+          NOTES
+          gh release create "$RELEASE_TAG" quickchess-debug.apk \
+            --prerelease --latest=false --target "$SHA" \
+            --title "QuickChess Dev $VERSION_NAME (debug, $SOURCE)" --notes-file notes.md

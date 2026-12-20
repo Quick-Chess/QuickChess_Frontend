@@ -19,6 +19,10 @@ export function GameOverPanel(props: {
     <div
       role="alertdialog"
       aria-label="Game over"
+      // Escape (and the Android back button, which sends it) closes it like "View board".
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose();
+      }}
       className="absolute inset-0 z-10 flex items-center justify-center bg-black/55"
     >
       <div className="w-72 space-y-3 rounded-card bg-panel p-card text-center shadow-2xl">

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only: also allow plain HTTP, to test against a backend on your computer
+  (http://10.0.2.2:3000 from the emulator, http://<your computer's IP>:3000 from a phone on the
+  same Wi-Fi). See docs/dev/android.md. User-installed CAs are trusted too, for proxies such as
+  Charles or mitmproxy. Release builds use app/src/main/res/xml/network_security_config.xml.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

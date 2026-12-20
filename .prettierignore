@@ -1,0 +1,4 @@
+# Prettier also skips everything in .gitignore.
+# The Android project: Gradle, Java and XML follow Android Studio's style, and its
+# app/src/main/assets/public is a copy of dist/ (npx cap sync).
+android/
