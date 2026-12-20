@@ -1,6 +1,7 @@
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AppVersion, NativeAppShell } from './features/app-shell/index.ts';
 import { AppUpdate, updater } from './features/app-update/index.ts';
+import { DownloadPage, GetTheAppLink } from './features/download/index.ts';
 import { DocsPage } from './features/docs/index.ts';
 import GamePage from './screens/GamePage.tsx';
 import LobbyPage from './screens/LobbyPage.tsx';
@@ -21,6 +22,7 @@ import { Button } from './shared/ui/index.ts';
  *   /game/:gameId  the game                                   (needs a login)
  *   /past-games    your finished games, filter + pages        (needs a login)
  *   /past-games/:gameId  replay of one finished game          (needs a login)
+ *   /download      get the Android app / iPhone Home Screen   (anyone)
  *   /docs          documentation overview                     (anyone)
  *   /docs/:slug    one documentation page                     (anyone)
  */
@@ -68,6 +70,7 @@ export default function App() {
               </RequireSession>
             }
           />
+          <Route path="/download" element={<DownloadPage />} />
           <Route path="/docs" element={<DocsPage />} />
           <Route path="/docs/:slug" element={<DocsPage />} />
           <Route path="*" element={<NotFoundPage />} />
@@ -130,6 +133,7 @@ function Header() {
             <Link to="/past-games" className="text-stone-300 hover:text-amber-300">
               Past games
             </Link>
+            <GetTheAppLink className="text-stone-300 hover:text-amber-300" />
           </>
         )}
         {/* For everyone, logged in or not: the docs are public. */}

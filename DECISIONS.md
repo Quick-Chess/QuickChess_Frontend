@@ -374,6 +374,22 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F40 — The download page and "Get the Android app" (GitHub issue #78)
+
+- **`/download`** is public and part of the app (a route, not a separate site), so the Amplify
+  rewrite serves it like every other page. It reads the newest release from GitHub's API for the
+  version and size; if GitHub can't be reached, the stable `releases/latest/download` link still
+  works, so the page never depends on it.
+- **The QR code is a committed SVG** (`public/download-qr.svg`) encoding the page's production
+  address, generated once with the `qrcode` package: the address never changes, so a QR library in
+  the bundle would only add weight. Regenerate it if the domain changes.
+- **"Get the app"** (header link and a one-time lobby banner) only in browsers on Android phones,
+  never inside the app or on iPhone; closing or following the banner hides it for good on that
+  device (`quickchess.getTheAppDismissed`). The site has no account menu, so the entry is a header
+  link.
+- Release reading moved from `features/app-update` to `shared/lib/appRelease.ts`, shared by both.
+- Screenshots of the install steps wait for #69's screenshots.
+
 ## Step F39 — In-app updates of the Android app, and only one release per kind (GitHub issue #76)
 
 - **Where updates come from:** GitHub's releases API, read from the app (no login, CORS allowed,

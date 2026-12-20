@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router';
 import { CreateGameForm } from '../components/CreateGameForm.tsx';
 import { displayName, useSession } from '../session/session.ts';
 import { CurrentGames } from './CurrentGames.tsx';
+import { GetTheAppBanner } from '../features/download/index.ts';
 import { extractGameId, gamesApi } from '../entities/game/index.ts';
 import { isSessionRejected } from '../shared/api/index.ts';
 import { toUserMessage } from '../shared/lib/errors.ts';
@@ -61,6 +62,8 @@ export default function LobbyPage() {
           </>
         }
       />
+
+      <GetTheAppBanner />
 
       <div className="grid gap-6 md:grid-cols-2">
         <CreateGameForm onAuthFailed={logout} />

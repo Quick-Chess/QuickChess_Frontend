@@ -8,6 +8,8 @@
  *   its icon: no browser bar around it.
  * - `isAndroidBrowser`: the website in a browser on an Android phone (where the app can be
  *   suggested).
+ * - `isIosBrowser`: the website in a browser on an iPhone or iPad (where Add to Home Screen can be
+ *   suggested); iPads reporting a Mac count too (a Mac with a touch screen).
  */
 import { Capacitor } from '@capacitor/core';
 
@@ -27,4 +29,10 @@ export function isStandalonePwa(): boolean {
 
 export function isAndroidBrowser(): boolean {
   return !isNativeApp() && /Android/i.test(navigator.userAgent);
+}
+
+export function isIosBrowser(): boolean {
+  if (isNativeApp() || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }

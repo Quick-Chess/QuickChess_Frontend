@@ -11,6 +11,7 @@ import gettingStarted from '../../../../docs/getting-started.md';
 import userGuide from '../../../../docs/user-guide.md';
 import gameRules from '../../../../docs/game-rules.md';
 import faq from '../../../../docs/faq.md';
+import installOnAndroid from '../../../../docs/install-on-android.md';
 import privacyAndData from '../../../../docs/privacy-and-data.md';
 import prd from '../../../../docs/prd.md';
 import userEventJourney from '../../../../docs/user-event-journey.md';
@@ -23,6 +24,7 @@ const sources: Record<string, string> = {
   'user-guide': userGuide,
   'game-rules': gameRules,
   faq: faq,
+  'install-on-android': installOnAndroid,
   'privacy-and-data': privacyAndData,
   prd: prd,
   'user-event-journey': userEventJourney,
@@ -92,6 +94,13 @@ const ENTRIES: Omit<Doc, 'body' | 'lead' | 'readingMinutes'>[] = [
     description: 'Quick answers about links, connections, clocks and sound.',
     group: 'players',
     icon: '♗',
+  },
+  {
+    slug: 'install-on-android',
+    title: 'Install on Android',
+    description: 'Get the Android app, how it updates itself, and what to do if installing fails.',
+    group: 'players',
+    icon: '♚',
   },
   {
     slug: 'privacy-and-data',
