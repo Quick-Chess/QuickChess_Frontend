@@ -4,6 +4,7 @@
  * code is downloaded only inside the app (dynamic imports).
  */
 import { isNativeApp } from '../lib/platform.ts';
+import { withTimeout } from '../lib/timeout.ts';
 
 type Unsubscribe = () => void;
 
@@ -61,7 +62,11 @@ export function onAppActiveChange(listener: (active: boolean) => void): Unsubscr
 export async function getAppVersion(): Promise<string | undefined> {
   if (!isNativeApp()) return undefined;
   const { App } = await import('@capacitor/app');
-  return (await App.getInfo()).version;
+  // A version is a nicety (the client header): never let it hold up the app (#93).
+  return withTimeout(App.getInfo(), 3_000, 'App.getInfo').then(
+    (info) => info.version,
+    () => undefined,
+  );
 }
 
 /** Hides the launch screen (shown until the first screen is ready, see capacitor.config.ts). */

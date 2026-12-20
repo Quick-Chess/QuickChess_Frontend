@@ -47,6 +47,11 @@ export interface ApiClientOptions {
   reportInvalidResponse?: (details: InvalidResponse) => void;
   /** The Android app's tokens (instance.ts); the website leaves it out and uses cookies. */
   tokenAuth?: TokenAuth;
+  /**
+   * Give up on a request after this long (ms): NETWORK_ERROR, so the page offers to retry
+   * instead of waiting forever (#93). Default 20 s.
+   */
+  requestTimeoutMs?: number;
 }
 
 interface FieldIssue {
@@ -59,6 +64,8 @@ interface ErrorFields {
   message: string;
   details?: unknown;
 }
+
+const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
 
 const wsTicketSchema = z.object({ ticket: z.string().min(1) });
 
@@ -186,9 +193,17 @@ export class ApiClient {
       ...(options.body !== undefined && { 'content-type': 'application/json' }),
       ...(tokenAuth && (await tokenAuth.headers(path))),
     };
+    // No answer within the limit (a stalled network, a server that accepts and never replies):
+    // abort, and report it as a network error.
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      this.#options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+    );
     let res: Response;
     try {
       res = await doFetch(this.#options.url(path), {
+        signal: controller.signal,
         method,
         // The app never sends cookies: it can't have any, and the backend refuses both kinds.
         credentials: tokenAuth ? 'omit' : 'include',
@@ -196,10 +211,12 @@ export class ApiClient {
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       });
     } catch {
+      clearTimeout(timer);
       throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
     }
 
     const json: unknown = await res.json().catch(() => undefined);
+    clearTimeout(timer);
     if (res.ok) {
       await tokenAuth?.accept(json); // login, signup, refresh: keep the new tokens
       return json;
