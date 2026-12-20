@@ -15,6 +15,15 @@ Format per entry: **Decision** — why. _Alternatives:_ what was not chosen and 
 - **Own decisions log** (this file) instead of a section in the backend's: the frontend is a
   separate project and will likely be a separate repository.
 
+## Step F46 — Dependency overrides for security alerts (GitHub issue #108)
+
+- **`overrides` in package.json** for a vulnerable package that a dependency pins and that has no
+  fixed release upstream: `@tailwindcss/typography` 0.5.20 pins `postcss-selector-parser`
+  6.0.10 (Dependabot: quadratic parsing, fixed in 6.1.5), so its copy is overridden to ^6.1.5.
+  Development-only (it builds the docs' CSS); the built CSS is byte-for-byte the same.
+- **Remove an override** once the dependency itself requires the fixed version (`npm ls
+postcss-selector-parser`); an override left behind can hide a later, real conflict.
+
 ## Step F45 — The Insights page (GitHub issue #101)
 
 - **What and for whom:** `/insights`, every logged-in player, all of backend #106's numbers
