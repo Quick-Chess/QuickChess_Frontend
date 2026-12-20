@@ -17,6 +17,7 @@ This page lives in `docs/dev/` on purpose: files directly in `docs/` are bundled
 - [components/](#components)
 - [shared/ui/ (the UI kit)](#sharedui-the-ui-kit)
 - [features/docs/ (in-app documentation)](#featuresdocs-in-app-documentation)
+- [The Android app](#the-android-app)
 - [State, timing and browser APIs](#state-timing-and-browser-apis)
 - [Backend error codes the app explains](#backend-error-codes-the-app-explains)
 - [Tests](#tests)
@@ -144,6 +145,20 @@ The rest of the app imports only `index.ts` (`DocsPage`); a test fails on any de
 
 Pages (repository `docs/`): `README.md` (overview), `getting-started.md`, `user-guide.md`, `game-rules.md`, `faq.md`, `privacy-and-data.md`, `prd.md`, `user-event-journey.md`, `events-reference.md`, `issues.md`.
 
+## The Android app
+
+Guide: [android.md](android.md).
+
+| File                                        | Holds                                                                                                                                                                                              |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capacitor.config.ts`                       | app id `in.quadtekk.chess`, name, `webDir: 'dist'` (bundled, no `server.url`), `androidScheme: 'https'`, system bars (edge-to-edge), launch screen (hidden by the app).                            |
+| `android/`                                  | the native project (committed): versions and release signing from CI, debug build `in.quadtekk.chess.debug` "QuickChess Dev", HTTPS-only release network config, no backups, phones portrait.      |
+| `src/shared/lib/platform.ts`                | `isNativeApp`, `isAndroid`, `isStandalonePwa`, `isAndroidBrowser`.                                                                                                                                 |
+| `src/shared/native/app.ts`                  | adapters: `onBackButton`, `exitApp`, `onAppActiveChange` (app state, or page visibility on the web), `hideSplashScreen`, `openExternal`. Plugins load with dynamic imports; all no-ops on the web. |
+| `src/shared/native/backButton.ts`           | `decideBack` (close dialog / exit hint / exit / back / home), `topOverlay`, `closeOverlay` (Escape on the dialog).                                                                                 |
+| `src/features/app-shell/NativeAppShell.tsx` | mounted in `App`: hides the launch screen, handles Back, shows "Press back again to exit", opens outside links in the browser.                                                                     |
+| `.github/workflows/android.yml`             | debug APK on pull requests that touch the app (pre-release `android-debug-preview`) and on `main` (`android-debug-latest`).                                                                        |
+
 ## State, timing and browser APIs
 
 | What                                      | Where                                                                                                       |
@@ -197,5 +212,6 @@ About 185 Vitest tests, next to the code:
 | `.oxlintrc.json`                   | react, typescript, oxc plugins; `rules-of-hooks` (error), `only-export-components` (warn).                                                                                                                                                         |
 | `.prettierrc.json`                 | formatting.                                                                                                                                                                                                                                        |
 | `.env.example`                     | `NEXT_PUBLIC_BACKEND_URL` (build time).                                                                                                                                                                                                            |
+| `.github/workflows/android.yml`    | the Android debug APK (not a required check); see [android.md](android.md).                                                                                                                                                                        |
 | `.github/workflows/pr-checks.yml`  | the 9 required checks (gate on `READY_FOR_REVIEW`; issue checks in `.github/scripts/check-linked-issues.cjs`).                                                                                                                                     |
 | `.github/workflows/main-build.yml` | on push to `main` (or by hand): `npm ci` + `npm run build`.                                                                                                                                                                                        |

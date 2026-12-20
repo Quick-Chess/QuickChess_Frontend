@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: a different name, so the test app is easy to tell apart on the phone. -->
+<resources>
+    <string name="app_name">QuickChess Dev</string>
+    <string name="title_activity_main">QuickChess Dev</string>
+</resources>

@@ -136,3 +136,16 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ── Safe areas (GitHub issue #71) ────────────────────────────────────────────
+   With viewport-fit=cover (layout.tsx) the page reaches under the phone's status bar, notch and
+   gesture bar; keep the content clear of them. All four are 0 on desktop browsers. */
+html {
+  background-color: var(--color-stone-900);
+}
+#root {
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}

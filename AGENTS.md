@@ -59,6 +59,10 @@ src/game/live/     the live game screen (LiveGame) and its parts
 src/components/    shared parts: forms, CreateGameForm, Confetti
 src/features/docs/ in-app documentation at /docs, rendered from the Markdown files in docs/. Import only its
                    index.ts (DocsPage, lazy): anything else would pull the docs into the main bundle
+src/shared/lib/platform.ts  isNativeApp / isAndroid / isStandalonePwa / isAndroidBrowser: branch on these
+src/shared/native/ the ONLY Capacitor adapters (back button, app state, splash, external links); no-ops on the web
+src/features/app-shell/ NativeAppShell: back button rules, exit hint, outside links in the browser (Android app)
+capacitor.config.ts + android/  the Android app (web build bundled; docs/dev/android.md)
 src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 ```
 
@@ -82,6 +86,7 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 - **Components:** function components and hooks; screens in `src/screens/`, the live game in `src/game/`, shared parts in `src/components/`. Build screens from the UI kit (`src/shared/ui`): no hand-styled buttons, dialogs, alerts or inputs in screens; use the design tokens (`bg-panel`, `text-accent-strong`, `rounded-control`, …) rather than raw stone/amber colours in new code; confirmations are an `AlertDialog`, never `window.confirm`. Usable on phones; accessible (labels, roles, keyboard, contrast).
 - **TypeScript strict** (TypeScript 7 default): no `any`; avoid `as` where a real type works; imports keep the `.ts`/`.tsx` extension; `erasableSyntaxOnly` (no `enum`, no parameter properties).
 - **Comments and docs:** plain English, explaining _why_. Update the README, `docs/` (player docs, shown at `/docs`) and `.env.example` in the same PR. Record design choices in [DECISIONS.md](DECISIONS.md) as the next `Step F<n>` (check the highest number: the file isn't in number order).
+- **Android app:** don't import `@capacitor/*` outside `shared/native/` and `shared/lib/platform.ts`; every adapter must be a no-op on the website. The web build runs inside the app on `https://localhost`: no cookies to the API there (#72), and no assumptions about the page's origin. Native changes go in `android/` (committed); after a web change run `npm run android:sync`.
 - **Secrets:** never commit `.env*` files. `NEXT_PUBLIC_` variables end up in the public bundle: never put secrets in them.
 
 ## Tests

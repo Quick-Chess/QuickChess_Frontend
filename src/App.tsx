@@ -1,4 +1,5 @@
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { NativeAppShell } from './features/app-shell/index.ts';
 import { DocsPage } from './features/docs/index.ts';
 import GamePage from './screens/GamePage.tsx';
 import LobbyPage from './screens/LobbyPage.tsx';
@@ -27,6 +28,7 @@ export default function App() {
   const wide = useLocation().pathname.startsWith('/docs');
   return (
     <div className="min-h-screen bg-stone-900 text-stone-100">
+      <NativeAppShell />
       <Header />
       <main className={`mx-auto p-6 ${wide ? 'max-w-7xl' : 'max-w-5xl'}`}>
         <Routes>

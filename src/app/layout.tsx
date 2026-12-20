@@ -15,6 +15,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // Edge-to-edge on phones (the Android app, the Home Screen app): the page draws under the
+  // system bars and pads itself with env(safe-area-inset-*) (index.css).
+  viewportFit: 'cover',
+  themeColor: '#1c1917',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -187,6 +187,8 @@ npm run typecheck && npm run lint && npm run format:check && npm test && npm run
 | `npm run typecheck`               | TypeScript only                         |
 | `npm run lint`                    | oxlint                                  |
 | `npm run format` / `format:check` | Prettier: write / check only            |
+| `npm run android:sync`            | Build, then copy into the Android app   |
+| `npm run android:open`            | Open `android/` in Android Studio       |
 
 ## Project structure
 
@@ -207,9 +209,13 @@ src/
   shared/ui/          The UI kit: buttons, dialogs, alerts, cards, inputs, badges, spinner
   components/         Login/sign-up frame, New game form, confetti
   features/docs/      The in-app /docs pages (render the Markdown in docs/), loaded on demand
+  features/app-shell/ The Android app's back button, launch screen and outside links
+  shared/native/      Capacitor adapters (the only code that talks to the Android app)
   test/               Test setup, fake backend, fake WebSocket
 docs/                 Player and team documentation (also shown in the app at /docs)
 public/               Static files copied as-is into the build
+android/              The Android app (Capacitor); see docs/dev/android.md
+capacitor.config.ts   App id, name, launch screen and system bars of the Android app
 ```
 
 **Keep the schemas in `src/entities/*/model/` in sync with the backend.** They mirror the backend's types, and every answer is checked against them, so an out-of-date schema shows up as an "unexpected answer" error in the browser console. When the backend's API changes, update them in the same change.
@@ -236,6 +242,11 @@ The player docs are also published inside the app at [/docs](https://chess.kajal
 For the API and WebSocket protocol, see the [backend's documentation](https://github.com/Quick-Chess/QuickChess_Backend#documentation).
 
 ---
+
+## Android app
+
+The Android app bundles this website's build in a [Capacitor](https://capacitorjs.com) shell. Test builds (**QuickChess Dev**) are published on every change to `main`:
+**[download the debug APK](https://github.com/Quick-Chess/QuickChess_Frontend/releases/download/android-debug-latest/quickchess-debug.apk)** (open the link on the phone). Building, debugging and the native project: [docs/dev/android.md](docs/dev/android.md).
 
 ## Deployment
 

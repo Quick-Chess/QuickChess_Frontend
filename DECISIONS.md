@@ -374,6 +374,31 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F33 — The Android app's foundation (GitHub issue #71)
+
+- **Capacitor 9** (the issue said 8; 9.2 was current when the work started): `capacitor.config.ts`
+  and the committed `android/` project. The web build is **bundled** (`webDir: 'dist'`, no
+  `server.url`), as decided in #70. _Alternative:_ AthletiQ's shell that loads the live site —
+  no offline start, and every page load needs the network.
+- **App id `in.quadtekk.chess`** (#70). Debug builds are `in.quadtekk.chess.debug` ("QuickChess
+  Dev"), so a test build never collides with the signed release app.
+- **Security:** release builds are HTTPS-only and trust system certificates only; debug builds
+  may use HTTP and user certificates (local backend, proxies). No Android backups: the login
+  (#72) is tied to the device. WebView debugging only in debug builds (Capacitor's default).
+- **One place for platform checks** (`shared/lib/platform.ts`) and **one for Capacitor calls**
+  (`shared/native/`, every function a no-op on the website, plugins loaded on demand), so the
+  website never pays for the app.
+- **Back button:** closes a dialog (as Escape), exits from the start screens after a second
+  press within 2 s, otherwise goes back through React Router, so the game's leave guard still
+  asks. The game-over panel now closes on Escape too.
+- **Offline screen = the existing "Cannot reach the server"**, which now retries by itself (on
+  `online`, and after 5/10/20/30 s). It helps the website as much as the app.
+- **Edge-to-edge:** `viewport-fit=cover` and safe-area padding on `#root`; also needed by the
+  Home Screen app (#68).
+- **CI:** `android.yml` builds a debug APK (JDK 21, `npm run android:sync`, Gradle) and publishes
+  it as a rolling pre-release, one stable link per channel (`android-debug-latest` for `main`,
+  `android-debug-preview` for pull requests). Signed releases come with #75.
+
 ## Step F32 — In-app docs as a feature module (GitHub issue #52)
 
 - **`src/docs` → `src/features/docs`** (`model/` registry, `lib/` rehype plugins and the title
