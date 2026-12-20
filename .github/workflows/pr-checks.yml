@@ -33,6 +33,9 @@ concurrency:
   group: pr-checks-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  NEXT_TELEMETRY_DISABLED: 1 # no anonymous usage reports from CI builds
+
 jobs:
   ready:
     name: Ready for review

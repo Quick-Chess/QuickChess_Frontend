@@ -3,11 +3,11 @@
 [![Main build](https://github.com/Quick-Chess/QuickChess_Frontend/actions/workflows/main-build.yml/badge.svg)](https://github.com/Quick-Chess/QuickChess_Frontend/actions/workflows/main-build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![React 19](https://img.shields.io/badge/React-19-61dafb)
-![Vite](https://img.shields.io/badge/Vite-8-646cff)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000)
 
 **QuickChess** is a real-time online chess game. Create a game, share the link, and play a timed game against a friend in the browser, with moves, clocks, draw offers and rematches synced instantly.
 
-This repository is the **web app** (React + TypeScript + Vite). It talks to the game server in [QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend) over HTTP and a WebSocket.
+This repository is the **web app** (React + TypeScript, built with Next.js as static files). It talks to the game server in [QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend) over HTTP and a WebSocket.
 
 |                       | URL                                                                                                                                   |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,7 +57,7 @@ This repository is the **web app** (React + TypeScript + Vite). It talks to the 
 
 - **UI:** React 19, React Router 7, Tailwind CSS 4
 - **Chess board:** [react-chessboard](https://github.com/Clariity/react-chessboard), with [chess.js](https://github.com/jhlywa/chess.js) in the browser for legal-move hints, move text and replays (the server still decides)
-- **Build:** Vite 8, TypeScript (strict)
+- **Build:** Next.js 16 (static export), TypeScript 7 (strict)
 - **Quality:** Vitest + React Testing Library (jsdom), oxlint, Prettier, GitHub Actions
 
 ## How it fits together
@@ -68,7 +68,7 @@ This repository is the **web app** (React + TypeScript + Vite). It talks to the 
     └──HTTPS / WSS──▶ chess-api.kajalcyclestores.com   QuickChess_Backend (Node.js) ──▶ PostgreSQL
 ```
 
-- **In development**, the browser only talks to the Vite dev server, which forwards backend calls to `localhost:3000` (see [Environment variables](#environment-variables)).
+- **In development**, the browser calls the Next.js dev server, which forwards backend calls to `localhost:3000`; the game's WebSocket connects to `localhost:3000` directly (see [Environment variables](#environment-variables)).
 - **In production**, the app calls the backend's own domain directly.
 - Design decisions and their reasons are in [DECISIONS.md](DECISIONS.md).
 
@@ -116,7 +116,7 @@ Open http://localhost:5173, sign up, and create a game.
 | "Cannot reach the server" on page load      | The backend isn't running on port 3000. Start it with `npm run dev` in the backend folder.                                            |
 | `403 FORBIDDEN_ORIGIN` when creating a game | Add `http://localhost:5173` to the backend's `CORS_ORIGINS` and restart it.                                                           |
 | Logged out right after logging in           | Use `http://localhost:5173`, not a LAN IP. The session cookie is `Secure`, and browsers only allow that over HTTPS or on `localhost`. |
-| Port 5173 already in use                    | Stop the other process, or run `npm run dev -- --port 5174` and add that origin to the backend's `CORS_ORIGINS`.                      |
+| Port 5173 already in use                    | Stop the other process, or run `npx next dev -p 5174` and add that origin to the backend's `CORS_ORIGINS`.                            |
 
 ---
 
@@ -124,28 +124,31 @@ Open http://localhost:5173, sign up, and create a game.
 
 There's one **build-time** setting, documented in [`.env.example`](.env.example) and read in [`src/api/backendUrl.ts`](src/api/backendUrl.ts):
 
-| Variable           | Development | Production                               |
-| ------------------ | ----------- | ---------------------------------------- |
-| `VITE_BACKEND_URL` | **unset**   | `https://chess-api.kajalcyclestores.com` |
+| Variable                  | Development | Production                               |
+| ------------------------- | ----------- | ---------------------------------------- |
+| `NEXT_PUBLIC_BACKEND_URL` | **unset**   | `https://chess-api.kajalcyclestores.com` |
 
-**Unset (development):** the page calls its own address, and Vite's dev server (`server.proxy` in [`vite.config.ts`](vite.config.ts)) forwards the calls:
+`VITE_BACKEND_URL`, the old name, is still accepted for one release; rename it.
 
-| The page calls   | Forwarded to                                    |
-| ---------------- | ----------------------------------------------- |
-| `/api/<path>`    | `http://localhost:3000/<path>` (`/api` removed) |
-| `/ws/games/<id>` | `ws://localhost:3000/ws/games/<id>`             |
+**Unset (development):** HTTP calls go to the page's own address, and the Next.js dev server (`rewrites` in [`next.config.ts`](next.config.ts)) forwards them. Next.js can't forward WebSockets, so the game's connection goes to the backend directly:
 
-**Set (production):** HTTP calls go to `<VITE_BACKEND_URL>/<path>` (no `/api` prefix), and the WebSocket to `wss://<host>/ws/games/<id>` (one connection per game).
+| The page calls | Forwarded to                                    |
+| -------------- | ----------------------------------------------- |
+| `/api/<path>`  | `http://localhost:3000/<path>` (`/api` removed) |
+| WebSocket      | `ws://localhost:3000/ws/games/<id>` (direct)    |
+
+**Set (production):** HTTP calls go to `<NEXT_PUBLIC_BACKEND_URL>/<path>` (no `/api` prefix), and the WebSocket to `wss://<host>/ws/games/<id>` (one connection per game).
 
 **Rules for this variable:**
 
-- **It's baked into the build.** Vite writes it into the files at `npm run build`, so set it before building, in `.env.production` or on the command line:
+- **It's baked into the build.** Next.js writes it into the files at `npm run build`, so set it before building, in `.env.production` or on the command line:
 
   ```bash
-  VITE_BACKEND_URL=https://chess-api.kajalcyclestores.com npm run build
+  NEXT_PUBLIC_BACKEND_URL=https://chess-api.kajalcyclestores.com npm run build
   ```
 
-- **It's public.** Every `VITE_` variable ends up in the browser, so never put secrets in one.
+- **It's checked.** A value that isn't an `http(s)://` address fails the build; a production build without it prints a warning.
+- **It's public.** Every `NEXT_PUBLIC_` variable ends up in the browser, so never put secrets in one.
 - **`.env` files aren't committed**; `.env*` is in `.gitignore`, except `.env.example`.
 
 **How login works across domains:**
@@ -179,7 +182,7 @@ npm run typecheck && npm run lint && npm run format:check && npm test && npm run
 | --------------------------------- | --------------------------------------- |
 | `npm run dev`                     | Dev server with hot reload on port 5173 |
 | `npm run build`                   | Type-check, then build to `dist/`       |
-| `npm run preview`                 | Serve the built `dist/` locally         |
+| `npm start`                       | Serve the built `dist/` on port 5173    |
 | `npm test` / `test:watch`         | Run the tests / re-run on changes       |
 | `npm run typecheck`               | TypeScript only                         |
 | `npm run lint`                    | oxlint                                  |
@@ -189,12 +192,15 @@ npm run typecheck && npm run lint && npm run format:check && npm test && npm run
 
 ```
 src/
-  main.tsx, App.tsx   Entry point, header and routes
+  app/                Next.js entry: the HTML page and one catch-all page that loads the app
+  ClientRoot.tsx      The client-side app: router and session
+  App.tsx             Header and routes
   api/                Backend access: types (copied from the backend), URLs, HTTP client, games API
   session/            Who is logged in: SessionProvider, useSession(), RequireSession
   game/               Live connection (useGameSocket), board, clocks, sounds, replay
   game/live/          The live game screen and its parts
-  pages/              Login, Signup, Lobby, Game, Past games, Replay, Not found
+  screens/            Login, Signup, Lobby, Game, Past games, Replay, Not found
+  shared/config/      Build-time settings (env.ts)
   components/         Shared form parts, New game form, confetti
   docs/               The in-app /docs pages (render the Markdown in docs/)
   test/               Test setup, fake backend, fake WebSocket
@@ -238,7 +244,7 @@ QuickChess runs in production at:
 
 - **Deployments are done by the maintainers** from `main`, so contributors don't need server access. A merged pull request goes out with the next deployment.
 - **Hosting your own copy:**
-  1. Build with `VITE_BACKEND_URL` set to your backend.
+  1. Build with `NEXT_PUBLIC_BACKEND_URL` set to your backend.
   2. Serve `dist/` from any static host.
   3. Make the host answer unknown paths with `index.html`, so links like `/game/ABCD1234` work.
 

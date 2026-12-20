@@ -15,6 +15,9 @@ concurrency:
   group: main-build
   cancel-in-progress: true
 
+env:
+  NEXT_TELEMETRY_DISABLED: 1 # no anonymous usage reports from CI builds
+
 jobs:
   build:
     name: Build

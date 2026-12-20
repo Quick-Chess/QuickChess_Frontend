@@ -9,7 +9,11 @@ lerna-debug.log*
 
 node_modules
 dist
-dist-ssr
+
+# Next.js: build cache and the generated type file (`next dev` / `next build` / `next typegen`)
+.next
+next-env.d.ts
+*.tsbuildinfo
 *.local
 coverage
 

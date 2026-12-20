@@ -3,14 +3,32 @@
  * folder (readable on their own in the repository) and are bundled at build time: no request
  * to the backend is needed to read them.
  *
- * Adding a page: add the file to docs/, then one entry to DOCS below (order = navigation order).
+ * Adding a page: add the file to docs/, import it into `sources` below, then add one entry to
+ * ENTRIES (order = navigation order).
  */
 
-const sources = import.meta.glob<string>('../../docs/*.md', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+import gettingStarted from '../../docs/getting-started.md';
+import userGuide from '../../docs/user-guide.md';
+import gameRules from '../../docs/game-rules.md';
+import faq from '../../docs/faq.md';
+import privacyAndData from '../../docs/privacy-and-data.md';
+import prd from '../../docs/prd.md';
+import userEventJourney from '../../docs/user-event-journey.md';
+import eventsReference from '../../docs/events-reference.md';
+import issues from '../../docs/issues.md';
+
+/** Each page's Markdown, by slug (imported as text at build time; see next.config.ts). */
+const sources: Record<string, string> = {
+  'getting-started': gettingStarted,
+  'user-guide': userGuide,
+  'game-rules': gameRules,
+  faq: faq,
+  'privacy-and-data': privacyAndData,
+  prd: prd,
+  'user-event-journey': userEventJourney,
+  'events-reference': eventsReference,
+  issues: issues,
+};
 
 export type DocGroup = 'players' | 'team';
 
@@ -136,7 +154,7 @@ function readingMinutes(markdown: string): number {
 }
 
 export const DOCS: Doc[] = ENTRIES.flatMap((entry) => {
-  const source = sources[`../../docs/${entry.slug}.md`];
+  const source = sources[entry.slug];
   if (source === undefined) return []; // a listed file that doesn't exist: leave it out
   const { lead, body } = splitPage(source);
   return [

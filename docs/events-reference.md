@@ -11,7 +11,7 @@ request and response bodies.
 
 All requests send the session cookies automatically. `POST` and `DELETE` must come from an
 allowed origin (`403 FORBIDDEN_ORIGIN` otherwise). In development the frontend calls them under
-`/api/…` through the Vite proxy.
+`/api/…` through the Next.js dev server.
 
 | Method + path                  | Login needed   | Used by the frontend when…                             | Success                                            |
 | ------------------------------ | -------------- | ------------------------------------------------------ | -------------------------------------------------- |

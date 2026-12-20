@@ -3,7 +3,7 @@
  *
  * Who is calling: the browser sends the httpOnly session cookies (set by login or
  * signup) with every call. `credentials: 'include'` makes it do that also when the
- * backend is on another domain (VITE_BACKEND_URL).
+ * backend is on another domain (NEXT_PUBLIC_BACKEND_URL).
  *
  * The backend's access token lasts 15 minutes; renewing it happens here, unnoticed by the rest
  * of the app.
