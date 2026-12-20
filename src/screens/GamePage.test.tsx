@@ -394,6 +394,44 @@ describe('moves', () => {
   });
 });
 
+describe('phones (#67)', () => {
+  it('the actions sit in one toolbar (the bottom bar on phones) while the game is on', async () => {
+    await openGame();
+    const bar = screen.getByRole('toolbar', { name: 'Game actions' });
+    expect(within(bar).getByRole('button', { name: 'Resign' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Offer draw' })).toBeInTheDocument();
+    // Fixed at the bottom on phones, back in the side panel from md and on sideways phones.
+    expect(bar).toHaveClass('fixed', 'bottom-0', 'md:static', 'short-landscape:static');
+
+    stateIs(
+      sampleGame({
+        status: 'finished',
+        result: { winner: 'white', reason: 'resignation' },
+        clock: { whiteMs: 1000, blackMs: 1000, running: null },
+      }),
+    );
+    expect(screen.queryByRole('toolbar', { name: 'Game actions' })).not.toBeInTheDocument();
+  });
+
+  it('the board keeps its square space and takes touches for itself', async () => {
+    await openGame();
+    expect(screen.getByTestId('board')).toHaveClass('board-surface', 'aspect-square', 'w-full');
+  });
+
+  it('a running clock under 10 s is marked critical', async () => {
+    await openGame();
+    stateIs(
+      sampleGame({
+        moves: [E4],
+        turn: 'black',
+        firstMoveMsLeft: null,
+        clock: { whiteMs: 600_000, blackMs: 8_000, running: 'black' },
+      }),
+    );
+    expect(document.querySelector('[data-urgency="critical"]')).toHaveClass('bg-red-600');
+  });
+});
+
 describe('resign and draw', () => {
   it('resign asks first, then sends', async () => {
     const socket = await openGame();

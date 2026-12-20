@@ -12,7 +12,9 @@ export type ButtonSize = 'sm' | 'md';
 const BASE =
   'inline-flex items-center justify-center gap-2 rounded-control text-sm transition-colors ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-  'disabled:cursor-not-allowed disabled:opacity-60';
+  'disabled:cursor-not-allowed disabled:opacity-60 ' +
+  // Touch screens: at least 44 px tall, easy to hit with a thumb (#67).
+  'pointer-coarse:min-h-11';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-accent font-semibold text-on-accent hover:bg-accent-strong disabled:hover:bg-accent',
