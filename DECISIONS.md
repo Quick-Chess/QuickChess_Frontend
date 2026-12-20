@@ -283,6 +283,59 @@ pages; the server keeps a finished game only for the rematch window.
 - **Removed the "Past games →" link next to the record in the lobby**: the header already
   has "Past games" on every page, so it was a duplicate. The record stays in the lobby.
 
+## Step F29 — Routing under a static export: React Router keeps choosing the screen (GitHub issue #65)
+
+- **Problem:** a static export only has the pages that exist at build time, but game ids are
+  made at run time (`/game/<id>`, `/past-games/<id>`). The same build must work in three places:
+  the website (nginx, later Amplify), the Android app (Capacitor, files bundled in the app) and
+  the iPhone Home Screen app (the website plus a service worker, #68). Shared links stay
+  `https://chess…/game/<id>`.
+- **How it was tested:** prototypes on the branch `spike/65-routing-options` (see its
+  `spike/README.md`), built with `next build` and served by two small stand-in servers. One copies
+  nginx's `try_files $uri $uri.html $uri/index.html /index.html` plus each option's rewrites. The
+  other copies Capacitor 8/9's `WebViewLocalServer` from its source: **any address whose last
+  part has no "." gets the root `index.html`**, never `game.html`; addresses with a "." are
+  files (404 if missing). Checked: a shared link, a fresh load, a reload, a rematch to the next
+  game (client-side navigation), Back and Forward. Not yet on a real device: the Android check
+  is part of #71, the iPhone check part of #68.
+- **Option 1, App Router page with `/game?id=<id>`** (nginx redirects old `/game/<id>` links):
+  - nginx: everything works, no full reloads.
+  - Capacitor: a direct load (a reload, an app link, or any full load Next.js falls back to)
+    showed the **root page** at `/game?id=…`, because Capacitor serves the root `index.html`
+    and Next.js doesn't correct it. A start-up hand-off in the root page (`router.replace` to
+    the real address) fixed it, but **every** App Router page needs it, not just games.
+  - Links change to `?id=`.
+- **Option 2, one exported placeholder page** (`/game/_`, the host serves it for every id):
+  - nginx: works only if the host also maps the page data request (`/game/<id>.txt`) to the
+    placeholder's; otherwise Next.js gets HTML, falls back to a full load, and it still works
+    but slowly. `useParams()` returns `_`, so the id must come from the address.
+  - Capacitor: **ruled out.** `/game/<id>.txt` doesn't exist in the app, so client-side
+    navigation fails, Next.js falls back to a full load, Capacitor serves the root page, and
+    with the hand-off the page **reloads forever**.
+- **Option 3, chosen: keep React Router inside one exported page** (the setup from #46).
+  - Every address gets `index.html`, which is the whole app; React Router picks the screen
+    from the address. That is exactly what nginx, Capacitor and a service worker fall back to,
+    so it works in all three places with **no per-route host rules**, and links stay
+    `/game/<id>`.
+  - Next.js still builds the app (Turbopack, TypeScript, CSS, the HTML page and its metadata,
+    the static export).
+  - _Given up:_ App Router file routes, per-route layouts and `loading.tsx`. Screens are still
+    split per route with `lazy()`. The docs pages lose the option of prebuilt HTML for search
+    engines; revisit if SEO for `/docs` matters.
+- **Rules that follow:**
+  - Navigate only with React Router (`Link`, `useNavigate`); never `next/link` or
+    `next/navigation`'s router for screens. Next.js's router is never used, so it never fetches
+    page data files or falls back to full loads.
+  - The leave-game guard keeps React Router's `useBlocker` (no custom navigation guard needed).
+  - `react-router` stays a dependency (#53).
+- **Host configuration:**
+  - nginx: `try_files $uri $uri/ /index.html;` (as today).
+  - Amplify (#54): one rewrite, every path without a file extension → `/index.html` (200).
+  - Capacitor (#71): nothing; its default (html5mode) already serves `index.html`.
+  - iPhone app (#68): the service worker's navigation fallback is `/index.html`.
+- **Sub-issues updated:** #45 (decision 1), #49, #50, #51, #52 and #53 now keep the routes in
+  React Router and move the screens into feature folders.
+
 ## Step F28 — Next.js foundation: the current app inside a static export (GitHub issue #46)
 
 - **Problem:** the restructure (#45) and the apps epic (#64) need Next.js: one build that serves the website and goes into the Android app (Capacitor). This
@@ -294,8 +347,8 @@ pages; the server keeps a finished game only for the rematch window.
   the app.
 - **The whole app is one client-side page.** `src/app/[[...slug]]/page.tsx` renders the
   existing app (React Router inside, loaded with `ssr: false`) for every address; only `/` is
-  generated and the static host answers every path with `index.html`, as before. Whether
-  screens later move into the App Router is decided by the routing spike (#65).
+  generated and the static host answers every path with `index.html`, as before. It stays
+  that way: see Step F29 (#65).
 - **`src/pages/` → `src/screens/`.** Next.js treats a `pages/` folder as its older Pages Router
   and tried to build every file in it as a route.
 - **`NEXT_PUBLIC_BACKEND_URL`**, checked with zod (`src/shared/config/env.ts`) and in
