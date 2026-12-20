@@ -8,7 +8,7 @@ Context for anyone changing this repository: new contributors and AI coding assi
 
 The web app of **QuickChess**: two people play a timed chess game in the browser through a shared link.
 
-- **This repo:** a React single-page app built with Next.js as a **static export** (`dist/`, no Next.js server), served as static files. Today the whole app is one client-side page inside Next.js and React Router picks the screen (#46; the routing decision is in DECISIONS.md, #65).
+- **This repo:** a React single-page app built with Next.js as a **static export** (`dist/`, no Next.js server), served as static files. Today the whole app is one client-side page inside Next.js and React Router picks the screen. This stays (DECISIONS.md Step F29, #65): it is what works for the website, the Android app (Capacitor) and the iPhone app alike.
 - **Backend:** [Quick-Chess/QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend): HTTP API + WebSocket. It is the only judge of moves, clocks and results. Its `AGENTS.md` describes the server side.
 - **Production:** `https://chess.kajalcyclestores.com` (static `dist/` on nginx); the API at `https://chess-api.kajalcyclestores.com`. Deployed by the maintainers from `main`.
 - **In progress:** the apps epic #64: restructure (#45, sub-issues #46–#54, #65: feature folders, zod models, service classes, TanStack Query, AWS Amplify), mobile-first UI and iPhone Home Screen app (#66), Android app with Capacitor (#70). Check their status before large structural changes.
@@ -87,6 +87,7 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 - `NEXT_PUBLIC_BACKEND_URL` is read at **build** time: changing it needs a rebuild. `VITE_BACKEND_URL` is still accepted for one release (deprecated).
 - Static export: no server rendering, API routes, middleware or `next/image` optimisation. Code that touches `window`, `localStorage` or the WebSocket must only run in the browser (the app is loaded with `ssr: false`).
 - `next dev` and `next build` must not rewrite `AGENTS.md`: `agentRules: false` in `next.config.ts` keeps them from adding their own sections.
+- **Navigate only with React Router** (`Link`, `useNavigate`), never `next/link` or the `next/navigation` router: Capacitor serves the root `index.html` for every address, and only the React Router setup works there (DECISIONS.md F29). Don't add App Router pages for screens.
 - In development the app calls `/api/...` (the Next.js dev server strips `/api`) and opens the WebSocket on `ws://localhost:3000`; in production it calls the backend domain without `/api`.
 - The session cookies belong to the API domain; the frontend's own server never sees them.
 - Browsers only allow sound after the first click or key press (`sounds.ts`); mute is stored in `localStorage` (`quickchess.muted`).
