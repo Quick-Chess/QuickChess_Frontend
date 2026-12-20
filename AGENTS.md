@@ -8,41 +8,45 @@ Context for anyone changing this repository: new contributors and AI coding assi
 
 The web app of **QuickChess**: two people play a timed chess game in the browser through a shared link.
 
-- **This repo:** a React single-page app (Vite), served as static files.
+- **This repo:** a React single-page app built with Next.js as a **static export** (`dist/`, no Next.js server), served as static files. Today the whole app is one client-side page inside Next.js and React Router picks the screen (#46); later sub-issues of #45 move screens into the App Router.
 - **Backend:** [Quick-Chess/QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend): HTTP API + WebSocket. It is the only judge of moves, clocks and results. Its `AGENTS.md` describes the server side.
 - **Production:** `https://chess.kajalcyclestores.com` (static `dist/` on nginx); the API at `https://chess-api.kajalcyclestores.com`. Deployed by the maintainers from `main`.
-- **Planned:** a restructure to Next.js on AWS Amplify, with feature folders, zod models, service classes and TanStack Query (#45, sub-issues #46–#54), after the WebSocket change (#44). Check their status before large structural changes.
+- **In progress:** the apps epic #64: restructure (#45, sub-issues #46–#54, #65: feature folders, zod models, service classes, TanStack Query, AWS Amplify), mobile-first UI and iPhone Home Screen app (#66), Android app with Capacitor (#70). Check their status before large structural changes.
 
 ## Stack
 
-React 19, TypeScript 7 (strict by default), Vite 8, React Router 7 (library mode inside a data router), Tailwind CSS 4 (+ typography), chess.js (move hints and texts only), react-chessboard 5, react-markdown + remark-gfm + Mermaid (in-app docs), Vitest 5 + React Testing Library + jsdom, oxlint, Prettier.
+React 19, Next.js 16.5.2 (static export, Turbopack; pinned exactly: 16.5.3's native binary is blocked by Windows Smart App Control), TypeScript 7 (`strict`), React Router 7 (library mode inside a data router), Tailwind CSS 4 (+ typography), chess.js (move hints and texts only), react-chessboard 5, react-markdown + remark-gfm + Mermaid (in-app docs), zod (settings checks), Vitest 5 + React Testing Library + jsdom (Vitest still runs on Vite; Next.js isn't involved in tests), oxlint, Prettier.
 
 ## Commands
 
-| Command                                    | What it does                                                                      |
-| ------------------------------------------ | --------------------------------------------------------------------------------- |
-| `npm ci`                                   | Install                                                                           |
-| `npm run dev`                              | Dev server on http://localhost:5173; proxies `/api` and `/ws` to `localhost:3000` |
-| `npm test` / `npm test -- src/pages/Lobby` | Vitest once; a path or `-t "name"` narrows it (`npm run test:watch` to watch)     |
-| `npm run typecheck`                        | `tsc -b`                                                                          |
-| `npm run lint`                             | oxlint                                                                            |
-| `npm run format` / `format:check`          | Prettier                                                                          |
-| `npm run build` / `npm run preview`        | Type-check + production build to `dist/` / serve it locally                       |
+| Command                                    | What it does                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| `npm ci`                                   | Install                                                                         |
+| `npm run dev`                              | Next.js dev server on http://localhost:5173; proxies `/api` to `localhost:3000` |
+| `npm test` / `npm test -- src/screens/Lob` | Vitest once; a path or `-t "name"` narrows it (`npm run test:watch` to watch)   |
+| `npm run typecheck`                        | `next typegen && tsc --noEmit`                                                  |
+| `npm run lint`                             | oxlint                                                                          |
+| `npm run format` / `format:check`          | Prettier                                                                        |
+| `npm run build` / `npm start`              | Type-check + static export to `dist/` / serve `dist/` locally on port 5173      |
 
 There is no single `check` script: CI runs typecheck, lint, format check, tests and build separately.
 
-**Setup:** start the backend (its README; port 3000, `CORS_ORIGINS=http://localhost:5173`), then `npm ci && npm run dev`. No `.env` needed in development. Production builds set `VITE_BACKEND_URL` (build time; see `.env.example`).
+**Setup:** start the backend (its README; port 3000, `CORS_ORIGINS=http://localhost:5173`), then `npm ci && npm run dev`. No `.env` needed in development. Production builds set `NEXT_PUBLIC_BACKEND_URL` (build time; see `.env.example`). In development the WebSocket connects straight to `ws://localhost:3000` (Next.js can't proxy WebSockets).
 
 ## Architecture in one screen
 
 ```
-src/main.tsx       createBrowserRouter with ONE catch-all route → <SessionProvider><App/>
-                   (a data router only so the leave-game guard can use useBlocker)
+next.config.ts     static export to dist/, NEXT_PUBLIC_BACKEND_URL check, Markdown as text, dev /api proxy
+src/app/           Next.js: layout.tsx (the HTML page) and [[...slug]]/ (every address → the client app)
+src/ClientRoot.tsx createBrowserRouter with ONE catch-all route → <SessionProvider><App/>
+                   (a data router only so the leave-game guard can use useBlocker); browser only
+src/shared/config/ env.ts: build-time settings, checked with zod
 src/App.tsx        Header (Back button, QuickChess link, name, logout) + <Routes>, each page in <RequireSession>
 src/api/           ALL backend access: backendUrl.ts (URLs), http.ts (fetch wrapper, ApiError, token renewal),
                    games.ts (game/past-game/stats calls, error texts), types.ts (hand copy of the backend's types)
 src/session/       who is logged in: Session = loading | unreachable | none | user (from GET /me); RequireSession
-src/pages/         one file per route, plus lobby sections (CurrentGames, YourRecord)
+src/screens/       one file per route, plus lobby sections (CurrentGames, YourRecord). Not `pages/`:
+                   Next.js would treat that folder as its Pages Router.
 src/game/          useGameSocket (the live connection), GameBoard, clocks, texts, replay, sounds
 src/game/live/     the live game screen (LiveGame) and its parts
 src/components/    shared parts: forms, CreateGameForm, Confetti
@@ -66,22 +70,24 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 - **Backend access only through `src/api/`.** Never hard-code the backend URL. Keep `src/api/types.ts` equal to the backend's types; change both in the same release (until #39 shares them).
 - **The server decides.** Never apply results, clocks or game rules locally; chess.js is used only for move hints, the promotion chooser, the instant move preview and texts.
 - **Errors:** the app rewrites a few backend `code`s as its own sentence (`gameErrorMessage`, `actionErrorText`) and otherwise shows the server's `message` (written for players). Branch on `code`, never on message text.
-- **Components:** function components and hooks; pages in `src/pages/`, the live game in `src/game/`, shared parts in `src/components/`. Tailwind classes; usable on phones; accessible (labels, roles, keyboard, contrast).
+- **Components:** function components and hooks; screens in `src/screens/`, the live game in `src/game/`, shared parts in `src/components/`. Tailwind classes; usable on phones; accessible (labels, roles, keyboard, contrast).
 - **TypeScript strict** (TypeScript 7 default): no `any`; avoid `as` where a real type works; imports keep the `.ts`/`.tsx` extension; `erasableSyntaxOnly` (no `enum`, no parameter properties).
 - **Comments and docs:** plain English, explaining _why_. Update the README, `docs/` (player docs, shown at `/docs`) and `.env.example` in the same PR. Record design choices in [DECISIONS.md](DECISIONS.md) as the next `Step F<n>` (check the highest number: the file isn't in number order).
-- **Secrets:** never commit `.env*` files. `VITE_` variables end up in the public bundle: never put secrets in them.
+- **Secrets:** never commit `.env*` files. `NEXT_PUBLIC_` variables end up in the public bundle: never put secrets in them.
 
 ## Tests
 
-- Vitest + React Testing Library in jsdom (`vite.config.ts` `test`, setup `src/test/setup.ts`). Tests sit next to the code (`*.test.ts(x)`), about 135 of them.
+- Vitest + React Testing Library in jsdom (`vitest.config.ts`, setup `src/test/setup.ts`). Tests sit next to the code (`*.test.ts(x)`), about 155 of them.
 - `src/test/helpers.tsx`: `fakeBackend(handler)` replaces `fetch` and records requests; `useFakeWebSocket()` + `lastSocket()` give a `FakeWebSocket` to push server messages into; `renderApp(path)` renders the whole app (router + session) at an address; sample data (`ALICE`, `BOB`, `sampleGame`, `START_FEN`).
 - Query what the user sees (roles, labels, text), not internals. No real backend or network.
 - Every change needs tests; a bug fix starts with a failing test. Don't remove a test without a replacement.
 
 ## Gotchas
 
-- `VITE_BACKEND_URL` is read at **build** time: changing it needs a rebuild.
-- In development the app calls `/api/...` (the proxy strips `/api`); in production it calls the backend domain without `/api`.
+- `NEXT_PUBLIC_BACKEND_URL` is read at **build** time: changing it needs a rebuild. `VITE_BACKEND_URL` is still accepted for one release (deprecated).
+- Static export: no server rendering, API routes, middleware or `next/image` optimisation. Code that touches `window`, `localStorage` or the WebSocket must only run in the browser (the app is loaded with `ssr: false`).
+- `next dev` and `next build` must not rewrite `AGENTS.md`: `agentRules: false` in `next.config.ts` keeps them from adding their own sections.
+- In development the app calls `/api/...` (the Next.js dev server strips `/api`) and opens the WebSocket on `ws://localhost:3000`; in production it calls the backend domain without `/api`.
 - The session cookies belong to the API domain; the frontend's own server never sees them.
 - Browsers only allow sound after the first click or key press (`sounds.ts`); mute is stored in `localStorage` (`quickchess.muted`).
 - Files in `docs/*.md` are bundled into the app's `/docs` pages (listed in `src/docs/registry.ts`); developer-only docs go in `docs/dev/`, which isn't bundled.

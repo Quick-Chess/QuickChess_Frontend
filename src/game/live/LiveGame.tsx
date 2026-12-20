@@ -1,6 +1,6 @@
 /**
  * The live part of the game page: the board, clocks and controls, kept up to date over the
- * game's WebSocket connection (useGameSocket). Opened by pages/GamePage.tsx after the HTTP join.
+ * game's WebSocket connection (useGameSocket). Opened by screens/GamePage.tsx after the HTTP join.
  */
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';

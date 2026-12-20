@@ -283,6 +283,46 @@ pages; the server keeps a finished game only for the rematch window.
 - **Removed the "Past games →" link next to the record in the lobby**: the header already
   has "Past games" on every page, so it was a duplicate. The record stays in the lobby.
 
+## Step F28 — Next.js foundation: the current app inside a static export (GitHub issue #46)
+
+- **Problem:** the restructure (#45) and the apps epic (#64) need Next.js: App Router screens
+  later, and one build that serves the website and goes into the Android app (Capacitor). This
+  first step changes the build only; every screen and behaviour stays as it was.
+- **Static export (`output: 'export'`, `distDir: 'dist'`), no Next.js server.** Capacitor needs
+  plain files, the current nginx setup keeps serving `dist/` unchanged, and server rendering
+  couldn't read the session cookies anyway (they belong to the API's domain). _Alternative:_ a
+  Next.js server on Amplify Compute — server rendering we can't use, and nothing to bundle into
+  the app.
+- **The whole app is one client-side page for now.** `src/app/[[...slug]]/page.tsx` renders the
+  existing app (React Router inside, loaded with `ssr: false`) for every address; only `/` is
+  generated and the static host answers every path with `index.html`, as before. This is
+  Next.js's incremental path from a Vite app. Screens move into the App Router in later
+  sub-issues; #65 decides how id-based addresses (`/game/<id>`) work in a static export.
+- **`src/pages/` → `src/screens/`.** Next.js treats a `pages/` folder as its older Pages Router
+  and tried to build every file in it as a route.
+- **`NEXT_PUBLIC_BACKEND_URL`**, checked with zod (`src/shared/config/env.ts`) and in
+  `next.config.ts`, so a wrong value fails the build instead of the site. `VITE_BACKEND_URL` is
+  still accepted for one release so existing build machines keep working.
+- **Development:** `next dev` on port 5173 forwards `/api/*` to `localhost:3000` (dev-only
+  `rewrites`). Next.js can't forward WebSockets, so in development the socket connects straight
+  to `ws://localhost:3000`; the session cookie still goes along (cookies ignore the port) and the
+  backend's dev `CORS_ORIGINS` already allows the page. _Alternative:_ a custom dev server with a
+  WebSocket proxy — more code to keep for development only.
+- **Docs pages:** the Markdown files are imported one by one as text (Turbopack `raw-loader`
+  rule; a small transform in `vitest.config.ts`) instead of Vite's `import.meta.glob`. Adding a
+  page now means one import in `src/docs/registry.ts`.
+- **Tests stay on Vitest** (`vitest.config.ts`, still on Vite). Next.js isn't needed to render
+  components in jsdom, and Next's Jest setup would mean rewriting every test.
+- **Next.js pinned to exactly 16.5.2.** Windows Smart App Control blocked 16.5.3's native SWC
+  binary on a maintainer's machine ("An Application Control policy has blocked this file").
+  Older builds load fine. Upgrade once a newer version loads; never turn the protection off.
+- **TypeScript 7 stays.** `next build` runs the type check (a type error fails the build), and
+  `npm run typecheck` runs `next typegen` first so route types exist. `strict` is now written in
+  `tsconfig.json` (one config instead of three) with the `@/*` → `src/*` alias.
+- **`next dev` may not edit AGENTS.md** (`agentRules: false`, `experimental.agentUpgrade:
+false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
+  written by hand.
+
 ## Step F27 — One WebSocket per game: `/ws/games/<id>`, final close codes (GitHub issue #44, backend #86; also #37)
 
 - **Problem:** the backend now opens one connection per game seat at `/ws/games/<gameId>`,
@@ -694,7 +734,7 @@ WebSocket; tests check what the user sees and what is sent.
 ## Open items
 
 - Types are copied from the backend; a change there must be copied here by hand.
-- Production: the API is on its own subdomain (`VITE_BACKEND_URL`, F20); nginx serves `dist/`.
+- Production: the API is on its own subdomain (`NEXT_PUBLIC_BACKEND_URL`, F20, F28); nginx serves `dist/`.
 - One account = one player: to test both sides alone, use two accounts in two browsers (or a
   normal and a private window).
 - Guest play is shelved (F23): to be redesigned and rebuilt from `_shelved/guest-module/`.

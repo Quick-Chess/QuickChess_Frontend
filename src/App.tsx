@@ -1,12 +1,12 @@
 import { lazy, Suspense } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
-import GamePage from './pages/GamePage.tsx';
-import LobbyPage from './pages/LobbyPage.tsx';
-import LoginPage from './pages/LoginPage.tsx';
-import NotFoundPage from './pages/NotFoundPage.tsx';
-import PastGamePage from './pages/PastGamePage.tsx';
-import PastGamesPage from './pages/PastGamesPage.tsx';
-import SignupPage from './pages/SignupPage.tsx';
+import GamePage from './screens/GamePage.tsx';
+import LobbyPage from './screens/LobbyPage.tsx';
+import LoginPage from './screens/LoginPage.tsx';
+import NotFoundPage from './screens/NotFoundPage.tsx';
+import PastGamePage from './screens/PastGamePage.tsx';
+import PastGamesPage from './screens/PastGamesPage.tsx';
+import SignupPage from './screens/SignupPage.tsx';
 import { RequireSession } from './session/RequireSession.tsx';
 import { displayName, useSession } from './session/session.ts';
 

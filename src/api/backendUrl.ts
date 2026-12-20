@@ -1,16 +1,24 @@
 /**
  * Where the backend is.
  *
- * VITE_BACKEND_URL unset (development): same address as the page. Vite's dev proxy forwards
- *   /api/<path> → http://localhost:3000/<path> and /ws/... → ws://localhost:3000/ws/...
- *   (vite.config.ts).
- * VITE_BACKEND_URL set (production), e.g. https://chess-api.example.com: requests go straight
- *   to that domain, without the /api prefix; the WebSocket uses wss:// on it.
+ * NEXT_PUBLIC_BACKEND_URL unset (development, `npm run dev`):
+ *   HTTP: /api/<path> on the page's own address; the Next.js dev server forwards it to
+ *     http://localhost:3000/<path> (next.config.ts).
+ *   WebSocket: straight to port 3000 on the same machine (ws://localhost:3000/ws/...), because
+ *     Next.js can't proxy WebSocket connections. The session cookie still goes along: cookies
+ *     ignore the port, and the backend's dev CORS_ORIGINS allows this page.
+ * NEXT_PUBLIC_BACKEND_URL set (production), e.g. https://chess-api.example.com: requests go
+ *   straight to that domain, without the /api prefix; the WebSocket uses wss:// on it.
  *
- * Vite writes the value into the built files, so it is set when running `npm run build`,
- * not when the site is served.
+ * Next.js writes the value into the built files, so it is set when running `npm run build`,
+ * not when the site is served (src/shared/config/env.ts).
  */
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL?.trim().replace(/\/+$/, '') || undefined;
+import { env } from '../shared/config/env.ts';
+
+const BACKEND_URL = env.backendUrl;
+
+/** The backend's port in development (its README: PORT=3000). */
+const DEV_BACKEND_PORT = 3000;
 
 /** The full URL for a backend HTTP path such as "/games/abc". */
 export function apiUrl(path: string): string {
@@ -24,6 +32,5 @@ export function apiUrl(path: string): string {
 export function socketUrl(gameId: string): string {
   const path = `/ws/games/${encodeURIComponent(gameId)}`;
   if (BACKEND_URL) return `${BACKEND_URL.replace(/^http/, 'ws')}${path}`;
-  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${scheme}://${window.location.host}${path}`;
+  return `ws://${window.location.hostname}:${DEV_BACKEND_PORT}${path}`;
 }

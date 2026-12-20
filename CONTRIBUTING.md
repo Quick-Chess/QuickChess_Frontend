@@ -201,13 +201,13 @@ After each merge, **Main build** checks that `main` still builds.
 - **Linting:** fix lint errors rather than disabling rules. If disabling one is truly needed, add a comment explaining why.
 - **Components:**
   - Use function components and hooks.
-  - Pages live in `src/pages/`, the live game in `src/game/`, and shared parts in `src/components/`.
+  - Screens live in `src/screens/`, the live game in `src/game/`, and shared parts in `src/components/`.
 - **Styling:** use Tailwind classes. Keep screens usable on phones, and keep them accessible: labels, keyboard use and contrast.
 - **Backend access:**
   - Only through `src/api/`. Never hard-code the backend's URL; `backendUrl.ts` decides it.
   - `src/api/types.ts` is a copy of the backend's types. Update it whenever the backend's API changes.
 - **The server decides.** Don't apply moves or game results locally before the server confirms them.
-- **Secrets:** never commit `.env` files. `VITE_` variables are public, so never put secrets in them.
+- **Secrets:** never commit `.env` files. `NEXT_PUBLIC_` variables are public, so never put secrets in them.
 - **Decisions:** for a design choice others will wonder about later, add a short entry to [DECISIONS.md](DECISIONS.md): the decision, why, and alternatives considered.
 
 ## Tests
