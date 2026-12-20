@@ -130,24 +130,26 @@ sequenceDiagram
     API->>GS: joinGame (no change if already a player)
     API-->>FE: 200 {game, yourColor}
     FE->>FE: show board, open WebSocket
-    FE->>WS: connect /ws (cookies + Origin)
+    FE->>WS: connect /ws/games/<id> (cookies + Origin)
+    WS->>GS: check session, game and seat; put connection in the game's room, sync presence
     WS-->>FE: authenticated {player}
-    FE->>WS: enter_game {gameId}
-    WS->>GS: verify player, put connection in the game's room, sync presence
     WS-->>FE: game_state {game, yourColor}
     WS-->>FE: opponent_presence {connected}
 ```
 
-| Trigger                               | Events                                                                                                                                                | Result                                                                                     |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `POST …/join` → `404 GAME_NOT_FOUND`  | FE asks `GET /me/past-games/<id>`                                                                                                                     | Saved game of yours → redirected to its **replay**; otherwise "No live game with this ID." |
-| `POST …/join` → `409 GAME_FULL`       | —                                                                                                                                                     | "This game already has two players."                                                       |
-| `POST …/join` → `401`                 | Logged out                                                                                                                                            | Log in screen; after login, back to this game                                              |
-| WebSocket refused by origin           | HTTP 403 on connect                                                                                                                                   | Reconnecting… (retries)                                                                    |
-| WS closes `4401`                      | Session rejected                                                                                                                                      | Logged out → Log in                                                                        |
-| WS closes `4409`                      | Access token expired: FE renews (`POST /auth/refresh`) then reconnects                                                                                | Brief "Reconnecting…"                                                                      |
-| `enter_game` for a game you're not in | `error NOT_A_PLAYER`                                                                                                                                  | Error message                                                                              |
-| Presence sync on entering             | Waiting game: creator-away timer cancelled. Active game: that player's disconnect timer cancelled; opponent gets `opponent_presence {connected:true}` | Green dot by the opponent's name                                                           |
+| Trigger                              | Events                                                                                                                                                | Result                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `POST …/join` → `404 GAME_NOT_FOUND` | FE asks `GET /me/past-games/<id>`                                                                                                                     | Saved game of yours → redirected to its **replay**; otherwise "No live game with this ID."                |
+| `POST …/join` → `409 GAME_FULL`      | —                                                                                                                                                     | "This game already has two players."                                                                      |
+| `POST …/join` → `401`                | Logged out                                                                                                                                            | Log in screen; after login, back to this game                                                             |
+| WebSocket refused by origin          | HTTP 403 on connect                                                                                                                                   | Reconnecting… (retries)                                                                                   |
+| WS closes `4401`                     | Session rejected                                                                                                                                      | Logged out → Log in                                                                                       |
+| WS closes `4409`                     | Access token expired: FE renews (`POST /auth/refresh`) then reconnects                                                                                | Brief "Reconnecting…"                                                                                     |
+| WS closes `4403`                     | Not a player in this game (no reconnect)                                                                                                              | "You're not a player in this game." + lobby link                                                          |
+| WS closes `4404`                     | Game no longer live, e.g. server restart (no reconnect); FE asks `GET /me/past-games/<id>`                                                            | Saved → its **replay**; otherwise "No live game with this ID."                                            |
+| WS closes `4000`                     | The game left server memory, after its last `game_state` (no reconnect)                                                                               | Rematch → the new game; finished → result stays + "View in past games"; waiting → "This game was closed." |
+| WS closes `4429`                     | Too many messages or connections (no reconnect)                                                                                                       | "Too many actions. Wait a moment and reload the page."                                                    |
+| Presence sync on entering            | Waiting game: creator-away timer cancelled. Active game: that player's disconnect timer cancelled; opponent gets `opponent_presence {connected:true}` | Green dot by the opponent's name                                                                          |
 
 ## Stage 5 — Waiting for an opponent (Alice)
 
@@ -379,12 +381,12 @@ Log in screen. The next login lands in the Lobby. Other devices stay logged in.
 
 A compact list of everything that can change a game, and where it comes from.
 
-| Source                   | Events                                                                                                                            |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Player via HTTP          | sign up, log in, refresh, log out, create game, join game, cancel waiting game, lists and replay                                  |
-| Player via WebSocket     | `enter_game`, `move`, `resign`, `offer_draw`, `accept_draw`, `decline_draw`, `offer_rematch`, `accept_rematch`, `decline_rematch` |
-| Browser lifecycle        | page hidden/visible, tab closed, reload, network lost, retry/backoff, token renewal                                               |
-| Server timers (per game) | creator away (60 s), first move (60 s), disconnect (60 s per player), clock reaches zero                                          |
-| Server timers (global)   | rematch window (60 s per finished game), waiting-game cleanup (every 4 h), heartbeat ping (10 s)                                  |
-| Server lifecycle         | startup (DB check), graceful shutdown (close sockets 1001, wait for game saves), crash                                            |
-| Server → browser         | `authenticated`, `game_state`, `opponent_presence`, `error`, close codes 4401 / 4409 / 1001                                       |
+| Source                   | Events                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Player via HTTP          | sign up, log in, refresh, log out, create game, join game, cancel waiting game, lists and replay                                                 |
+| Player via WebSocket     | connect to `/ws/games/<id>`, `move`, `resign`, `offer_draw`, `accept_draw`, `decline_draw`, `offer_rematch`, `accept_rematch`, `decline_rematch` |
+| Browser lifecycle        | page hidden/visible, tab closed, reload, network lost, retry/backoff, token renewal                                                              |
+| Server timers (per game) | creator away (60 s), first move (60 s), disconnect (60 s per player), clock reaches zero                                                         |
+| Server timers (global)   | rematch window (60 s per finished game), waiting-game cleanup (every 4 h), heartbeat ping (10 s)                                                 |
+| Server lifecycle         | startup (DB check), graceful shutdown (close sockets 1001, wait for game saves), crash                                                           |
+| Server → browser         | `authenticated`, `game_state`, `opponent_presence`, `error`, close codes 4000 / 4401 / 4403 / 4404 / 4409 / 4429 / 1001                          |

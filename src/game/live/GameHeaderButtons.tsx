@@ -1,6 +1,7 @@
 /** The small controls next to the game's title: copy link, sound on/off, connection state. */
 import { useState } from 'react';
 import { setMuted, useMuted } from '../sounds.ts';
+import type { ConnectionStatus } from '../useGameSocket.ts';
 
 export function SoundToggle() {
   const muted = useMuted();
@@ -17,8 +18,9 @@ export function SoundToggle() {
   );
 }
 
-export function ConnectionBadge({ status }: { status: 'connecting' | 'open' | 'reconnecting' }) {
-  if (status === 'open') return null;
+/** Only while connecting or reconnecting; a connection that ended for good says so elsewhere. */
+export function ConnectionBadge({ status }: { status: ConnectionStatus }) {
+  if (status !== 'connecting' && status !== 'reconnecting') return null;
   return (
     <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs text-amber-300">
       {status === 'connecting' ? 'Connecting…' : 'Connection lost. Reconnecting…'}

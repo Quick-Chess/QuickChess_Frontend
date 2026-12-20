@@ -283,6 +283,46 @@ pages; the server keeps a finished game only for the rematch window.
 - **Removed the "Past games →" link next to the record in the lobby**: the header already
   has "Past games" on every page, so it was a duplicate. The record stays in the lobby.
 
+## Step F27 — One WebSocket per game: `/ws/games/<id>`, final close codes (GitHub issue #44, backend #86; also #37)
+
+- **Problem:** the backend now opens one connection per game seat at `/ws/games/<gameId>`,
+  removed `enter_game` and the `gameId` in actions, and closes with new codes: `4000` (the game
+  left memory), `4404` (no such game), `4403` (not your game). The hook reconnected on every
+  code except 4401, so these (and `4429`, issue #37) would have looped on "Reconnecting…".
+- **URL:** `socketUrl(gameId)` → `…/ws/games/<encoded id>`. The dev proxy's `/ws` key is a
+  prefix, so it forwards the new path unchanged.
+- **Nothing sent to start:** the server sends `authenticated`, `game_state` and
+  `opponent_presence` on its own. Actions carry no game id (`ClientMessage` changed).
+- **Final close codes (no retry, and no reconnect when the page becomes visible again):** the
+  hook's `status` becomes `ended` (4000), `not-found` (4404), `forbidden` (4403) or `limited`
+  (4429). 4401, 4409, 1001, the network backoff and the hidden-page rule are unchanged.
+- **What the page shows:**
+  - 4000 after a rematch: it already navigates to the new game (`rematch.nextGameId` arrives in
+    the last state); the old connection just stops.
+  - 4000 after the rematch window: the result stays; the Rematch button is replaced by **"View
+    in past games"** (user's choice; every finished game is saved when it ends).
+  - 4000 on a waiting game (e.g. the backend's 4-hour cleanup): "This game was closed." + lobby
+    link. The side panel then says "This game was closed before anyone joined." (not "Send them
+    the link"), "Copy link" is hidden, and leaving no longer asks "Leave and cancel this game?":
+    there is nothing left to cancel (found in the local end-to-end check).
+  - 4404 (e.g. the server restarted and live games were lost): the same path as a 404 from the
+    HTTP join (user's choice): the replay if it's a saved game, else "No live game with this
+    ID." One function (`showNotLive` in `GamePage.tsx`) serves both.
+  - 4403: "You're not a player in this game." + lobby link (rare: the HTTP join checks first).
+  - 4429: "Too many actions. Wait a moment and reload the page." (issue #37, user's choice to
+    include it).
+- **#37's other part ("logged out elsewhere") needs nothing:** the backend closes with 4409 on
+  logout; the renewal fails on the device that logged out (→ login) and works on the others.
+- **Connection badge** shows only while connecting or reconnecting.
+- **Not done:** the pending-move open item; the Next.js restructure (#46/#51) ports this flow.
+- **Tests:** the socket URL has the game id; nothing is sent on `authenticated` (also after
+  reconnecting); actions have no `gameId`; 1001 still reconnects after 1 s. For 4000 after a
+  rematch (goes to the new game), 4000 after the window (result + "View in past games", no
+  "Reconnecting…"), 4000 while waiting, 4404 (replay, or "No live game"), 4403 and 4429: the
+  right screen and no new connection to the game even after every retry delay; hiding/showing
+  the page after a final close doesn't reconnect. `socketUrl` with and without
+  `VITE_BACKEND_URL`, and the id is encoded.
+
 ## Step F26 — Clean-up before deployment (items 3–9 of the review)
 
 - **A refused move no longer comes back on the board.** The pending move was dropped only

@@ -111,7 +111,7 @@ export class FakeWebSocket extends EventTarget {
     this.dispatchEvent(new CloseEvent('close', { code, reason }));
   }
 
-  /** The types of the messages the app sent, e.g. ['enter_game', 'move']. */
+  /** The types of the messages the app sent, e.g. ['move', 'offer_draw']. */
   sentTypes(): string[] {
     return this.sent.map((m) => m.type);
   }

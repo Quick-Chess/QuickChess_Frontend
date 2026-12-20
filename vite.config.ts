@@ -14,7 +14,7 @@ export default defineConfig({
     // The browser only ever talks to this dev server (one origin, so no CORS).
     // Vite forwards backend calls to the backend:
     //   /api/games/abc  →  http://localhost:3000/games/abc   (the /api prefix is removed)
-    //   /ws             →  ws://localhost:3000/ws           (WebSocket)
+    //   /ws/games/<id>  →  ws://localhost:3000/ws/games/<id>  (WebSocket; '/ws' is a prefix)
     // In production the page calls the backend's own domain instead (VITE_BACKEND_URL).
     proxy: {
       '/api': {

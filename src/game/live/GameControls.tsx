@@ -1,4 +1,5 @@
 /** The draw and rematch buttons (offer, accept, decline) of the live game. */
+import { Link } from 'react-router';
 import type { Color, GameView } from '../../api/types.ts';
 import type { Socket } from './useOneShotActions.ts';
 
@@ -15,9 +16,15 @@ export function RematchControls(props: { game: GameView; yourColor: Color; socke
   const { offeredBy, declinedBy, nextGameId, closed } = game.rematch;
 
   if (nextGameId) return null; // LiveGame is moving to the new game
-  // The rematch window is over (1 minute passed, or a player left the game): the Rematch
-  // button just disappears, with no message.
-  if (closed) return null;
+  // The rematch window is over (1 minute passed, or a player left the game): the game left
+  // server memory (the connection closes with 4000), and it is in the player's past games.
+  if (closed) {
+    return (
+      <Link to={`/past-games/${encodeURIComponent(game.gameId)}`} className={BUTTON_SMALL}>
+        View in past games
+      </Link>
+    );
+  }
   if (offeredBy === yourColor) {
     return <p className="text-sm text-stone-300">Rematch offered. Waiting for your opponent…</p>;
   }

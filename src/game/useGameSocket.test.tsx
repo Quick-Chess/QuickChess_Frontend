@@ -73,6 +73,6 @@ describe('useGameSocket', () => {
       ws.emitMessage(JSON.stringify({ type: 'authenticated' }));
     });
     expect(screen.getByTestId('status')).toHaveTextContent('open');
-    expect(ws.sent).toEqual([JSON.stringify({ type: 'enter_game', gameId: '23456789' })]);
+    expect(ws.sent).toEqual([]); // nothing to send: the game id is in the URL (backend #86)
   });
 });
