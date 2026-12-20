@@ -58,12 +58,14 @@ jobs:
         if: steps.key.outputs.ready == 'true'
 
       # Newer = a later commit: the app compares this with the build time of the code it runs.
+      # The bundle's name must be semver for the Capgo CLI (#106): <commit time>.0.0; the commit
+      # itself is in the release title and notes.
       - name: Version
         if: steps.key.outputs.ready == 'true'
         run: |
           BUILT_AT=$(git log -1 --format=%ct)
           echo "NEXT_PUBLIC_BUILD_TIME=$BUILT_AT" >> "$GITHUB_ENV"
-          echo "BUNDLE_VERSION=$BUILT_AT-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "BUNDLE_VERSION=$BUILT_AT.0.0" >> "$GITHUB_ENV"
           echo "MIN_NATIVE_LEVEL=$(tr -d '[:space:]' < android/native-level)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v5
@@ -134,4 +136,4 @@ jobs:
           } > notes.md
           gh release create "$RELEASE_TAG" bundle.zip \
             --prerelease --latest=false --target "$GITHUB_SHA" \
-            --title "QuickChess live update $BUNDLE_VERSION" --notes-file notes.md
+            --title "QuickChess live update ${GITHUB_SHA::7} ($BUNDLE_VERSION)" --notes-file notes.md
