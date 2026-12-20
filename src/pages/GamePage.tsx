@@ -4,11 +4,13 @@
  * 1. Join over HTTP (POST /games/:id/join). That seats a new opponent, and is harmless for
  *    someone already in the game (the creator, a refresh), so a shared link works the same for
  *    both players. Errors (no such game, game full) are shown here.
- * 2. Then the live part (<LiveGame>): a WebSocket connection to the game's room. Every change
- *    (opponent joined, moves, clocks, the end) arrives by itself; no reloading.
+ * 2. Then the live part (<LiveGame>): a WebSocket connection to this game (/ws/games/<id>).
+ *    Every change (opponent joined, moves, clocks, the end) arrives by itself; no reloading.
+ *    If the connection says the game isn't live (4404) or isn't yours (4403), this page shows
+ *    that instead (onGone).
  */
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { gameErrorMessage, getPastGame, joinGame } from '../api/games.ts';
 import { ApiError, isSessionRejected } from '../api/http.ts';
 import { LiveGame } from '../game/live/LiveGame.tsx';
@@ -17,7 +19,7 @@ import { useSession } from '../session/session.ts';
 
 type Load =
   | { state: 'loading' }
-  | { state: 'error'; message: string }
+  | { state: 'error'; message: string; lobbyLink?: boolean }
   | { state: 'ready'; snapshot: GameSnapshot };
 
 /**
@@ -35,6 +37,35 @@ function GamePage({ gameId }: { gameId: string }) {
 
   const navigate = useNavigate();
 
+  /**
+   * No live game with this id (the join said so, or later the connection: 4404, e.g. after a
+   * server restart). If it's one of this account's saved games, show its replay instead.
+   */
+  const showNotLive = useCallback(
+    async (isCancelled: () => boolean = () => false) => {
+      const saved = await getPastGame(gameId).catch(() => undefined);
+      if (isCancelled()) return;
+      if (saved) navigate(`/past-games/${gameId}`, { replace: true });
+      else setLoad({ state: 'error', message: gameErrorMessage('GAME_NOT_FOUND', '') });
+    },
+    [gameId, navigate],
+  );
+
+  /** The connection ended for good because the game isn't live, or isn't yours. */
+  const onGone = useCallback(
+    (reason: 'not-found' | 'forbidden') => {
+      if (reason === 'not-found') void showNotLive();
+      else {
+        setLoad({
+          state: 'error',
+          message: "You're not a player in this game.",
+          lobbyLink: true,
+        });
+      }
+    },
+    [showNotLive],
+  );
+
   useEffect(() => {
     let cancelled = false;
     joinGame(gameId).then(
@@ -51,15 +82,10 @@ function GamePage({ gameId }: { gameId: string }) {
         if (isSessionRejected(error)) {
           logout(); // session rejected: back to the login screen, then here again
         } else if (error instanceof ApiError) {
-          // Not live any more (the rematch time is over): if it's one of this account's saved
-          // games, show its replay instead.
+          // Not live any more (e.g. the rematch time is over).
           if (error.code === 'GAME_NOT_FOUND') {
-            const saved = await getPastGame(gameId).catch(() => undefined);
-            if (cancelled) return;
-            if (saved) {
-              navigate(`/past-games/${gameId}`, { replace: true });
-              return;
-            }
+            await showNotLive(() => cancelled);
+            return;
           }
           setLoad({ state: 'error', message: gameErrorMessage(error.code, error.message) });
         } else {
@@ -70,7 +96,7 @@ function GamePage({ gameId }: { gameId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [gameId, logout, navigate]);
+  }, [gameId, logout, showNotLive]);
 
   if (load.state === 'loading') return <p className="text-stone-400">Opening game…</p>;
 
@@ -81,9 +107,14 @@ function GamePage({ gameId }: { gameId: string }) {
           Game <span className="font-mono">{gameId}</span>
         </h1>
         <p className="rounded-md bg-red-950 px-3 py-2 text-red-300">{load.message}</p>
+        {load.lobbyLink && (
+          <Link to="/lobby" className="inline-block text-amber-400 underline">
+            Go to the lobby
+          </Link>
+        )}
       </section>
     );
   }
 
-  return <LiveGame gameId={gameId} initial={load.snapshot} onAuthFailed={logout} />;
+  return <LiveGame gameId={gameId} initial={load.snapshot} onAuthFailed={logout} onGone={onGone} />;
 }

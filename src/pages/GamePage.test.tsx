@@ -44,8 +44,12 @@ function backend(
 }
 
 /** Open the game page and let the fake server accept the connection. */
-async function openGame(game: GameView = sampleGame(), yourColor: 'white' | 'black' = 'white') {
-  backend(game, yourColor);
+async function openGame(
+  game: GameView = sampleGame(),
+  yourColor: 'white' | 'black' = 'white',
+  extra?: (request: SentRequest) => FakeResponse | undefined,
+) {
+  backend(game, yourColor, extra);
   renderApp(`/game/${game.gameId}`);
   await screen.findByRole('heading', { name: /Game/ });
   // The socket is opened by an effect, which React may run a moment after showing the page.
@@ -68,6 +72,27 @@ function stateIs(game: GameView, yourColor: 'white' | 'black' = 'white') {
 const E4: PlayedMove = { color: 'white', from: 'e2', to: 'e4', san: 'e4', clockMsLeft: 600_000 };
 const E5: PlayedMove = { color: 'black', from: 'e7', to: 'e5', san: 'e5', clockMsLeft: 600_000 };
 
+/** GET /me/past-games/AbCd2345: the game as saved (1. e4, then Black resigned). */
+function savedGame() {
+  return {
+    gameId: 'AbCd2345',
+    white: { name: 'alice' },
+    black: { name: 'bob' },
+    yourColor: 'white',
+    result: { winner: 'white', reason: 'resignation' },
+    outcome: 'win',
+    timeControl: { initialMs: 600_000, incrementMs: 0 },
+    finalClock: { whiteMs: 600_000, blackMs: 600_000 },
+    finalFen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    movesPlayed: 1,
+    moves: [E4],
+    rematchOf: null,
+    createdAt: '',
+    startedAt: '',
+    endedAt: '2026-12-01T10:00:00.000Z',
+  };
+}
+
 function square(name: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(`[data-square="${name}"]`);
   if (!element) throw new Error(`No square ${name}`);
@@ -75,10 +100,11 @@ function square(name: string): HTMLElement {
 }
 
 describe('opening the page', () => {
-  it('joins over HTTP, then connects: once authenticated (by the session cookie), enter_game', async () => {
+  it("joins over HTTP, then connects to the game's own URL; nothing to send to start", async () => {
     const socket = await openGame();
 
-    expect(socket.sent).toEqual([{ type: 'enter_game', gameId: 'AbCd2345' }]);
+    expect(socket.url).toBe(`ws://${window.location.host}/ws/games/AbCd2345`);
+    expect(socket.sent).toEqual([]);
   });
 
   it('a game that does not exist → explained (the header has the way back)', async () => {
@@ -99,28 +125,7 @@ describe('opening the page', () => {
       if (request.path.endsWith('/join')) {
         return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
       }
-      if (request.path === '/me/past-games/AbCd2345') {
-        return {
-          status: 200,
-          body: {
-            gameId: 'AbCd2345',
-            white: { name: 'alice' },
-            black: { name: 'bob' },
-            yourColor: 'white',
-            result: { winner: 'white', reason: 'resignation' },
-            outcome: 'win',
-            timeControl: { initialMs: 600_000, incrementMs: 0 },
-            finalClock: { whiteMs: 600_000, blackMs: 600_000 },
-            finalFen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
-            movesPlayed: 1,
-            moves: [E4],
-            rematchOf: null,
-            createdAt: '',
-            startedAt: '',
-            endedAt: '2026-12-01T10:00:00.000Z',
-          },
-        };
-      }
+      if (request.path === '/me/past-games/AbCd2345') return { status: 200, body: savedGame() };
       return undefined;
     });
     renderApp('/game/AbCd2345');
@@ -181,6 +186,17 @@ describe('leaving a game nobody has joined', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+    expect(deletes(requests)).toEqual([]);
+  });
+
+  it('the game was closed on the server (4000) → Back leaves without asking, nothing cancelled', async () => {
+    const { requests, router } = await waitingGame();
+    act(() => lastSocket().drop(4000, 'Game ended'));
+
+    await goBack(router);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Game AbCd2345/ })).not.toBeInTheDocument();
     expect(deletes(requests)).toEqual([]);
   });
 
@@ -260,7 +276,7 @@ describe('moves', () => {
     await user.click(square('e2'));
     await user.click(square('e4'));
 
-    expect(socket.sent.at(-1)).toEqual({ type: 'move', gameId: 'AbCd2345', from: 'e2', to: 'e4' });
+    expect(socket.sent.at(-1)).toEqual({ type: 'move', from: 'e2', to: 'e4' });
   });
 
   it("can't move on the opponent's turn", async () => {
@@ -330,7 +346,7 @@ describe('resign and draw', () => {
     expect(socket.sentTypes()).not.toContain('resign');
     await user.click(screen.getByRole('button', { name: 'Yes, resign' }));
 
-    expect(socket.sent.at(-1)).toEqual({ type: 'resign', gameId: 'AbCd2345' });
+    expect(socket.sent.at(-1)).toEqual({ type: 'resign' });
   });
 
   it('"Offer draw" is disabled until the first move, then sends the offer', async () => {
@@ -342,7 +358,7 @@ describe('resign and draw', () => {
     stateIs(sampleGame({ moves: [E4], turn: 'black', firstMoveMsLeft: null }));
     await user.click(screen.getByRole('button', { name: 'Offer draw' }));
 
-    expect(socket.sent.at(-1)).toEqual({ type: 'offer_draw', gameId: 'AbCd2345' });
+    expect(socket.sent.at(-1)).toEqual({ type: 'offer_draw' });
   });
 
   it("while answering the opponent's offer there is no Resign; after declining it's back", async () => {
@@ -355,7 +371,7 @@ describe('resign and draw', () => {
     expect(screen.queryByRole('button', { name: 'Offer draw' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Decline' }));
-    expect(socket.sent.at(-1)).toEqual({ type: 'decline_draw', gameId: 'AbCd2345' });
+    expect(socket.sent.at(-1)).toEqual({ type: 'decline_draw' });
     stateIs(sampleGame({ ...opened, drawOffer: null }));
 
     expect(screen.getByRole('button', { name: 'Resign' })).toBeInTheDocument();
@@ -379,7 +395,7 @@ describe('resign and draw', () => {
     expect(screen.getByText('Your opponent offers a draw.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Accept' }));
 
-    expect(socket.sent.at(-1)).toEqual({ type: 'accept_draw', gameId: 'AbCd2345' });
+    expect(socket.sent.at(-1)).toEqual({ type: 'accept_draw' });
   });
 });
 
@@ -496,7 +512,7 @@ describe('rematch', () => {
     stateIs(finished());
 
     await user.click(screen.getByRole('button', { name: /Rematch/ }));
-    expect(socket.sent.at(-1)).toEqual({ type: 'offer_rematch', gameId: 'AbCd2345' });
+    expect(socket.sent.at(-1)).toEqual({ type: 'offer_rematch' });
 
     stateIs(finished({ offeredBy: 'white' }));
     expect(screen.getByText('Rematch offered. Waiting for your opponent…')).toBeInTheDocument();
@@ -508,18 +524,22 @@ describe('rematch', () => {
 
     stateIs(finished({ offeredBy: 'black' }));
     await user.click(screen.getByRole('button', { name: 'Decline' }));
-    expect(socket.sent.at(-1)).toEqual({ type: 'decline_rematch', gameId: 'AbCd2345' });
+    expect(socket.sent.at(-1)).toEqual({ type: 'decline_rematch' });
 
     stateIs(finished({ declinedBy: 'black' }));
     expect(screen.getByText('Your opponent declined the rematch.')).toBeInTheDocument();
   });
 
-  it('the window closed (1 minute, or a player left) → no Rematch button, and no message', async () => {
+  it('the window closed (1 minute, or a player left) → no Rematch button; a link to the saved game', async () => {
     await openGame();
     stateIs(finished({ offeredBy: 'white' }));
 
     stateIs(finished({ closed: true }));
 
+    expect(screen.getAllByRole('link', { name: 'View in past games' })[0]).toHaveAttribute(
+      'href',
+      '/past-games/AbCd2345',
+    );
     expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Rematch/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Waiting for your opponent/)).not.toBeInTheDocument();
@@ -619,17 +639,18 @@ describe('switching to another tab or app during the game', () => {
     expect(FakeWebSocket.instances).toHaveLength(1); // not reconnecting while away
   });
 
-  it('visible again → reconnects at once, then enter_game', async () => {
-    await openGame(playing());
+  it('visible again → reconnects at once to the same game; nothing to send', async () => {
+    const first = await openGame(playing());
     pageIs('hidden');
 
     pageIs('visible');
 
     expect(FakeWebSocket.instances).toHaveLength(2);
     const back = lastSocket();
+    expect(back.url).toBe(first.url);
     act(() => back.open());
     act(() => back.receive({ type: 'authenticated', player: ALICE }));
-    expect(back.sent).toEqual([{ type: 'enter_game', gameId: 'AbCd2345' }]);
+    expect(back.sent).toEqual([]);
   });
 
   it.each([
@@ -679,5 +700,165 @@ describe('connection', () => {
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
     expect(requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
+  });
+
+  it('a server restart (1001) still reconnects, after 1 s', async () => {
+    const socket = await openGame();
+    vi.useFakeTimers();
+
+    act(() => socket.drop(1001, 'Server shutting down'));
+    act(() => vi.advanceTimersByTime(1_000));
+
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(lastSocket().url).toBe(socket.url);
+  });
+});
+
+// Backend #86: close codes after which the page never connects to this game again.
+describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
+  const finished = (rematch: Partial<GameView['rematch']> = {}) =>
+    sampleGame({
+      status: 'finished',
+      result: { winner: 'white', reason: 'resignation' },
+      firstMoveMsLeft: null,
+      rematch: { offeredBy: null, declinedBy: null, nextGameId: null, closed: false, ...rematch },
+    });
+
+  /** Sockets opened to the game AbCd2345, after every retry delay has passed. */
+  function socketsToFirstGameLater(): number {
+    vi.useFakeTimers();
+    act(() => vi.advanceTimersByTime(60_000));
+    return FakeWebSocket.instances.filter((s) => s.url.endsWith('/ws/games/AbCd2345')).length;
+  }
+
+  it('4000 after a rematch started → the page goes to the new game; the old one is not reconnected', async () => {
+    const old = await openGame();
+    stateIs(finished({ nextGameId: 'Next2345', closed: true }));
+    act(() => old.drop(4000, 'Game ended'));
+
+    expect(await screen.findByRole('heading', { name: /Game Next2345/ })).toBeInTheDocument();
+    await waitFor(() => expect(lastSocket().url).toMatch(/\/ws\/games\/Next2345$/));
+    expect(socketsToFirstGameLater()).toBe(1);
+  });
+
+  it('4000 after the rematch window closed → the result stays, no "Reconnecting…", no reconnect', async () => {
+    const socket = await openGame();
+    stateIs(finished({ closed: true }));
+
+    act(() => socket.drop(4000, 'Game ended'));
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('You won');
+    expect(screen.getAllByRole('link', { name: 'View in past games' }).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
+    expect(socketsToFirstGameLater()).toBe(1);
+  });
+
+  it('4000 while waiting for an opponent (game removed) → "This game was closed", no reconnect', async () => {
+    const socket = await openGame(
+      sampleGame({ status: 'waiting', black: null, firstMoveMsLeft: null }),
+    );
+
+    act(() => socket.drop(4000, 'Game ended'));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This game was closed.');
+    expect(screen.getByRole('link', { name: 'Start a new one from the lobby' })).toHaveAttribute(
+      'href',
+      '/lobby',
+    );
+    // The side panel no longer says to share the link, and the dead link can't be copied.
+    expect(screen.getByText('This game was closed before anyone joined.')).toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for an opponent/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Copy link/ })).not.toBeInTheDocument();
+    expect(socketsToFirstGameLater()).toBe(1);
+  });
+
+  it('4404 (e.g. the server restarted) and the game is saved → its replay opens', async () => {
+    const socket = await openGame(sampleGame(), 'white', (request) =>
+      request.path === '/me/past-games/AbCd2345' ? { status: 200, body: savedGame() } : undefined,
+    );
+
+    act(() => socket.drop(4404, 'Game not found'));
+
+    expect(await screen.findByText('Move 1 of 1')).toBeInTheDocument();
+    expect(socketsToFirstGameLater()).toBe(1);
+  });
+
+  it('4404 and the game is not saved → "No live game with this ID."', async () => {
+    const socket = await openGame(sampleGame(), 'white', (request) =>
+      request.path === '/me/past-games/AbCd2345'
+        ? { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') }
+        : undefined,
+    );
+
+    act(() => socket.drop(4404, 'Game not found'));
+
+    expect(await screen.findByText('No live game with this ID.')).toBeInTheDocument();
+    expect(socketsToFirstGameLater()).toBe(1);
+  });
+
+  it('4403 → "not a player", with a link to the lobby; no reconnect', async () => {
+    const socket = await openGame();
+
+    act(() => socket.drop(4403, 'Not a player in this game'));
+
+    expect(await screen.findByText("You're not a player in this game.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the lobby' })).toHaveAttribute('href', '/lobby');
+    expect(socketsToFirstGameLater()).toBe(1);
+  });
+
+  it('4429 → "too many actions or open tabs", no reconnect loop', async () => {
+    const socket = await openGame();
+
+    act(() => socket.drop(4429, 'Too many messages'));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Too many actions or open tabs. Wait a moment and reload the page.',
+    );
+    expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
+    expect(socketsToFirstGameLater()).toBe(1);
+  });
+
+  it('4429 during the game → the board and the game buttons are locked, with the 1-minute warning', async () => {
+    const socket = await openGame(sampleGame({ moves: [E4, E5], firstMoveMsLeft: null }));
+    const user = userEvent.setup();
+
+    act(() => socket.drop(4429, 'Too many messages'));
+    await user.click(square('g1'));
+    await user.click(square('f3'));
+
+    // No move was even attempted (an attempt would show "The connection … has ended").
+    expect(screen.queryByText(/connection to this game has ended/)).not.toBeInTheDocument();
+    expect(socket.sentTypes()).not.toContain('move');
+    expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Offer draw' })).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "If no other tab has this game open, you lose unless you're back within 1 minute.",
+    );
+    expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
+  });
+
+  it('4429 after the game → no rematch buttons and no 1-minute warning', async () => {
+    const socket = await openGame();
+    stateIs(finished());
+
+    act(() => socket.drop(4429, 'Too many messages'));
+
+    expect(screen.queryByRole('button', { name: /Rematch/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Too many actions or open tabs.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('1 minute');
+  });
+
+  it('after a final close, hiding and showing the page does not reconnect', async () => {
+    const socket = await openGame(sampleGame({ moves: [E4, E5], firstMoveMsLeft: null }));
+    act(() => socket.drop(4429, 'Too many messages'));
+
+    for (const state of ['hidden', 'visible'] as const) {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
   });
 });

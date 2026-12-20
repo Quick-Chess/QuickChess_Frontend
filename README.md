@@ -130,12 +130,12 @@ There's one **build-time** setting, documented in [`.env.example`](.env.example)
 
 **Unset (development):** the page calls its own address, and Vite's dev server (`server.proxy` in [`vite.config.ts`](vite.config.ts)) forwards the calls:
 
-| The page calls | Forwarded to                                    |
-| -------------- | ----------------------------------------------- |
-| `/api/<path>`  | `http://localhost:3000/<path>` (`/api` removed) |
-| `/ws`          | `ws://localhost:3000/ws`                        |
+| The page calls   | Forwarded to                                    |
+| ---------------- | ----------------------------------------------- |
+| `/api/<path>`    | `http://localhost:3000/<path>` (`/api` removed) |
+| `/ws/games/<id>` | `ws://localhost:3000/ws/games/<id>`             |
 
-**Set (production):** HTTP calls go to `<VITE_BACKEND_URL>/<path>` (no `/api` prefix), and the WebSocket to `wss://<host>/ws`.
+**Set (production):** HTTP calls go to `<VITE_BACKEND_URL>/<path>` (no `/api` prefix), and the WebSocket to `wss://<host>/ws/games/<id>` (one connection per game).
 
 **Rules for this variable:**
 

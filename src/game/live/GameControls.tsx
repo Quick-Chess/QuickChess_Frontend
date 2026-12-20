@@ -1,4 +1,5 @@
 /** The draw and rematch buttons (offer, accept, decline) of the live game. */
+import { Link } from 'react-router';
 import type { Color, GameView } from '../../api/types.ts';
 import type { Socket } from './useOneShotActions.ts';
 
@@ -10,14 +11,27 @@ const BUTTON_SMALL_PRIMARY =
  * "Rematch": the same opponent again, colors swapped. Both screens move to the new game.
  * Possible for 1 minute after the end, while both players stay on the game page.
  */
-export function RematchControls(props: { game: GameView; yourColor: Color; socket: Socket }) {
-  const { game, yourColor, socket } = props;
+export function RematchControls(props: {
+  game: GameView;
+  yourColor: Color;
+  socket: Socket;
+  /** The connection ended for good (e.g. 4429): rematch messages can't be sent any more. */
+  connectionEnded: boolean;
+}) {
+  const { game, yourColor, socket, connectionEnded } = props;
   const { offeredBy, declinedBy, nextGameId, closed } = game.rematch;
 
   if (nextGameId) return null; // LiveGame is moving to the new game
-  // The rematch window is over (1 minute passed, or a player left the game): the Rematch
-  // button just disappears, with no message.
-  if (closed) return null;
+  // The rematch window is over (1 minute passed, or a player left the game): the game left
+  // server memory (the connection closes with 4000), and it is in the player's past games.
+  if (closed) {
+    return (
+      <Link to={`/past-games/${encodeURIComponent(game.gameId)}`} className={BUTTON_SMALL}>
+        View in past games
+      </Link>
+    );
+  }
+  if (connectionEnded) return null;
   if (offeredBy === yourColor) {
     return <p className="text-sm text-stone-300">Rematch offered. Waiting for your opponent…</p>;
   }

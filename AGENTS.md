@@ -56,11 +56,10 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 
 - **Session:** the backend sets httpOnly cookies; the app never sees tokens. Every call uses `credentials: 'include'`. On `401 TOKEN_EXPIRED`, `http.ts` calls `POST /auth/refresh` once (one renewal at a time in a tab, and across tabs with `navigator.locks`) and retries. A rejected session → back to login. After login, only a shared `/game/<id>` link is returned to (`useReturnTo`); otherwise the lobby.
 - **Lobby:** create a game (`POST /games`, color choice) or join by id or link (`POST /games/:id/join`, then navigate); current games and the win/loss record.
-- **Game page:** `GamePage` joins over HTTP (idempotent), then renders `LiveGame`. `GAME_NOT_FOUND` → opens the saved past game if there is one.
-- **Live game** (`useGameSocket`): open `/ws` → `authenticated` → send `enter_game` → `game_state` (full state; replaces the old) and `opponent_presence` → actions (`move`, `resign`, draw and rematch offers). Reconnects with backoff 1 s → 10 s. Close `4401` → login; `4409` → renew the session, reconnect. A hidden page during an active game closes the socket (the server's 1-minute away rule applies). Rematch accepted → navigate to `nextGameId`.
+- **Game page:** `GamePage` joins over HTTP (idempotent), then renders `LiveGame`. `GAME_NOT_FOUND` (from the join, or `4404` from the socket) → opens the saved past game if there is one (`showNotLive`).
+- **Live game** (`useGameSocket`): one connection per game at `/ws/games/<id>` (backend #86) → `authenticated` + `game_state` (full state; replaces the old) + `opponent_presence`, with nothing to send first → actions without a game id (`move`, `resign`, draw and rematch offers). Reconnects with backoff 1 s → 10 s. Close `4401` → login; `4409` → renew the session, reconnect. **Final codes** (no retry; board and game buttons locked): `4000` the game left server memory (finished → "View in past games"; waiting → "This game was closed"), `4404` → as a 404 on the join, `4403` → "not a player", `4429` → "Too many actions or open tabs". A hidden page during an active game closes the socket (the server's 1-minute away rule applies). Rematch accepted → navigate to `nextGameId`.
 - **Shown before the server confirms:** a move appears at once (`pending` in `LiveGame`) and is replaced by the server's position, or dropped on an error. A move lost with the connection can stay shown (#56).
 - **Clocks:** the server sends time left; the page counts down from when the message arrived (`clock.ts`, `useNow`).
-- **Planned change:** #44 (with backend #86) connects to `/ws/games/<id>` and handles close codes `4000/4403/4404`.
 
 ## Rules
 

@@ -197,16 +197,16 @@ export interface ErrorBody {
 
 // ── WebSocket messages ───────────────────────────────────────────────────────
 
+/** Every action is on the connection's game (the id is in the URL), so none carries a game id. */
 export type ClientMessage =
-  | { type: 'enter_game'; gameId: string }
-  | { type: 'move'; gameId: string; from: Square; to: Square; promotion?: PromotionPiece }
-  | { type: 'resign'; gameId: string }
-  | { type: 'offer_draw'; gameId: string }
-  | { type: 'accept_draw'; gameId: string }
-  | { type: 'decline_draw'; gameId: string }
-  | { type: 'offer_rematch'; gameId: string }
-  | { type: 'accept_rematch'; gameId: string }
-  | { type: 'decline_rematch'; gameId: string };
+  | { type: 'move'; from: Square; to: Square; promotion?: PromotionPiece }
+  | { type: 'resign' }
+  | { type: 'offer_draw' }
+  | { type: 'accept_draw' }
+  | { type: 'decline_draw' }
+  | { type: 'offer_rematch' }
+  | { type: 'accept_rematch' }
+  | { type: 'decline_rematch' };
 
 export type ServerMessage =
   | { type: 'authenticated'; player: Player }
@@ -217,8 +217,16 @@ export type ServerMessage =
 /** Close codes the server uses on the WebSocket. */
 export const CLOSE_CODES = {
   SERVER_SHUTDOWN: 1001,
+  /** The game left server memory, after its last game_state. Don't reconnect. */
+  GAME_ENDED: 4000,
   /** No session cookie, or it is unknown or expired. */
   AUTH_FAILED: 4401,
-  /** The access token has expired: renew the session, then connect again. */
+  /** The game exists, but you don't play in it. Don't reconnect. */
+  NOT_A_PLAYER: 4403,
+  /** No such game in server memory (never existed, or removed). Don't reconnect. */
+  GAME_NOT_FOUND: 4404,
+  /** The access token has expired (or you logged out): renew the session, then connect again. */
   TOKEN_EXPIRED: 4409,
+  /** Too many messages, or too many connections. Don't reconnect automatically. */
+  TOO_MANY_REQUESTS: 4429,
 } as const;

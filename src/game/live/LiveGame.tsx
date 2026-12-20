@@ -4,7 +4,7 @@
  */
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { Color, PromotionPiece } from '../../api/types.ts';
 import { Confetti } from '../../components/Confetti.tsx';
 import { CreateGameForm } from '../../components/CreateGameForm.tsx';
@@ -14,7 +14,7 @@ import { actionErrorText, statusText, youAreInCheck } from '../gameText.ts';
 import { MoveReplay } from '../MoveReplay.tsx';
 import { clocksAt, useReplay } from '../replay.ts';
 import { playSound } from '../sounds.ts';
-import { useGameSocket, type GameSnapshot } from '../useGameSocket.ts';
+import { isFinalStatus, useGameSocket, type GameSnapshot } from '../useGameSocket.ts';
 import { DrawControls, RematchControls } from './GameControls.tsx';
 import { ConnectionBadge, CopyLinkButton, SoundToggle } from './GameHeaderButtons.tsx';
 import { GameOverPanel } from './GameOverPanel.tsx';
@@ -32,10 +32,28 @@ interface PendingMove {
   at: number;
 }
 
-export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthFailed(): void }) {
+export function LiveGame(props: {
+  gameId: string;
+  initial: GameSnapshot;
+  onAuthFailed(): void;
+  /** The connection says the game isn't live (4404) or isn't yours (4403): the page takes over. */
+  onGone(reason: 'not-found' | 'forbidden'): void;
+}) {
   const socket = useOneShotActions(useGameSocket(props));
   const { game, yourColor, receivedAt } = socket.snapshot;
   const opponentColor: Color = yourColor === 'white' ? 'black' : 'white';
+
+  const { status } = socket;
+  const { onGone } = props;
+  useEffect(() => {
+    if (status === 'not-found' || status === 'forbidden') onGone(status);
+  }, [status, onGone]);
+  // The game left server memory (4000) before anyone joined (e.g. the 4-hour cleanup). After a
+  // finished game the result stays on screen instead (with "View in past games").
+  const closedWhileWaiting = status === 'ended' && game.status === 'waiting';
+  // Ended for good (e.g. 4429 in the middle of a game): no moves or actions can be sent any
+  // more, so the board and the buttons are locked instead of failing one by one.
+  const connectionEnded = isFinalStatus(status);
 
   const [pending, setPending] = useState<PendingMove>();
   const [confirmResign, setConfirmResign] = useState(false);
@@ -72,7 +90,8 @@ export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthF
     !(socket.error && socket.error.at > pending.at);
   const displayFen = pendingIsCurrent ? pending.fen : game.fen;
 
-  const myTurn = game.status === 'active' && game.turn === yourColor && !pendingIsCurrent;
+  const myTurn =
+    game.status === 'active' && game.turn === yourColor && !pendingIsCurrent && !connectionEnded;
   const last = game.moves.at(-1);
 
   // After the end, "View board" closes the result panel: then the moves can be stepped
@@ -114,7 +133,11 @@ export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthF
 
   return (
     <section className="grid gap-6 md:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
-      <LeaveWaitingGameGuard gameId={props.gameId} waiting={game.status === 'waiting'} />
+      {/* A closed game has nothing left to cancel: leaving it asks nothing. */}
+      <LeaveWaitingGameGuard
+        gameId={props.gameId}
+        waiting={game.status === 'waiting' && !closedWhileWaiting}
+      />
       {/* ── Board ─────────────────────────────────────────────────────── */}
       <div className="space-y-3">
         <PlayerBar
@@ -139,7 +162,12 @@ export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthF
               yourColor={yourColor}
               onClose={() => setResultClosed(true)}
             >
-              <RematchControls game={game} yourColor={yourColor} socket={socket} />
+              <RematchControls
+                game={game}
+                yourColor={yourColor}
+                socket={socket}
+                connectionEnded={connectionEnded}
+              />
             </GameOverPanel>
           )}
         </div>
@@ -179,6 +207,26 @@ export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthF
             Connection lost. Reconnecting… If you're not back within 1 minute, you lose.
           </p>
         )}
+        {status === 'limited' && (
+          <p
+            role="alert"
+            className="rounded-md bg-red-900/70 px-3 py-2 text-sm font-semibold text-red-100"
+          >
+            Too many actions or open tabs. Wait a moment and reload the page.
+            {/* The server's 1-minute away rule runs once no tab of yours has the game open. */}
+            {game.status === 'active' &&
+              " If no other tab has this game open, you lose unless you're back within 1 minute."}
+          </p>
+        )}
+        {closedWhileWaiting && (
+          <p role="alert" className="rounded-md bg-stone-800 px-3 py-2 text-sm">
+            This game was closed.{' '}
+            <Link to="/lobby" className="text-amber-400 underline">
+              Start a new one from the lobby
+            </Link>
+            .
+          </p>
+        )}
       </div>
 
       {/* ── Side panel ────────────────────────────────────────────────── */}
@@ -187,7 +235,8 @@ export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthF
           <h1 className="text-xl font-semibold">
             Game <span className="font-mono">{game.gameId}</span>
           </h1>
-          <CopyLinkButton />
+          {/* The link of a closed game no longer works. */}
+          {!closedWhileWaiting && <CopyLinkButton />}
           <SoundToggle />
           <ConnectionBadge status={socket.status} />
         </div>
@@ -202,7 +251,9 @@ export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthF
                 : 'bg-stone-800'
           }`}
         >
-          {statusText(game, yourColor)}
+          {closedWhileWaiting
+            ? 'This game was closed before anyone joined.'
+            : statusText(game, yourColor)}
         </p>
 
         {/* After "View board": under the result, Rematch and the New game form (the lobby's),
@@ -210,7 +261,12 @@ export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthF
         {reviewing && (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <RematchControls game={game} yourColor={yourColor} socket={socket} />
+              <RematchControls
+                game={game}
+                yourColor={yourColor}
+                socket={socket}
+                connectionEnded={connectionEnded}
+              />
             </div>
             <CreateGameForm onAuthFailed={props.onAuthFailed} />
           </>
@@ -232,7 +288,7 @@ export function LiveGame(props: { gameId: string; initial: GameSnapshot; onAuthF
           </p>
         )}
 
-        {game.status === 'active' && (
+        {game.status === 'active' && !connectionEnded && (
           <div className="space-y-2">
             <DrawControls game={game} yourColor={yourColor} socket={socket} />
             {/* While answering the opponent's draw offer, only Accept / Decline are shown;

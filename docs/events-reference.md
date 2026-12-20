@@ -32,41 +32,48 @@ allowed origin (`403 FORBIDDEN_ORIGIN` otherwise). In development the frontend c
 
 ## WebSocket messages
 
-Endpoint: `/ws` (same host as the API; `wss://` in production). Every message is one JSON
-object. Send nothing before `authenticated`.
+Endpoint: `/ws/games/<gameId>` (same host as the API; `wss://` in production). One connection =
+your seat in one game (backend #86). Every message is one JSON object. Nothing needs to be sent
+to start; send nothing before `authenticated`. Any other URL (e.g. the old `/ws`) is refused with
+HTTP `404`.
 
 ### Browser → server
 
-| Message                                          | Allowed when                                 | Effect                                                    |
-| ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------- |
-| `{ type: 'enter_game', gameId }`                 | you play in the game (any status)            | join its room; receive `game_state` + `opponent_presence` |
-| `{ type: 'move', gameId, from, to, promotion? }` | active, your turn                            | play a move                                               |
-| `{ type: 'resign', gameId }`                     | active                                       | you lose (`resignation`)                                  |
-| `{ type: 'offer_draw', gameId }`                 | active, after move 1, no open offer of yours | offer (or accept the opponent's)                          |
-| `{ type: 'accept_draw', gameId }`                | opponent offered                             | draw (`draw_agreed`)                                      |
-| `{ type: 'decline_draw', gameId }`               | opponent offered                             | offer removed                                             |
-| `{ type: 'offer_rematch', gameId }`              | finished, window open                        | offer (or accept the opponent's)                          |
-| `{ type: 'accept_rematch', gameId }`             | opponent offered                             | new game, colours swapped                                 |
-| `{ type: 'decline_rematch', gameId }`            | opponent offered                             | offer removed, offerer told                               |
+Every action is on the connection's game, so none carries a game id.
+
+| Message                                  | Allowed when                                 | Effect                           |
+| ---------------------------------------- | -------------------------------------------- | -------------------------------- |
+| `{ type: 'move', from, to, promotion? }` | active, your turn                            | play a move                      |
+| `{ type: 'resign' }`                     | active                                       | you lose (`resignation`)         |
+| `{ type: 'offer_draw' }`                 | active, after move 1, no open offer of yours | offer (or accept the opponent's) |
+| `{ type: 'accept_draw' }`                | opponent offered                             | draw (`draw_agreed`)             |
+| `{ type: 'decline_draw' }`               | opponent offered                             | offer removed                    |
+| `{ type: 'offer_rematch' }`              | finished, window open                        | offer (or accept the opponent's) |
+| `{ type: 'accept_rematch' }`             | opponent offered                             | new game, colours swapped        |
+| `{ type: 'decline_rematch' }`            | opponent offered                             | offer removed, offerer told      |
 
 ### Server → browser
 
-| Message                                    | When                                                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `{ type: 'authenticated', player }`        | right after connecting with a valid access token                                                    |
-| `{ type: 'game_state', game, yourColor }`  | on `enter_game`, and every time the game changes (join, move, offer, presence change, end, rematch) |
-| `{ type: 'opponent_presence', connected }` | on `enter_game`, and when the opponent's first tab opens / last tab closes                          |
-| `{ type: 'error', code, message }`         | your message was refused (only you receive it; the connection stays open)                           |
+| Message                                    | When                                                                                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `{ type: 'authenticated', player }`        | right after connecting, once the session and your seat in the game were checked                          |
+| `{ type: 'game_state', game, yourColor }`  | right after `authenticated`, and every time the game changes (join, move, offer, presence, end, rematch) |
+| `{ type: 'opponent_presence', connected }` | right after connecting, and when the opponent's first tab opens / last tab closes                        |
+| `{ type: 'error', code, message }`         | your message was refused (only you receive it; the connection stays open)                                |
 
 ### Close codes
 
-| Code   | Meaning                                    | Frontend reaction                        |
-| ------ | ------------------------------------------ | ---------------------------------------- |
-| `4401` | no session, or token invalid               | log out → Log in screen                  |
-| `4409` | access token expired                       | renew session, reconnect                 |
-| `1001` | server shutting down                       | reconnect with backoff                   |
-| `1000` | the page closed it (page hidden in a game) | reconnect when the page is visible again |
-| other  | network problem                            | reconnect after 1, 2, 4, 8, 10, 10… s    |
+| Code   | Meaning                                                                     | Frontend reaction                                                                                                                                           |
+| ------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `4000` | the game left server memory (rematch started, rematch window over, removed) | no reconnect; go to the rematch, or keep the result ("View in past games"), or "This game was closed"                                                       |
+| `4401` | no session, or token invalid                                                | log out → Log in screen                                                                                                                                     |
+| `4403` | not a player in this game                                                   | no reconnect; "You're not a player in this game" + lobby link                                                                                               |
+| `4404` | no such game (e.g. the server restarted)                                    | no reconnect; the replay if saved, otherwise "No live game with this ID"                                                                                    |
+| `4409` | access token expired, or a logout                                           | renew session, reconnect (renewal refused → Log in screen)                                                                                                  |
+| `4429` | too many messages or connections                                            | no reconnect; board and game buttons locked; "Too many actions or open tabs. Wait a moment and reload the page." (during a game, plus the 1-minute warning) |
+| `1001` | server shutting down                                                        | reconnect with backoff                                                                                                                                      |
+| `1000` | the page closed it (page hidden in a game)                                  | reconnect when the page is visible again                                                                                                                    |
+| other  | network problem                                                             | reconnect after 1, 2, 4, 8, 10, 10… s                                                                                                                       |
 
 ## Error codes and what the player sees
 
@@ -93,6 +100,7 @@ object. Send nothing before `authenticated`.
 | `GAME_NOT_FINISHED`, `REMATCH_ALREADY_OFFERED`, `NO_REMATCH_OFFER` | —    | WS                 | server message                                                                           |
 | `INVALID_MESSAGE`, `NOT_AUTHENTICATED`, `INTERNAL_ERROR`           | —    | WS                 | server message                                                                           |
 | `NOT_CONNECTED`                                                    | —    | frontend only      | "Not connected to the server. Reconnecting…"                                             |
+| `CONNECTION_ENDED`                                                 | —    | frontend only      | after a final close code: "The connection to this game has ended. Reload the page."      |
 | `NETWORK_ERROR`                                                    | 0    | frontend only      | "Cannot reach the server. Is it running?"                                                |
 
 ## Timers and limits
