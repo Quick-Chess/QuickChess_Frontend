@@ -85,7 +85,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          SOURCE: ${{ github.event_name == 'pull_request' && format('pull request #{0} ({1})', github.event.pull_request.number, github.head_ref) || 'main' }}
+          # Quoted: an unquoted " #" would start a YAML comment and cut the expression off.
+          SOURCE: "${{ github.event_name == 'pull_request' && format('pull request #{0} ({1})', github.event.pull_request.number, github.head_ref) || 'main' }}"
         run: |
           # One rolling pre-release per channel: replace the previous build.
           gh release delete "$RELEASE_TAG" --cleanup-tag --yes 2>/dev/null || true
