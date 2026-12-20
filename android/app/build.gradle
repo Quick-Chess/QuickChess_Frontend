@@ -13,6 +13,12 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def appVersionCode = (project.findProperty('versionCode') ?: '1') as Integer
 def appVersionName = (project.findProperty('versionName') ?: '0.0.1-dev') as String
 
+// The native level (#77): one number in android/native-level, raised whenever the native side
+// changes in a way the web code relies on (a plugin added or updated, a new permission, a change
+// in MainActivity or AppUpdaterPlugin). Live updates of the web code say which level they need;
+// an app below it gets the APK update instead (docs/android-release.md).
+def nativeLevel = file('../native-level').text.trim() as Integer
+
 // Release signing from environment variables, never committed (the release workflow decodes the
 // key from GitHub secrets). Without ANDROID_KEYSTORE_PATH a release build is left unsigned.
 def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
@@ -26,12 +32,16 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode
         versionName appVersionName
+        buildConfigField 'int', 'NATIVE_LEVEL', "${nativeLevel}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     signingConfigs {
         release {

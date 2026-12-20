@@ -12,6 +12,7 @@ dependencies {
     implementation project(':capacitor-browser')
     implementation project(':capacitor-haptics')
     implementation project(':capacitor-splash-screen')
+    implementation project(':capgo-capacitor-updater')
     implementation project(':capacitor-secure-storage-plugin')
 
 }

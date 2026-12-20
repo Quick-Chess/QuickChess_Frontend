@@ -35,3 +35,6 @@ coverage
 
 # Shelved modules (kept locally until rebuilt; never committed).
 _shelved/
+
+# Live update signing key (#77): created once by hand, kept as the LIVE_UPDATE_PRIVATE_KEY secret.
+.capgo_key*

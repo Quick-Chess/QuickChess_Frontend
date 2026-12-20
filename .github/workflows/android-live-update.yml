@@ -1,0 +1,137 @@
+# Live updates of the Android app's web code (GitHub issue #77).
+#
+# On every change on main: builds the web app as the APK would, signs and encrypts it with the
+# live update key, and publishes it as THE one live update pre-release, "android-live" (replaced
+# each time), asset bundle.zip. Installed apps (release and Dev) built with the matching public
+# key download it in the background and use it from their next start (features/live-update).
+#
+# Off until the key exists: the secret LIVE_UPDATE_PRIVATE_KEY and the variable
+# LIVE_UPDATE_PUBLIC_KEY (setup: docs/android-release.md, "Live updates"). Without them the job
+# says so and stops, green.
+#
+# The notes end with a machine-readable block the app reads; keep its format:
+#   <!-- quickchess-live-update {"version","builtAt","minNativeLevel","checksum","sessionKey"} -->
+
+name: Android live update
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One publish at a time, the newest wins.
+concurrency:
+  group: android-live-update
+  cancel-in-progress: true
+
+permissions:
+  contents: write # publish the pre-release with the bundle
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_BACKEND_URL: ${{ vars.APP_BACKEND_URL || 'https://chess-api.quadtekk.in' }}
+  NEXT_PUBLIC_LIVE_UPDATES: 1
+  RELEASE_TAG: android-live
+  # Pinned: the zip and signature format must match @capgo/capacitor-updater 9 in the app.
+  CAPGO_CLI: '@capgo/cli@8.129.7'
+
+jobs:
+  bundle:
+    name: Signed web bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Is the live update key set up?
+        id: key
+        env:
+          PRIVATE_KEY: ${{ secrets.LIVE_UPDATE_PRIVATE_KEY }}
+          PUBLIC_KEY: ${{ vars.LIVE_UPDATE_PUBLIC_KEY }}
+        run: |
+          if [ -z "$PRIVATE_KEY" ] || [ -z "$PUBLIC_KEY" ]; then
+            echo "::notice::Live updates are off: add the LIVE_UPDATE_PRIVATE_KEY secret and the LIVE_UPDATE_PUBLIC_KEY variable (docs/android-release.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.key.outputs.ready == 'true'
+
+      # Newer = a later commit: the app compares this with the build time of the code it runs.
+      - name: Version
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          BUILT_AT=$(git log -1 --format=%ct)
+          echo "NEXT_PUBLIC_BUILD_TIME=$BUILT_AT" >> "$GITHUB_ENV"
+          echo "BUNDLE_VERSION=$BUILT_AT-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "MIN_NATIVE_LEVEL=$(tr -d '[:space:]' < android/native-level)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        if: steps.key.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - if: steps.key.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Build the web app
+        if: steps.key.outputs.ready == 'true'
+        run: npm run build
+
+      # Offline: no Capgo account and nothing sent to Capgo. The CLI zips dist/, encrypts it with
+      # a fresh session key and signs the checksum (the format updater 9 checks).
+      - name: Sign and encrypt the bundle
+        if: steps.key.outputs.ready == 'true'
+        env:
+          PRIVATE_KEY: ${{ secrets.LIVE_UPDATE_PRIVATE_KEY }}
+        run: |
+          set -o pipefail
+          KEY_FILE="$RUNNER_TEMP/live-update-key"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$PRIVATE_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          npx --yes "$CAPGO_CLI" bundle zip in.quadtekk.chess --path dist --for-upload \
+            --key-v2 "$KEY_FILE" -b "$BUNDLE_VERSION" -n bundle.zip --json > zip.json
+          node -e '
+            const fs = require("fs");
+            const text = fs.readFileSync("zip.json", "utf8");
+            const out = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+            if (out.encryption_method !== "v2" || !out.session_key || !out.checksum) {
+              console.error("The bundle is not signed and encrypted:", Object.keys(out));
+              process.exit(1);
+            }
+            const meta = {
+              version: process.env.BUNDLE_VERSION,
+              builtAt: Number(process.env.NEXT_PUBLIC_BUILD_TIME),
+              minNativeLevel: Number(process.env.MIN_NATIVE_LEVEL),
+              checksum: out.checksum,
+              sessionKey: out.session_key,
+            };
+            if (!(meta.minNativeLevel >= 1)) throw new Error("android/native-level is not a number");
+            fs.writeFileSync("meta.json", JSON.stringify(meta));
+            console.log(`Bundle ${meta.version}: ${out.size_bytes} bytes, native level ${meta.minNativeLevel}`);
+          '
+          ls -l bundle.zip
+
+      - name: Publish the live update pre-release
+        if: steps.key.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "$RELEASE_TAG" --cleanup-tag --yes 2>/dev/null || true
+          {
+            echo "**Live update of the app's web code**, from main, commit $GITHUB_SHA."
+            echo
+            echo "Installed apps (QuickChess and QuickChess Dev, native level $MIN_NATIVE_LEVEL or"
+            echo "higher) download it in the background and use it from their next start. Not an"
+            echo "app to install: for that, see the android-v* release."
+            echo
+            echo "<!-- quickchess-live-update"
+            cat meta.json
+            echo
+            echo "-->"
+          } > notes.md
+          gh release create "$RELEASE_TAG" bundle.zip \
+            --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "QuickChess live update $BUNDLE_VERSION" --notes-file notes.md

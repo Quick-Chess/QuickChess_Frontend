@@ -3,7 +3,8 @@
 [← Android app](android.md)
 
 How a signed release of the Android app is made (GitHub issue #75): the upload keystore, the
-repository secrets, the release workflow, and what to do if the key is lost. Test builds (debug
+repository secrets, the release workflow, and what to do if the key is lost. Web-only changes
+reach installed apps without a new APK: [live updates](#live-updates) (#77). Test builds (debug
 APKs on every pull request) need none of this: see [android.md](android.md).
 
 ## How it works
@@ -96,6 +97,78 @@ Android installs an update only if it's signed with the **same key**. With a new
 
 That's why step 1 says to back the key up. If the Play Store is used later (#79), Play App
 Signing holds the real app key, and a lost upload key can be reset through Google support.
+
+## Live updates
+
+Most changes are web code only. Those reach installed apps (QuickChess and QuickChess Dev) without
+a new APK (GitHub issue #77, `@capgo/capacitor-updater`, self-hosted, no Capgo account).
+
+### How it works
+
+- On every change on `main`, the workflow **Android live update**
+  (`.github/workflows/android-live-update.yml`) builds the web app as the APK would, then zips,
+  encrypts and **signs** it with the live update key (offline, nothing is sent to Capgo). It
+  publishes the result as **the one** pre-release `android-live` (asset `bundle.zip`), replaced
+  each time. Together with the two APK releases that makes three entries on the Releases page.
+- The app checks `android-live` at start and when it comes back to the front, at most once an
+  hour. It downloads a **newer** bundle (by commit time) in the background. The bundle is used
+  from the **next start** of the app, after it was closed: never during a game, not even when
+  switching apps.
+- The plugin installs a bundle only if its signature matches the public key built into the app.
+  A bundle that doesn't start properly (no `notifyAppReady` within 10 seconds) is **rolled back**
+  to the previous code, and the app never tries that bundle again.
+- A new APK always starts from its own bundled code (`resetWhenUpdate`).
+
+### Native level: when web code needs a new APK
+
+Live updates can't change the native side: plugins, permissions, `MainActivity`,
+`AppUpdaterPlugin`. `android/native-level` holds one number, built into each APK and written
+into each bundle:
+
+- **Raise it by 1** in the same pull request whenever the web code starts to rely on a native
+  change: a Capacitor plugin added or updated, a new permission or a new native method.
+- Apps with a lower level skip that bundle and look for the **APK update** instead (#76). The
+  release workflow builds that APK by itself, because the change touches `android/`.
+- Apps from before live updates (1.0.4 and older) have level 0: they update through the APK first.
+
+### Set up the key (once, by a maintainer)
+
+Like the upload keystore, the key is made by hand, never by CI, never committed.
+
+1. On your computer, in this repository, choose a folder **outside** it:
+
+   ```bash
+   node scripts/make-live-update-key.mjs ../quickchess-live-update-key
+   ```
+
+   It writes `live-update-private.pem` and `live-update-public.pem`.
+
+2. **Back up the private key** outside GitHub (a password manager or an encrypted drive).
+
+3. GitHub → the repository → **Settings → Secrets and variables → Actions**:
+
+   | Where                  | Name                      | Value                                                      |
+   | ---------------------- | ------------------------- | ---------------------------------------------------------- |
+   | **Secrets** tab, new   | `LIVE_UPDATE_PRIVATE_KEY` | the whole of `live-update-private.pem`, BEGIN/END included |
+   | **Variables** tab, new | `LIVE_UPDATE_PUBLIC_KEY`  | the whole of `live-update-public.pem`, BEGIN/END included  |
+
+   The public key is not secret: it ships inside every app. It is a variable so the APK builds can
+   read it.
+
+4. **Release a new APK** (Actions → **Android release** → **Run workflow**) and let the Dev build
+   on `main` run. Only APKs built after step 3 carry the public key and check for live updates.
+   Install them once by hand or through the in-app update.
+
+Without the key, live updates stay off. The workflow says so in a notice and stays green, and the
+apps never check.
+
+### If the private key is lost or leaked
+
+Make a new pair (steps 1 to 3, `-f` is not needed: use a new folder) and release a new APK.
+Apps with the old public key reject bundles signed with the new key, so they stay on their code
+until they install the new APK (the in-app update offers it). A leaked key lets someone sign
+code for the apps, but only through the `android-live` release on this repository. Replace the
+key at once anyway.
 
 ## Shrinking (R8)
 

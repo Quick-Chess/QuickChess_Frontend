@@ -42,6 +42,9 @@ permissions:
 env:
   NEXT_TELEMETRY_DISABLED: 1
   NEXT_PUBLIC_BACKEND_URL: ${{ vars.APP_BACKEND_URL || 'https://chess-api.quadtekk.in' }}
+  # Live updates (#77): on when the public key is set; the app then checks android-live.
+  LIVE_UPDATE_PUBLIC_KEY: ${{ vars.LIVE_UPDATE_PUBLIC_KEY }}
+  NEXT_PUBLIC_LIVE_UPDATES: ${{ vars.LIVE_UPDATE_PUBLIC_KEY != '' && '1' || '0' }}
 
 jobs:
   secrets:
@@ -92,6 +95,8 @@ jobs:
 
       - name: Version
         run: |
+          # The bundled web code's build time: live updates newer than this replace it (#77).
+          echo "NEXT_PUBLIC_BUILD_TIME=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
           base=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
           echo "VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$base.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"

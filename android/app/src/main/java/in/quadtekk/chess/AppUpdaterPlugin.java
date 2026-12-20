@@ -40,6 +40,14 @@ public class AppUpdaterPlugin extends Plugin {
     /** Room left over besides the APK itself, for the installer to unpack it. */
     private static final long SPARE_BYTES = 20L * 1024 * 1024;
 
+    /** This APK's native level (android/native-level, #77): live updates may need a minimum. */
+    @PluginMethod
+    public void nativeLevel(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("level", BuildConfig.NATIVE_LEVEL);
+        call.resolve(ret);
+    }
+
     /** Has the player allowed QuickChess to install updates? (Android 8+ asks once per app.) */
     @PluginMethod
     public void canInstall(PluginCall call) {

@@ -83,8 +83,11 @@ export class Updater {
     return kind === 'checking' || kind === 'downloading';
   }
 
-  /** Looks for a newer release and downloads it. `byHand`: show every step. */
-  async check({ byHand = false } = {}): Promise<void> {
+  /**
+   * Looks for a newer release and downloads it. `byHand`: show every step. `force`: skip the
+   * 6-hour wait but stay quiet (live updates found code that needs a newer APK, #77).
+   */
+  async check({ byHand = false, force = false } = {}): Promise<void> {
     if (this.#busy()) {
       if (byHand) this.#set({ visible: true });
       return;
@@ -99,7 +102,7 @@ export class Updater {
       return;
     }
     const visible = byHand || this.#state.required !== undefined;
-    if (!visible && !isAutoCheckDue(this.#checkedAt(), this.#deps.now())) return;
+    if (!visible && !force && !isAutoCheckDue(this.#checkedAt(), this.#deps.now())) return;
 
     this.#set({ phase: { kind: 'checking' }, visible });
     this.#deps.storage.setItem(CHECKED_AT_KEY, String(this.#deps.now()));
