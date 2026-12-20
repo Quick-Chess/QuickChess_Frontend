@@ -1,0 +1,18 @@
+<!--
+  QuickChess mark (GitHub issue #69): a "Q" that is also a clock face, with a pawn inside.
+  1024 × 1024, centred on 512,512. Only the shapes: the colours and backgrounds are added by
+  scripts/make-brand-assets.mjs, which makes every icon size from this file.
+  The mark stays within 382 px of the centre (the tail's end), inside the 40 % safe circle of
+  maskable and adaptive icons.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <g id="ring">
+    <circle cx="500" cy="488" r="236" fill="none" stroke="currentColor" stroke-width="92" />
+    <path d="M640 628 L762 750" fill="none" stroke="currentColor" stroke-width="96" stroke-linecap="round" />
+  </g>
+  <g id="pawn">
+    <circle cx="500" cy="398" r="58" />
+    <path d="M458 462 H542 L578 572 H422 Z" />
+    <rect x="398" y="572" width="204" height="54" rx="18" />
+  </g>
+</svg>

@@ -9,7 +9,14 @@ import '../index.css';
 export const metadata: Metadata = {
   title: 'QuickChess',
   description: 'The fastest way to start a fair, timed chess game with a friend.',
-  icons: { icon: '/favicon.svg' },
+  // Generated from assets/brand/mark.svg: npm run brand (#69).
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: { url: '/apple-touch-icon.png', sizes: '180x180' },
+  },
 };
 
 export const viewport: Viewport = {
