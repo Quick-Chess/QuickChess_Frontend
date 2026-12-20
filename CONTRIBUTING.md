@@ -225,7 +225,7 @@ After each merge, **Main build** checks that `main` still builds.
 Update the docs in the same pull request as the code:
 
 - [README.md](README.md): setup, environment variables, scripts
-- [docs/](docs/): player guides, rules, FAQ, product docs. They're shown in the app at `/docs`; register a new page in `src/docs/registry.ts`.
+- [docs/](docs/): player guides, rules, FAQ, product docs. They're shown in the app at `/docs`; register a new page in `src/features/docs/model/registry.ts`. In a Mermaid diagram, don't write `;` (Mermaid reads it as the end of a line; a test checks).
 - [.env.example](.env.example): every build-time variable
 - [AGENTS.md](AGENTS.md) and [docs/dev/codebase-map.md](docs/dev/codebase-map.md): the short project context and the file-by-file map, read by new contributors and AI coding assistants. Update them when you add, rename or remove files, or change commands, structure or rules. (`docs/dev/` isn't shown in the app.)
 - API and WebSocket reference: in the [backend's docs](https://github.com/Quick-Chess/QuickChess_Backend#documentation).

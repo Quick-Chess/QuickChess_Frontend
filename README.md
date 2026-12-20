@@ -206,7 +206,7 @@ src/
   features/auth/      authApi
   shared/ui/          The UI kit: buttons, dialogs, alerts, cards, inputs, badges, spinner
   components/         Login/sign-up frame, New game form, confetti
-  docs/               The in-app /docs pages (render the Markdown in docs/)
+  features/docs/      The in-app /docs pages (render the Markdown in docs/), loaded on demand
   test/               Test setup, fake backend, fake WebSocket
 docs/                 Player and team documentation (also shown in the app at /docs)
 public/               Static files copied as-is into the build
@@ -231,7 +231,7 @@ public/               Static files copied as-is into the build
 | [DECISIONS.md](DECISIONS.md)                                                                                   | Why things are built the way they are                                                  |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                                                             | How to contribute                                                                      |
 
-The player docs are also published inside the app at [/docs](https://chess.kajalcyclestores.com/docs). A new page in `docs/` must be registered in [`src/docs/registry.ts`](src/docs/registry.ts).
+The player docs are also published inside the app at [/docs](https://chess.kajalcyclestores.com/docs). A new page in `docs/` must be registered in [`src/features/docs/model/registry.ts`](src/features/docs/model/registry.ts).
 
 For the API and WebSocket protocol, see the [backend's documentation](https://github.com/Quick-Chess/QuickChess_Backend#documentation).
 

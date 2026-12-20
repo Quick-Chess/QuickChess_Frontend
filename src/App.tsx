@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { DocsPage } from './features/docs/index.ts';
 import GamePage from './screens/GamePage.tsx';
 import LobbyPage from './screens/LobbyPage.tsx';
 import LoginPage from './screens/LoginPage.tsx';
@@ -10,9 +10,6 @@ import SignupPage from './screens/SignupPage.tsx';
 import { RequireSession } from './session/RequireSession.tsx';
 import { displayName, useSession } from './session/session.ts';
 import { Button } from './shared/ui/index.ts';
-
-// The documentation is its own bundle: downloaded only when a docs page is opened.
-const DocsRoute = lazy(() => import('./docs/DocsRoute.tsx'));
 
 /**
  * Screens:
@@ -73,14 +70,6 @@ export default function App() {
         </Routes>
       </main>
     </div>
-  );
-}
-
-function DocsPage() {
-  return (
-    <Suspense fallback={<p className="text-stone-400">Loading documentation…</p>}>
-      <DocsRoute />
-    </Suspense>
   );
 }
 

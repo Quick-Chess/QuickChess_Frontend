@@ -57,7 +57,8 @@ src/screens/       one file per route, plus lobby sections (CurrentGames, YourRe
 src/game/          useGameSocket (the live connection), GameBoard, clocks, texts, replay, sounds
 src/game/live/     the live game screen (LiveGame) and its parts
 src/components/    shared parts: forms, CreateGameForm, Confetti
-src/docs/ + docs/  in-app documentation at /docs, rendered from the Markdown files in docs/
+src/features/docs/ in-app documentation at /docs, rendered from the Markdown files in docs/. Import only its
+                   index.ts (DocsPage, lazy): anything else would pull the docs into the main bundle
 src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 ```
 
@@ -99,7 +100,7 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 - In development the app calls `/api/...` (the Next.js dev server strips `/api`) and opens the WebSocket on `ws://localhost:3000`; in production it calls the backend domain without `/api`.
 - The session cookies belong to the API domain; the frontend's own server never sees them.
 - Browsers only allow sound after the first click or key press (`sounds.ts`); mute is stored in `localStorage` (`quickchess.muted`).
-- Files in `docs/*.md` are bundled into the app's `/docs` pages (listed in `src/docs/registry.ts`); developer-only docs go in `docs/dev/`, which isn't bundled.
+- Files in `docs/*.md` are bundled into the app's `/docs` pages (listed in `src/features/docs/model/registry.ts`); developer-only docs go in `docs/dev/`, which isn't bundled.
 
 ## Workflow
 

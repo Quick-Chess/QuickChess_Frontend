@@ -131,7 +131,7 @@ sequenceDiagram
     API-->>FE: 200 {game, yourColor}
     FE->>FE: show board, open WebSocket
     FE->>WS: connect /ws/games/<id> (cookies + Origin)
-    WS->>GS: check session, game and seat; put connection in the game's room, sync presence
+    WS->>GS: check session, game and seat, then add the connection to the game's room and sync presence
     WS-->>FE: authenticated {player}
     WS-->>FE: game_state {game, yourColor}
     WS-->>FE: opponent_presence {connected}

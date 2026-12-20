@@ -5,9 +5,9 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { errorBody, fakeBackend, renderApp } from '../test/helpers.tsx';
-import { slugify } from './headings.ts';
-import { DOCS, docHref } from './registry.ts';
+import { errorBody, fakeBackend, renderApp } from '../../test/helpers.tsx';
+import { slugify } from './lib/headings.ts';
+import { DOCS, docHref } from './model/registry.ts';
 
 beforeEach(() => {
   // Not logged in: the docs must not need a session.
@@ -121,5 +121,39 @@ describe('docs links and headings', () => {
           expect(headingIds(pages.get(path!)!).has(hash), `${doc.slug} → ${target}`).toBe(true);
       }
     }
+  });
+});
+
+describe('diagrams', () => {
+  it('no ";" inside a Mermaid diagram (Mermaid reads it as the end of a line and the diagram fails)', () => {
+    const broken = DOCS.flatMap((doc) =>
+      [...doc.body.matchAll(/```mermaid\n([\s\S]*?)```/g)]
+        .flatMap((match) => match[1]!.split('\n'))
+        .filter((line) => line.includes(';'))
+        .map((line) => `${doc.slug}: ${line.trim()}`),
+    );
+    expect(broken).toEqual([]);
+  });
+});
+
+describe('docs bundle', () => {
+  it('the rest of the app imports the docs only through index.ts (so they stay lazy-loaded)', () => {
+    // Vite's glob import: every source file outside this feature, read as text.
+    const files = import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/features/docs/**'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    const deepImports = Object.entries(files)
+      .filter(([, source]) => /from '[^']*features\/docs\/(?!index\.ts')/.test(source))
+      .map(([file]) => file);
+    expect(deepImports).toEqual([]);
+    // And the one entry point loads the pages with a dynamic import.
+    const entry = import.meta.glob<string>('/src/features/docs/DocsPage.tsx', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    expect(Object.values(entry)[0]).toMatch(/lazy\(\(\) => import\('\.\/ui\/DocsRoute\.tsx'\)\)/);
   });
 });
