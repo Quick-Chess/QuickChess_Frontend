@@ -374,6 +374,22 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F32 — In-app docs as a feature module (GitHub issue #52)
+
+- **`src/docs` → `src/features/docs`** (`model/` registry, `lib/` rehype plugins and the title
+  hook, `ui/` pages, renderer, Mermaid). Moved with `git mv`; the code is unchanged apart from
+  imports. The routes stay in React Router (Step F29).
+- **One entry point, `index.ts` → `DocsPage`,** which loads the rest with `lazy()`. A test
+  fails if any other file imports deeper into the feature, because a static import would put
+  the docs back into the main bundle. Checked in the built site: the docs chunk downloads on
+  the first `/docs` visit, Mermaid only on a page with a diagram.
+- **Tab title on pages opened directly:** since Next.js (Step F28) renders the layout's
+  `<title>` after the page had set its own, a directly opened doc showed "QuickChess". The
+  hook now sets the title again when the `<title>` element changes (a MutationObserver).
+  _Alternative:_ no title in the layout metadata — but the exported HTML needs one.
+- **A diagram in "How a game works" never drew** (it showed its source): a `;` in a message
+  ends a Mermaid statement. Reworded, and a test rejects `;` in diagrams.
+
 ## Step F31 — UI kit and design tokens (GitHub issue #48)
 
 - **Problem:** every screen styled its own buttons, alerts, inputs and dialogs with long class

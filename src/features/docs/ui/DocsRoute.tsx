@@ -1,8 +1,8 @@
 /**
  * The documentation section: /docs (overview) and /docs/:slug (one page).
  *
- * Public: readable without logging in. Loaded as its own bundle (see App.tsx), so players who
- * never open the docs don't download them.
+ * Public: readable without logging in. Loaded as its own bundle (see ../DocsPage.tsx), so
+ * players who never open the docs don't download them.
  *
  * Layout (wide screens): navigation with search on the left, the page in the middle, "On this
  * page" on the right with the current section highlighted. On small screens the navigation folds
@@ -10,6 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router';
+import { useDocumentTitle } from '../lib/useDocumentTitle.ts';
 import { Markdown } from './Markdown.tsx';
 import {
   DOCS,
@@ -19,7 +20,7 @@ import {
   findDoc,
   type Doc,
   type DocGroup,
-} from './registry.ts';
+} from '../model/registry.ts';
 
 /** Where readers report a problem: a new issue in the frontend repository. */
 const REPORT_URL = 'https://github.com/Quick-Chess/QuickChess_Frontend/issues/new';
@@ -30,7 +31,9 @@ export default function DocsRoute() {
   const { slug } = useParams();
   const doc = findDoc(slug);
 
-  useDocumentTitle(slug === undefined ? 'Documentation' : (doc?.title ?? 'Page not found'));
+  useDocumentTitle(
+    `${slug === undefined ? 'Documentation' : (doc?.title ?? 'Page not found')} · QuickChess Docs`,
+  );
 
   return (
     <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
@@ -38,15 +41,6 @@ export default function DocsRoute() {
       {slug === undefined ? <DocsHome /> : doc ? <DocArticle doc={doc} /> : <DocNotFound />}
     </div>
   );
-}
-
-function useDocumentTitle(title: string) {
-  useEffect(() => {
-    document.title = `${title} · QuickChess Docs`;
-    return () => {
-      document.title = 'QuickChess';
-    };
-  }, [title]);
 }
 
 // ── Navigation ───────────────────────────────────────────────────────────────

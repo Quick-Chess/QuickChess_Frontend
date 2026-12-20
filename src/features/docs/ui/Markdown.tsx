@@ -13,10 +13,10 @@ import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import { Link } from 'react-router';
 import remarkGfm from 'remark-gfm';
-import { rehypeAlerts, type AlertKind } from './alerts.ts';
-import { rehypeHeadingIds } from './headings.ts';
+import { rehypeAlerts, type AlertKind } from '../lib/alerts.ts';
+import { rehypeHeadingIds } from '../lib/headings.ts';
 import { Mermaid } from './Mermaid.tsx';
-import { docHref } from './registry.ts';
+import { docHref } from '../model/registry.ts';
 
 function Heading({ level, id, children }: { level: 2 | 3 | 4; id?: string; children: ReactNode }) {
   const Tag = `h${level}` as const;

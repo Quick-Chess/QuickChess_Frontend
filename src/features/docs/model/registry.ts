@@ -7,15 +7,15 @@
  * ENTRIES (order = navigation order).
  */
 
-import gettingStarted from '../../docs/getting-started.md';
-import userGuide from '../../docs/user-guide.md';
-import gameRules from '../../docs/game-rules.md';
-import faq from '../../docs/faq.md';
-import privacyAndData from '../../docs/privacy-and-data.md';
-import prd from '../../docs/prd.md';
-import userEventJourney from '../../docs/user-event-journey.md';
-import eventsReference from '../../docs/events-reference.md';
-import issues from '../../docs/issues.md';
+import gettingStarted from '../../../../docs/getting-started.md';
+import userGuide from '../../../../docs/user-guide.md';
+import gameRules from '../../../../docs/game-rules.md';
+import faq from '../../../../docs/faq.md';
+import privacyAndData from '../../../../docs/privacy-and-data.md';
+import prd from '../../../../docs/prd.md';
+import userEventJourney from '../../../../docs/user-event-journey.md';
+import eventsReference from '../../../../docs/events-reference.md';
+import issues from '../../../../docs/issues.md';
 
 /** Each page's Markdown, by slug (imported as text at build time; see next.config.ts). */
 const sources: Record<string, string> = {

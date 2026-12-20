@@ -52,7 +52,8 @@ export default function nextConfig(phase: string): NextConfig {
     experimental: { agentUpgrade: false },
     turbopack: {
       rules: {
-        // The documentation pages import the Markdown files in docs/ as text (src/docs/registry.ts).
+        // The documentation pages import the Markdown files in docs/ as text
+        // (src/features/docs/model/registry.ts).
         '*.md': { loaders: ['raw-loader'], as: '*.js' },
       },
     },
