@@ -6,7 +6,7 @@
  * Its notes end with a machine-readable block:
  *
  *   <!-- quickchess-live-update
- *   {"version":"…","builtAt":1767000000,"minNativeLevel":1,"checksum":"…","sessionKey":"…"}
+ *   {"version":"1767000000.0.0","builtAt":1767000000,"minNativeLevel":1,"checksum":"…","sessionKey":"…"}
  *   -->
  *
  * and its asset bundle.zip is the signed, encrypted web build.
@@ -19,7 +19,7 @@ const DOWNLOAD_PREFIX =
   'https://github.com/Quick-Chess/QuickChess_Frontend/releases/download/android-live/';
 
 export interface LiveRelease {
-  /** The bundle's name, e.g. "1767000000-ab12cd3". */
+  /** The bundle's name: its commit time as semver, e.g. "1767000000.0.0" (#106). */
   version: string;
   /** When its code was committed (Unix seconds): newer = higher. */
   builtAt: number;

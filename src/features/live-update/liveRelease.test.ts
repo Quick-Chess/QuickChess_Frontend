@@ -4,7 +4,7 @@ import { parseLiveRelease } from './liveRelease.ts';
 const URL =
   'https://github.com/Quick-Chess/QuickChess_Frontend/releases/download/android-live/bundle.zip';
 const meta = {
-  version: '1767000000-ab12cd3',
+  version: '1767000000.0.0',
   builtAt: 1767000000,
   minNativeLevel: 1,
   checksum: 'c'.repeat(64),
