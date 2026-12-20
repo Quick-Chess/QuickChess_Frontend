@@ -12,10 +12,15 @@ import { GameBoard } from '../GameBoard.tsx';
 import { statusText, youAreInCheck } from '../gameText.ts';
 import { MoveReplay } from '../MoveReplay.tsx';
 import { clocksAt, useReplay } from '../replay.ts';
-import { playSound } from '../sounds.ts';
+import { feedback } from '../../shared/lib/feedback.ts';
 import { isFinalStatus, useGameSocket, type GameSnapshot } from '../useGameSocket.ts';
 import { DrawControls, RematchControls } from './GameControls.tsx';
-import { ConnectionBadge, CopyLinkButton, SoundToggle } from './GameHeaderButtons.tsx';
+import {
+  ConnectionBadge,
+  CopyLinkButton,
+  SoundToggle,
+  VibrationToggle,
+} from './GameHeaderButtons.tsx';
 import { GameOverPanel } from './GameOverPanel.tsx';
 import { LeaveWaitingGameGuard } from './LeaveWaitingGameGuard.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
@@ -128,9 +133,15 @@ export function LiveGame(props: {
   // The opponent offered a draw and it's waiting for your answer.
   const answeringDraw = game.drawOffer === opponentColor;
 
+  // A refused action (illegal move, not your turn): an error buzz (#73).
+  const refusedAt = socket.error?.at;
+  useEffect(() => {
+    if (refusedAt !== undefined) feedback.refused();
+  }, [refusedAt]);
+
   const opponentAway = opponentAwayLeft !== undefined;
   useEffect(() => {
-    if (opponentAway) playSound('check');
+    if (opponentAway) feedback.attention();
   }, [opponentAway]);
 
   return (
@@ -231,6 +242,7 @@ export function LiveGame(props: {
           {/* The link of a closed game no longer works. */}
           {!closedWhileWaiting && <CopyLinkButton />}
           <SoundToggle />
+          <VibrationToggle />
           <ConnectionBadge status={socket.status} />
         </div>
         {endedLive && youWon && <Confetti />}

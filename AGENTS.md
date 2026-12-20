@@ -104,7 +104,7 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 - **Navigate only with React Router** (`Link`, `useNavigate`), never `next/link` or the `next/navigation` router: Capacitor serves the root `index.html` for every address, and only the React Router setup works there (DECISIONS.md F29). Don't add App Router pages for screens.
 - In development the app calls `/api/...` (the Next.js dev server strips `/api`) and opens the WebSocket on `ws://localhost:3000`; in production it calls the backend domain without `/api`.
 - The session cookies belong to the API domain; the frontend's own server never sees them.
-- Browsers only allow sound after the first click or key press (`sounds.ts`); mute is stored in `localStorage` (`quickchess.muted`).
+- Game sound and vibration go through `shared/lib/feedback.ts` (#73), never `playSound` or a platform API directly. Browsers only allow sound after the first click or key press (`sounds.ts`); Sound (`quickchess.muted`) and Vibration (`quickchess.vibration`) are stored in `localStorage`.
 - Files in `docs/*.md` are bundled into the app's `/docs` pages (listed in `src/features/docs/model/registry.ts`); developer-only docs go in `docs/dev/`, which isn't bundled.
 
 ## Workflow

@@ -6,8 +6,9 @@
  * straight from a link stays silent until the player touches it.
  *
  * Mute setting: localStorage "quickchess.muted" ("1" = muted), shared by every tab.
+ * Game code doesn't call this file: it goes through feedback.ts (sound + vibration, #73).
  */
-import { useSyncExternalStore } from 'react';
+import { deviceSetting } from './deviceSetting.ts';
 
 export type SoundKind = 'move' | 'capture' | 'check' | 'start' | 'win' | 'lose' | 'draw';
 
@@ -136,32 +137,19 @@ export function playSound(kind: SoundKind) {
 }
 
 // ── Mute setting ─────────────────────────────────────────────────────────────
+// Kept under its original key and meaning ("1" = muted), so players keep their choice.
 
-const listeners = new Set<() => void>();
+const sound = deviceSetting(MUTED_KEY, true, true);
 
 export function isMuted(): boolean {
-  return localStorage.getItem(MUTED_KEY) === '1';
+  return !sound.get();
 }
 
 export function setMuted(muted: boolean) {
-  if (muted) localStorage.setItem(MUTED_KEY, '1');
-  else localStorage.removeItem(MUTED_KEY);
-  listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === MUTED_KEY) listener();
-  };
-  window.addEventListener('storage', onStorage); // another tab changed it
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
+  sound.set(!muted);
 }
 
 /** The mute setting as React state (updates in every component and tab). */
 export function useMuted(): boolean {
-  return useSyncExternalStore(subscribe, isMuted);
+  return !sound.use();
 }
