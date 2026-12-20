@@ -285,19 +285,17 @@ pages; the server keeps a finished game only for the rematch window.
 
 ## Step F28 — Next.js foundation: the current app inside a static export (GitHub issue #46)
 
-- **Problem:** the restructure (#45) and the apps epic (#64) need Next.js: App Router screens
-  later, and one build that serves the website and goes into the Android app (Capacitor). This
+- **Problem:** the restructure (#45) and the apps epic (#64) need Next.js: one build that serves the website and goes into the Android app (Capacitor). This
   first step changes the build only; every screen and behaviour stays as it was.
 - **Static export (`output: 'export'`, `distDir: 'dist'`), no Next.js server.** Capacitor needs
   plain files, the current nginx setup keeps serving `dist/` unchanged, and server rendering
   couldn't read the session cookies anyway (they belong to the API's domain). _Alternative:_ a
   Next.js server on Amplify Compute — server rendering we can't use, and nothing to bundle into
   the app.
-- **The whole app is one client-side page for now.** `src/app/[[...slug]]/page.tsx` renders the
+- **The whole app is one client-side page.** `src/app/[[...slug]]/page.tsx` renders the
   existing app (React Router inside, loaded with `ssr: false`) for every address; only `/` is
-  generated and the static host answers every path with `index.html`, as before. This is
-  Next.js's incremental path from a Vite app. Screens move into the App Router in later
-  sub-issues; #65 decides how id-based addresses (`/game/<id>`) work in a static export.
+  generated and the static host answers every path with `index.html`, as before. Whether
+  screens later move into the App Router is decided by the routing spike (#65).
 - **`src/pages/` → `src/screens/`.** Next.js treats a `pages/` folder as its older Pages Router
   and tried to build every file in it as a route.
 - **`NEXT_PUBLIC_BACKEND_URL`**, checked with zod (`src/shared/config/env.ts`) and in
