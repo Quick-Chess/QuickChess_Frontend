@@ -23,6 +23,7 @@ on:
       - 'src/shared/native/**'
       - 'src/features/app-shell/**'
       - 'src/features/app-update/**'
+      - 'src/features/live-update/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/android.yml'
@@ -41,6 +42,9 @@ env:
   NEXT_TELEMETRY_DISABLED: 1
   # The API the app talks to. Override with the repository variable APP_BACKEND_URL.
   NEXT_PUBLIC_BACKEND_URL: ${{ vars.APP_BACKEND_URL || 'https://chess-api.quadtekk.in' }}
+  # Live updates (#77): on when the public key is set; the app then checks android-live.
+  LIVE_UPDATE_PUBLIC_KEY: ${{ vars.LIVE_UPDATE_PUBLIC_KEY }}
+  NEXT_PUBLIC_LIVE_UPDATES: ${{ vars.LIVE_UPDATE_PUBLIC_KEY != '' && '1' || '0' }}
 
 jobs:
   debug-apk:
@@ -59,6 +63,8 @@ jobs:
       # instead of calling every "0.1.x" build too old (#76).
       - name: Version
         run: |
+          # The bundled web code's build time: live updates newer than this replace it (#77).
+          echo "NEXT_PUBLIC_BUILD_TIME=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
           MAJOR_MINOR=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
           echo "VERSION_NAME=$MAJOR_MINOR.$VERSION_CODE" >> "$GITHUB_ENV"
 

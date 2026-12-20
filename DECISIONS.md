@@ -15,6 +15,32 @@ Format per entry: **Decision** — why. _Alternatives:_ what was not chosen and 
 - **Own decisions log** (this file) instead of a section in the backend's: the frontend is a
   separate project and will likely be a separate repository.
 
+## Step F44 — Live updates of the app's web code (GitHub issue #77)
+
+- **`@capgo/capacitor-updater` 9 (MPL-2.0), self-hosted, manual mode:** no Capgo cloud, no stats
+  (`statsUrl: ''`), `autoUpdate: false`. Our code decides when (`features/live-update`), and the
+  bundle is a GitHub pre-release, `android-live`, read the same way as the APK releases (#76).
+  _Alternatives:_ Capgo cloud (an account, a paid service, data to a third party); Ionic Appflow
+  (paid, being retired); our own updater (unpacking, swapping the WebView's folder and rollback
+  are what the plugin already does well); `server.url` pointing the app at the website (no
+  offline start, and every change goes live unchecked).
+- **Signed and encrypted bundles** (the user's choice): the CLI signs offline with a private key
+  kept as a secret, and the app checks against the public key built into it. A bundle from
+  anywhere else is refused, even if the release were changed by hand.
+- **Applied on the next start only** (`setMultiDelay` with `kill`, then `next`): never during a
+  game, not even when switching apps. A bundle that doesn't call `notifyAppReady` within 10 s is
+  rolled back and never retried.
+- **Newer = later commit time** (`NEXT_PUBLIC_BUILD_TIME`, the commit's Unix time, baked into
+  the APK's code and each bundle): one clock for both apps. The prod and Dev apps count their
+  versions differently, so `builtinMinimum` (which compares bundle and APK versions) is off.
+- **Native level** (`android/native-level`, a number in `BuildConfig`, read through
+  `AppUpdaterPlugin.nativeLevel`) instead of a minimum APK version: the two apps' version
+  numbers can't share one minimum. A bundle needing a higher level is skipped and the APK update
+  is offered. Old apps without the method count as 0.
+- **Both apps follow `main`** (the user's choice), like the website. **Three Android releases:**
+  one signed APK, one debug APK and one live bundle (the user's choice, instead of attaching the
+  bundle to the debug release).
+
 ## Step F43 — The game screen made for phones (GitHub issue #67)
 
 - **Board first:** less page padding on phones (`p-3`) and a header that wraps instead of

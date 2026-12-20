@@ -9,7 +9,13 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * root index.html, which React Router needs for /game/<id> and the other screens (DECISIONS F29).
  *
  * Try a build against a local backend: see docs/dev/android.md.
+ *
+ * Live updates (#77): LIVE_UPDATE_PUBLIC_KEY (a repository variable, read when the Android project
+ * is synced in CI) is the public half of the bundle signing key; without it the app has no key and
+ * the web code never asks for live updates (NEXT_PUBLIC_LIVE_UPDATES, same workflows).
  */
+const liveUpdatePublicKey = process.env.LIVE_UPDATE_PUBLIC_KEY?.trim() || undefined;
+
 const config: CapacitorConfig = {
   appId: 'in.quadtekk.chess', // permanent once the first APK is installed (decided in #70)
   appName: 'QuickChess',
@@ -25,6 +31,23 @@ const config: CapacitorConfig = {
     // release builds (Capacitor's default, kept explicit by leaving the option unset).
   },
   plugins: {
+    // Live updates of the web code (#77), driven by features/live-update: nothing automatic, no
+    // Capgo cloud. Bundles must be signed with the private key matching publicKey; a bundle that
+    // doesn't confirm a healthy start (notifyAppReady) within 10 s is rolled back.
+    CapacitorUpdater: {
+      autoUpdate: false,
+      appReadyTimeout: 10_000,
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+      // A new APK starts from its own bundled web code (its own copy is at least as new).
+      resetWhenUpdate: true,
+      // Bundles are ordered by build time, not by the native version (features/live-update).
+      builtinMinimum: false,
+      httpsOnly: true,
+      // Nothing is reported to Capgo's servers.
+      statsUrl: '',
+      ...(liveUpdatePublicKey && { publicKey: liveUpdatePublicKey }),
+    },
     // Edge-to-edge: the page draws under the system bars and pads with env(safe-area-inset-*).
     SystemBars: {
       insetsHandling: 'native',

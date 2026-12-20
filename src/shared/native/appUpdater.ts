@@ -8,6 +8,7 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 interface AppUpdaterPlugin {
+  nativeLevel(): Promise<{ level: number }>;
   canInstall(): Promise<{ allowed: boolean }>;
   openInstallSettings(): Promise<void>;
   download(options: { url: string; version: string; sha256: string }): Promise<{ path: string }>;
@@ -52,6 +53,19 @@ function failureOf(error: unknown): DownloadFailure {
   if (code === 'CHECKSUM') return 'checksum';
   if (code === 'NO_SPACE') return 'space';
   return 'network';
+}
+
+/**
+ * This APK's native level (android/native-level, #77), or 0 for apps from before live updates
+ * (their plugin has no such method) and outside the app.
+ */
+export async function getNativeLevel(): Promise<number> {
+  try {
+    const { level } = await appUpdater().nativeLevel();
+    return Number.isInteger(level) ? level : 0;
+  } catch {
+    return 0;
+  }
 }
 
 export const nativeUpdater: NativeUpdater = {
