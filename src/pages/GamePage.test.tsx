@@ -806,16 +806,46 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
     expect(socketsToFirstGameLater()).toBe(1);
   });
 
-  it('4429 → "too many actions", no reconnect loop', async () => {
+  it('4429 → "too many actions or open tabs", no reconnect loop', async () => {
     const socket = await openGame();
 
     act(() => socket.drop(4429, 'Too many messages'));
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Too many actions. Wait a moment and reload the page.',
+      'Too many actions or open tabs. Wait a moment and reload the page.',
     );
     expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
     expect(socketsToFirstGameLater()).toBe(1);
+  });
+
+  it('4429 during the game → the board and the game buttons are locked, with the 1-minute warning', async () => {
+    const socket = await openGame(sampleGame({ moves: [E4, E5], firstMoveMsLeft: null }));
+    const user = userEvent.setup();
+
+    act(() => socket.drop(4429, 'Too many messages'));
+    await user.click(square('g1'));
+    await user.click(square('f3'));
+
+    // No move was even attempted (an attempt would show "The connection … has ended").
+    expect(screen.queryByText(/connection to this game has ended/)).not.toBeInTheDocument();
+    expect(socket.sentTypes()).not.toContain('move');
+    expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Offer draw' })).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "If no other tab has this game open, you lose unless you're back within 1 minute.",
+    );
+    expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
+  });
+
+  it('4429 after the game → no rematch buttons and no 1-minute warning', async () => {
+    const socket = await openGame();
+    stateIs(finished());
+
+    act(() => socket.drop(4429, 'Too many messages'));
+
+    expect(screen.queryByRole('button', { name: /Rematch/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Too many actions or open tabs.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('1 minute');
   });
 
   it('after a final close, hiding and showing the page does not reconnect', async () => {

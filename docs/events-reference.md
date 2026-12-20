@@ -63,17 +63,17 @@ Every action is on the connection's game, so none carries a game id.
 
 ### Close codes
 
-| Code   | Meaning                                                                     | Frontend reaction                                                                                     |
-| ------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `4000` | the game left server memory (rematch started, rematch window over, removed) | no reconnect; go to the rematch, or keep the result ("View in past games"), or "This game was closed" |
-| `4401` | no session, or token invalid                                                | log out → Log in screen                                                                               |
-| `4403` | not a player in this game                                                   | no reconnect; "You're not a player in this game" + lobby link                                         |
-| `4404` | no such game (e.g. the server restarted)                                    | no reconnect; the replay if saved, otherwise "No live game with this ID"                              |
-| `4409` | access token expired, or a logout                                           | renew session, reconnect (renewal refused → Log in screen)                                            |
-| `4429` | too many messages or connections                                            | no reconnect; "Too many actions. Wait a moment and reload the page."                                  |
-| `1001` | server shutting down                                                        | reconnect with backoff                                                                                |
-| `1000` | the page closed it (page hidden in a game)                                  | reconnect when the page is visible again                                                              |
-| other  | network problem                                                             | reconnect after 1, 2, 4, 8, 10, 10… s                                                                 |
+| Code   | Meaning                                                                     | Frontend reaction                                                                                                                                           |
+| ------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `4000` | the game left server memory (rematch started, rematch window over, removed) | no reconnect; go to the rematch, or keep the result ("View in past games"), or "This game was closed"                                                       |
+| `4401` | no session, or token invalid                                                | log out → Log in screen                                                                                                                                     |
+| `4403` | not a player in this game                                                   | no reconnect; "You're not a player in this game" + lobby link                                                                                               |
+| `4404` | no such game (e.g. the server restarted)                                    | no reconnect; the replay if saved, otherwise "No live game with this ID"                                                                                    |
+| `4409` | access token expired, or a logout                                           | renew session, reconnect (renewal refused → Log in screen)                                                                                                  |
+| `4429` | too many messages or connections                                            | no reconnect; board and game buttons locked; "Too many actions or open tabs. Wait a moment and reload the page." (during a game, plus the 1-minute warning) |
+| `1001` | server shutting down                                                        | reconnect with backoff                                                                                                                                      |
+| `1000` | the page closed it (page hidden in a game)                                  | reconnect when the page is visible again                                                                                                                    |
+| other  | network problem                                                             | reconnect after 1, 2, 4, 8, 10, 10… s                                                                                                                       |
 
 ## Error codes and what the player sees
 
@@ -100,6 +100,7 @@ Every action is on the connection's game, so none carries a game id.
 | `GAME_NOT_FINISHED`, `REMATCH_ALREADY_OFFERED`, `NO_REMATCH_OFFER` | —    | WS                 | server message                                                                           |
 | `INVALID_MESSAGE`, `NOT_AUTHENTICATED`, `INTERNAL_ERROR`           | —    | WS                 | server message                                                                           |
 | `NOT_CONNECTED`                                                    | —    | frontend only      | "Not connected to the server. Reconnecting…"                                             |
+| `CONNECTION_ENDED`                                                 | —    | frontend only      | after a final close code: "The connection to this game has ended. Reload the page."      |
 | `NETWORK_ERROR`                                                    | 0    | frontend only      | "Cannot reach the server. Is it running?"                                                |
 
 ## Timers and limits

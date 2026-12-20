@@ -51,6 +51,13 @@ const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
   [CLOSE_CODES.TOO_MANY_REQUESTS]: 'limited',
 };
 
+/** True once the connection has ended for good: nothing can be sent to this game any more. */
+export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
+  return (
+    status === 'ended' || status === 'not-found' || status === 'forbidden' || status === 'limited'
+  );
+}
+
 export interface GameSnapshot {
   game: GameView;
   yourColor: Color;
@@ -96,6 +103,9 @@ export function useGameSocket(options: {
   const [opponentConnected, setOpponentConnected] = useState<boolean>();
   const [error, setError] = useState<SocketError>();
   const socketRef = useRef<WebSocket | null>(null);
+  // True once the server closed with a final code: never connect again for this game, and
+  // actions say the connection has ended (not "Reconnecting…"). A ref so `send` can read it.
+  const stoppedRef = useRef(false);
 
   // Kept in a ref so a new callback identity doesn't reconnect.
   const onAuthFailedRef = useRef(onAuthFailed);
@@ -116,8 +126,7 @@ export function useGameSocket(options: {
     // True while the page is hidden during an active game and the connection is closed on
     // purpose (see onVisibilityChange).
     let away = false;
-    // True once the server closed with a final code: never connect again for this game.
-    let stopped = false;
+    stoppedRef.current = false; // a new game id starts fresh
 
     function connect() {
       const socket = new WebSocket(socketUrl(gameId));
@@ -173,7 +182,7 @@ export function useGameSocket(options: {
         }
         const finalStatus = FINAL_STATUSES[event.code];
         if (finalStatus) {
-          stopped = true;
+          stoppedRef.current = true;
           clearTimeout(retryTimer);
           setStatus(finalStatus);
           setOpponentConnected(undefined);
@@ -199,7 +208,7 @@ export function useGameSocket(options: {
 
     function reconnectLater() {
       // Left, ended for good, or already connecting again.
-      if (disposed || stopped || away || socketRef.current) return;
+      if (disposed || stoppedRef.current || away || socketRef.current) return;
       clearTimeout(retryTimer);
       retryTimer = setTimeout(connect, retryDelayMs);
       retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
@@ -213,7 +222,7 @@ export function useGameSocket(options: {
      * may need another app to share the link, and after it the rematch offer must stay open.
      */
     function onVisibilityChange() {
-      if (stopped) return;
+      if (stoppedRef.current) return;
       if (document.visibilityState === 'hidden') {
         if (!activeRef.current || away) return;
         away = true;
@@ -242,6 +251,13 @@ export function useGameSocket(options: {
     const socket = socketRef.current;
     if (socket?.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify(message));
+    } else if (stoppedRef.current) {
+      // Ended for good (e.g. 4429): nothing will reconnect, so don't say it will.
+      setError({
+        code: 'CONNECTION_ENDED',
+        message: 'The connection to this game has ended. Reload the page.',
+        at: performance.now(),
+      });
     } else {
       setError({
         code: 'NOT_CONNECTED',

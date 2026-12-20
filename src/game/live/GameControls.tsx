@@ -11,8 +11,14 @@ const BUTTON_SMALL_PRIMARY =
  * "Rematch": the same opponent again, colors swapped. Both screens move to the new game.
  * Possible for 1 minute after the end, while both players stay on the game page.
  */
-export function RematchControls(props: { game: GameView; yourColor: Color; socket: Socket }) {
-  const { game, yourColor, socket } = props;
+export function RematchControls(props: {
+  game: GameView;
+  yourColor: Color;
+  socket: Socket;
+  /** The connection ended for good (e.g. 4429): rematch messages can't be sent any more. */
+  connectionEnded: boolean;
+}) {
+  const { game, yourColor, socket, connectionEnded } = props;
   const { offeredBy, declinedBy, nextGameId, closed } = game.rematch;
 
   if (nextGameId) return null; // LiveGame is moving to the new game
@@ -25,6 +31,7 @@ export function RematchControls(props: { game: GameView; yourColor: Color; socke
       </Link>
     );
   }
+  if (connectionEnded) return null;
   if (offeredBy === yourColor) {
     return <p className="text-sm text-stone-300">Rematch offered. Waiting for your opponent…</p>;
   }

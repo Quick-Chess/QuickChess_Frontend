@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGameSocket } from './useGameSocket.ts';
 
 class FakeWebSocket {
+  static OPEN = 1;
   static last: FakeWebSocket | null = null;
+  readyState = FakeWebSocket.OPEN;
   private listeners = new Map<
     string,
     ((event: { data?: unknown; code?: number; reason?: string }) => void)[]
@@ -34,6 +36,35 @@ class FakeWebSocket {
       cb({ data });
     }
   }
+
+  emitClose(code: number, reason = '') {
+    this.readyState = 3; // CLOSED
+    for (const cb of this.listeners.get('close') ?? []) {
+      cb({ code, reason });
+    }
+  }
+}
+
+/** Shows the status and the last refused action; a button tries a move. */
+function ActionProbe() {
+  const socket = useGameSocket({
+    gameId: '23456789',
+    initial: {
+      game: { id: '23456789', status: 'active' } as never,
+      yourColor: 'white',
+      receivedAt: 0,
+    },
+    onAuthFailed: () => {},
+  });
+  return (
+    <>
+      <div data-testid="status">{socket.status}</div>
+      <div data-testid="error">{socket.error?.message}</div>
+      <button type="button" onClick={() => socket.move('e2', 'e4')}>
+        move
+      </button>
+    </>
+  );
 }
 
 function SocketProbe() {
@@ -74,5 +105,20 @@ describe('useGameSocket', () => {
     });
     expect(screen.getByTestId('status')).toHaveTextContent('open');
     expect(ws.sent).toEqual([]); // nothing to send: the game id is in the URL (backend #86)
+  });
+
+  it('an action after a final close (4429) says the connection has ended, not "Reconnecting…"', () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    render(<ActionProbe />);
+    const ws = FakeWebSocket.last!;
+
+    act(() => ws.emitClose(4429, 'Too many messages'));
+    act(() => screen.getByRole('button', { name: 'move' }).click());
+
+    expect(screen.getByTestId('status')).toHaveTextContent('limited');
+    expect(screen.getByTestId('error')).toHaveTextContent(
+      'The connection to this game has ended. Reload the page.',
+    );
+    expect(ws.sent).toEqual([]);
   });
 });

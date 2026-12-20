@@ -309,8 +309,15 @@ pages; the server keeps a finished game only for the rematch window.
     HTTP join (user's choice): the replay if it's a saved game, else "No live game with this
     ID." One function (`showNotLive` in `GamePage.tsx`) serves both.
   - 4403: "You're not a player in this game." + lobby link (rare: the HTTP join checks first).
-  - 4429: "Too many actions. Wait a moment and reload the page." (issue #37, user's choice to
-    include it).
+  - 4429: "Too many actions or open tabs. Wait a moment and reload the page." (issue #37, user's
+    choice to include it). During a game it adds "If no other tab has this game open, you lose
+    unless you're back within 1 minute.": the server's away rule runs once none of the player's
+    tabs is connected, which this tab can't know.
+- **After a final close nothing can be sent** (PR review): the board is locked, Resign and the
+  draw and rematch buttons are hidden ("View in past games" stays), and an action that still
+  gets through (`send()`) says "The connection to this game has ended. Reload the page." instead
+  of "Reconnecting…". `stopped` became a ref so `send()` can read it. _Alternative:_ leave the
+  board usable and let each action fail: rejected, every attempt showed a false "Reconnecting…".
 - **#37's other part ("logged out elsewhere") needs nothing:** the backend closes with 4409 on
   logout; the renewal fails on the device that logged out (→ login) and works on the others.
 - **Connection badge** shows only while connecting or reconnecting.
@@ -320,8 +327,10 @@ pages; the server keeps a finished game only for the rematch window.
   rematch (goes to the new game), 4000 after the window (result + "View in past games", no
   "Reconnecting…"), 4000 while waiting, 4404 (replay, or "No live game"), 4403 and 4429: the
   right screen and no new connection to the game even after every retry delay; hiding/showing
-  the page after a final close doesn't reconnect. `socketUrl` with and without
-  `VITE_BACKEND_URL`, and the id is encoded.
+  the page after a final close doesn't reconnect. 4429 during a game: no move is even attempted,
+  no Resign/Offer draw, the 1-minute warning; after a game: no Rematch, no warning; an action
+  after a final close shows "has ended". `socketUrl` with and without `VITE_BACKEND_URL`, and the
+  id is encoded.
 
 ## Step F26 — Clean-up before deployment (items 3–9 of the review)
 

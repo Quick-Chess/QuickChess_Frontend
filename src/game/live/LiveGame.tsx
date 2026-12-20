@@ -14,7 +14,7 @@ import { actionErrorText, statusText, youAreInCheck } from '../gameText.ts';
 import { MoveReplay } from '../MoveReplay.tsx';
 import { clocksAt, useReplay } from '../replay.ts';
 import { playSound } from '../sounds.ts';
-import { useGameSocket, type GameSnapshot } from '../useGameSocket.ts';
+import { isFinalStatus, useGameSocket, type GameSnapshot } from '../useGameSocket.ts';
 import { DrawControls, RematchControls } from './GameControls.tsx';
 import { ConnectionBadge, CopyLinkButton, SoundToggle } from './GameHeaderButtons.tsx';
 import { GameOverPanel } from './GameOverPanel.tsx';
@@ -51,6 +51,9 @@ export function LiveGame(props: {
   // The game left server memory (4000) before anyone joined (e.g. the 4-hour cleanup). After a
   // finished game the result stays on screen instead (with "View in past games").
   const closedWhileWaiting = status === 'ended' && game.status === 'waiting';
+  // Ended for good (e.g. 4429 in the middle of a game): no moves or actions can be sent any
+  // more, so the board and the buttons are locked instead of failing one by one.
+  const connectionEnded = isFinalStatus(status);
 
   const [pending, setPending] = useState<PendingMove>();
   const [confirmResign, setConfirmResign] = useState(false);
@@ -87,7 +90,8 @@ export function LiveGame(props: {
     !(socket.error && socket.error.at > pending.at);
   const displayFen = pendingIsCurrent ? pending.fen : game.fen;
 
-  const myTurn = game.status === 'active' && game.turn === yourColor && !pendingIsCurrent;
+  const myTurn =
+    game.status === 'active' && game.turn === yourColor && !pendingIsCurrent && !connectionEnded;
   const last = game.moves.at(-1);
 
   // After the end, "View board" closes the result panel: then the moves can be stepped
@@ -158,7 +162,12 @@ export function LiveGame(props: {
               yourColor={yourColor}
               onClose={() => setResultClosed(true)}
             >
-              <RematchControls game={game} yourColor={yourColor} socket={socket} />
+              <RematchControls
+                game={game}
+                yourColor={yourColor}
+                socket={socket}
+                connectionEnded={connectionEnded}
+              />
             </GameOverPanel>
           )}
         </div>
@@ -203,7 +212,10 @@ export function LiveGame(props: {
             role="alert"
             className="rounded-md bg-red-900/70 px-3 py-2 text-sm font-semibold text-red-100"
           >
-            Too many actions. Wait a moment and reload the page.
+            Too many actions or open tabs. Wait a moment and reload the page.
+            {/* The server's 1-minute away rule runs once no tab of yours has the game open. */}
+            {game.status === 'active' &&
+              " If no other tab has this game open, you lose unless you're back within 1 minute."}
           </p>
         )}
         {closedWhileWaiting && (
@@ -249,7 +261,12 @@ export function LiveGame(props: {
         {reviewing && (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <RematchControls game={game} yourColor={yourColor} socket={socket} />
+              <RematchControls
+                game={game}
+                yourColor={yourColor}
+                socket={socket}
+                connectionEnded={connectionEnded}
+              />
             </div>
             <CreateGameForm onAuthFailed={props.onAuthFailed} />
           </>
@@ -271,7 +288,7 @@ export function LiveGame(props: {
           </p>
         )}
 
-        {game.status === 'active' && (
+        {game.status === 'active' && !connectionEnded && (
           <div className="space-y-2">
             <DrawControls game={game} yourColor={yourColor} socket={socket} />
             {/* While answering the opponent's draw offer, only Accept / Decline are shown;
