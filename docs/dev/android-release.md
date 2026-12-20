@@ -1,0 +1,92 @@
+# Releasing the Android app
+
+[← Android app](android.md)
+
+How a signed release of the Android app is made (GitHub issue #75): the upload keystore, the
+repository secrets, the release workflow, and what to do if the key is lost. Test builds (debug
+APKs on every pull request) need none of this: see [android.md](android.md).
+
+## How it works
+
+- The workflow **Android release** (`.github/workflows/android-release.yml`) builds
+  `assembleRelease` (R8 shrinking and obfuscation on), signs it with the **upload keystore**
+  from the repository secrets, checks the signature, and publishes a GitHub Release:
+  - tag `android-v<versionName>`, marked **latest**;
+  - files `quickchess.apk` and `quickchess.apk.sha256`; the notes carry the version code and the
+    SHA-256 (installed apps verify the download with it, #76).
+- **Stable download link** (download page, #78):
+  `https://github.com/Quick-Chess/QuickChess_Frontend/releases/latest/download/quickchess.apk`.
+  Debug builds are pre-releases and never "latest", so they never take this link.
+- **Versions:** `versionCode` = the workflow's run number (it only grows; Android installs an
+  update only with a higher one). `versionName` = `<major>.<minor>` from `package.json`, then the
+  run number, e.g. `1.0.57`. Raise `major.minor` in `package.json` for a big release; the last part
+  is never typed by hand. The version is shown in the app's header.
+- **When it runs:** by hand (Actions → **Android release** → **Run workflow**, branch `main`),
+  and on every push to `main` that changes the native shell (`android/`, `capacitor.config.ts`,
+  `package.json`). Web-only changes don't need a new APK: they reach installed apps as live
+  updates (#77).
+- **Without the secrets** a run by hand fails and lists the missing ones; a push to `main` skips
+  the release with a warning, so `main` stays green until the secrets exist.
+
+## 1. Make the upload keystore (once, by a maintainer)
+
+Never by CI, never committed. On your own computer, with a JDK installed (`keytool` comes with it):
+
+```bash
+keytool -genkeypair -v \
+  -storetype PKCS12 -keystore quickchess-upload.p12 \
+  -alias quickchess -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=QuickChess, O=Quadtekk"
+```
+
+Use a long random password (the same for the store and the key is fine with PKCS12).
+
+**Back it up outside GitHub** right away: a password manager or an encrypted drive, with the
+password next to it. Write down the certificate's SHA-256 fingerprint
+(`keytool -list -v -keystore quickchess-upload.p12`) so a future release can be checked against it.
+
+## 2. Add the repository secrets
+
+GitHub → the repository → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret                      | Value                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `ANDROID_KEYSTORE_BASE64`   | the keystore file as one base64 line: `base64 -w0 quickchess-upload.p12` (macOS: `base64 -i quickchess-upload.p12`) |
+| `ANDROID_KEYSTORE_PASSWORD` | the store password                                                                                                  |
+| `ANDROID_KEY_ALIAS`         | `quickchess` (the `-alias` above)                                                                                   |
+| `ANDROID_KEY_PASSWORD`      | the key password                                                                                                    |
+
+Optional repository **variable** `APP_BACKEND_URL`: the API the app talks to (default
+`https://chess-api.quadtekk.in`).
+
+The workflow passes them only as environment variables; nothing is printed, and the decoded
+keystore is deleted from the runner at the end.
+
+## 3. Release
+
+1. Merge to `main`. If the native shell changed, the release starts by itself; otherwise
+   Actions → **Android release** → **Run workflow** on `main`.
+2. When it's green, open the release, install `quickchess.apk` on a phone that has the previous
+   version: it must install **as an update** (same signature, higher version code).
+3. If the release removes support for older apps (a breaking API change), raise the backend's
+   `MIN_ANDROID_VERSION` to the new `versionName` **after** this release is out
+   (backend `docs/production-checklist.md`).
+
+## If the keystore is lost
+
+Android installs an update only if it's signed with the **same key**. With a new key:
+
+- installed apps **can't update**: each player must uninstall (losing nothing important: the
+  login comes back with their password) and install the new APK;
+- the in-app update (#76) fails with a signature error and should send players to the download page.
+
+That's why step 1 says to back the key up. If the Play Store is used later (#79), Play App
+Signing holds the real app key, and a lost upload key can be reset through Google support.
+
+## Shrinking (R8)
+
+Release builds are minified and resources shrunk (`android/app/build.gradle`). Capacitor finds
+plugins by reflection, so `android/app/proguard-rules.pro` keeps every `@CapacitorPlugin` class,
+its `@PluginMethod`s and the WebView bridge. Every pull request that touches the app also builds
+an **unsigned** release (workflow **Android app**), so a missing keep rule fails there, not during a
+release. After adding a native plugin, install a release build and use the feature once.

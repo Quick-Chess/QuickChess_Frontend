@@ -7,7 +7,7 @@
 #   By hand (Actions → Android app → Run workflow) the same as main.
 #
 # Not a required check. Debug builds install as "QuickChess Dev" (in.quadtekk.chess.debug), next
-# to the signed release app (release workflow: android-release.yml). Setup: docs/dev/android.md.
+# to the signed release app (release workflow: android-release.yml, #75). Setup: docs/dev/android.md.
 
 name: Android app
 
@@ -73,6 +73,12 @@ jobs:
           ./gradlew --no-daemon assembleDebug -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/quickchess-debug.apk"
           ls -l "$GITHUB_WORKSPACE/quickchess-debug.apk"
+
+      # The release build shrinks and obfuscates with R8 (#75): build it here too, unsigned (no
+      # secrets on pull requests), so a missing keep rule fails the pull request, not a release.
+      - name: Check that the release build (R8) still builds
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
 
       - uses: actions/upload-artifact@v7
         with:

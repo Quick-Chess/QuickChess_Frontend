@@ -374,6 +374,23 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F37 — The signed release pipeline (GitHub issue #75)
+
+- **A separate workflow** (`android-release.yml`), not a job in the debug workflow: different
+  triggers (by hand, and native changes on `main`), `contents: write` only where the release is
+  created, and no cancelling half-way.
+- **Versions without typing:** `versionCode` = run number; `versionName` = `major.minor` from
+  `package.json` (now `1.0.0`) + run number. Unique and ordered, so the tag
+  `android-v<versionName>` never collides and the backend's `MIN_ANDROID_VERSION` (`x.y.z`)
+  compares correctly. AthletiQ's `1.0.<run>` with the base made editable.
+- **Missing secrets:** by hand → fail naming them; push to `main` → skip with a warning (the
+  secrets don't exist yet; a red `main` for that would teach people to ignore red).
+- **Checksum published** (notes + `.sha256`) for #76's download check; the signature is checked
+  with `apksigner` before publishing.
+- **R8 checked on every app pull request** by an unsigned `assembleRelease` in the debug workflow:
+  without it, a missing keep rule would only show in a signed release on a phone.
+- **Version visible** in the app's header (native only) until the account menu (#66) exists.
+
 ## Step F36 — Leaving a game on a phone (GitHub issue #74)
 
 - **The rule doesn't change** (60 s away loses); phones make it visible and recover fast.
