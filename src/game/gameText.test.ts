@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleGame } from '../test/helpers.tsx';
-import {
-  actionErrorText,
-  isCheck,
-  youAreInCheck,
-  resultHeadline,
-  resultReason,
-  statusText,
-} from './gameText.ts';
+import { isCheck, youAreInCheck, resultHeadline, resultReason, statusText } from './gameText.ts';
 
 describe('resultReason (one short sentence; never who won)', () => {
   it('nothing before the end', () => {
@@ -84,14 +77,5 @@ describe('game-over panel texts', () => {
     expect(resultHeadline({ winner: 'white', reason: 'resignation' }, 'white')).toBe('You won');
     expect(resultHeadline({ winner: 'white', reason: 'resignation' }, 'black')).toBe('You lost');
     expect(resultHeadline({ winner: null, reason: 'stalemate' }, 'black')).toBe('Draw');
-  });
-});
-
-describe('actionErrorText', () => {
-  it('known codes in plain words, others keep the server message', () => {
-    expect(actionErrorText('NOT_YOUR_TURN', 'x')).toBe("It's your opponent's turn.");
-    expect(actionErrorText('ILLEGAL_MOVE', 'e2-e5 is not a legal move')).toBe(
-      'e2-e5 is not a legal move',
-    );
   });
 });

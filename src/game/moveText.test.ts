@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PlayedMove } from '../api/types.ts';
 import { describeMoves } from './moveText.ts';
+import { type PlayedMove } from '../entities/game/index.ts';
 
 /** Moves written "e2e4", alternating White and Black (san is only used as a fallback). */
 function moves(list: string[]): PlayedMove[] {

@@ -3,8 +3,8 @@
  * replay of a past game and by a finished live game after "View board".
  */
 import { useEffect, useMemo, useRef } from 'react';
-import type { PlayedMove } from '../api/types.ts';
 import { describeMoves } from './moveText.ts';
+import { type PlayedMove } from '../entities/game/index.ts';
 
 export function MoveReplay(props: {
   moves: PlayedMove[];

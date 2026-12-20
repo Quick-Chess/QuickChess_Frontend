@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 async function loadBackendUrl(backendUrl: string) {
   vi.stubEnv('NEXT_PUBLIC_BACKEND_URL', backendUrl);
   vi.resetModules();
-  return import('./backendUrl.ts');
+  return import('./urls.ts');
 }
 
 afterEach(() => {

@@ -6,7 +6,10 @@ import { render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import App from '../App.tsx';
-import type { ClientMessage, GameView, ServerMessage, User } from '../api/types.ts';
+import { AppProviders } from '../app/providers.tsx';
+import { createQueryClient } from '../shared/api/queryClient.ts';
+import type { ClientMessage, GameView, ServerMessage } from '../entities/game/index.ts';
+import type { User } from '../entities/player/index.ts';
 import { SessionProvider } from '../session/SessionProvider.tsx';
 
 // ── Fake backend ─────────────────────────────────────────────────────────────
@@ -169,7 +172,7 @@ export function sampleGame(overrides: Partial<GameView> = {}): GameView {
 // ── Rendering ────────────────────────────────────────────────────────────────
 
 /**
- * The whole app (routes, session) at `path`, as main.tsx renders it (a data router, in memory).
+ * The whole app (providers, routes, session) at `path`, as ClientRoot.tsx renders it (a data router, in memory).
  * `router` can go back (router.navigate(-1)) like the browser's Back button.
  */
 export function renderApp(path: string, history: string[] = []) {
@@ -186,5 +189,16 @@ export function renderApp(path: string, history: string[] = []) {
     ],
     { initialEntries: [...history, path] },
   );
-  return { ...render(<RouterProvider router={router} />), router };
+  // A fresh query cache per test, without retries (tests answer once).
+  const queryClient = createQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: false } });
+  return {
+    ...render(
+      <AppProviders queryClient={queryClient}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    ),
+    router,
+    queryClient,
+  };
 }

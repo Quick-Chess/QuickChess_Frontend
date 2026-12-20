@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { Color, GameView } from '../../api/types.ts';
 import { playSound } from '../sounds.ts';
+import { type Color, type GameView } from '../../entities/game/index.ts';
 
 /**
  * Plays a sound for each change from the server: a move, a capture, a check, the opponent

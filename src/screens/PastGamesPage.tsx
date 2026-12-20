@@ -8,12 +8,11 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { listPastGames } from '../api/games.ts';
-import { isSessionRejected } from '../api/http.ts';
-import type { PastGamesPage, ResultFilter } from '../api/types.ts';
 import { resultReason } from '../game/gameText.ts';
 import { useSession } from '../session/session.ts';
 import { YourRecord } from './YourRecord.tsx';
+import { gamesApi, type PastGamesPage, type ResultFilter } from '../entities/game/index.ts';
+import { isSessionRejected } from '../shared/api/index.ts';
 
 const FILTERS: { value: ResultFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -49,7 +48,7 @@ export default function PastGamesPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listPastGames({ result, page }).then(
+    gamesApi.pastGames({ result, page }).then(
       (data) => {
         if (!cancelled) setLoaded({ query, load: { state: 'ready', data } });
       },

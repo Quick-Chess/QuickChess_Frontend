@@ -9,15 +9,15 @@
  */
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
-import { getPastGame } from '../api/games.ts';
-import { ApiError, isSessionRejected } from '../api/http.ts';
-import type { Color, PastGame, Player } from '../api/types.ts';
 import { formatClock } from '../game/clock.ts';
 import { GameBoard } from '../game/GameBoard.tsx';
 import { resultHeadline, resultReason } from '../game/gameText.ts';
 import { MoveReplay } from '../game/MoveReplay.tsx';
 import { clocksAt, useReplay } from '../game/replay.ts';
 import { useSession } from '../session/session.ts';
+import { gamesApi, type Color, type PastGame } from '../entities/game/index.ts';
+import { type Player } from '../entities/player/index.ts';
+import { ApiError, isSessionRejected } from '../shared/api/index.ts';
 
 type Load =
   { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; game: PastGame };
@@ -33,7 +33,7 @@ function PastGamePage({ gameId }: { gameId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    getPastGame(gameId).then(
+    gamesApi.pastGame(gameId).then(
       (game) => {
         if (!cancelled) setLoad({ state: 'ready', game });
       },

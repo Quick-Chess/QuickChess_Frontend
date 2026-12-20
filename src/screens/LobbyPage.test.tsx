@@ -4,7 +4,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { GameSummary } from '../api/types.ts';
 import {
   ALICE_USER,
   BOB,
@@ -16,6 +15,7 @@ import {
   type FakeResponse,
   type SentRequest,
 } from '../test/helpers.tsx';
+import { type GameSummary } from '../entities/game/index.ts';
 
 beforeEach(() => {
   useFakeWebSocket();
@@ -126,7 +126,7 @@ describe('your current games', () => {
     yourColor: 'white',
     opponent: BOB,
     movesPlayed: 0,
-    createdAt: '',
+    createdAt: '2026-12-01T09:50:00.000Z',
     ...overrides,
   });
 

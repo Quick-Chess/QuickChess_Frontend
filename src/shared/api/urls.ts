@@ -13,7 +13,7 @@
  * Next.js writes the value into the built files, so it is set when running `npm run build`,
  * not when the site is served (src/shared/config/env.ts).
  */
-import { env } from '../shared/config/env.ts';
+import { env } from '../config/env.ts';
 
 const BACKEND_URL = env.backendUrl;
 

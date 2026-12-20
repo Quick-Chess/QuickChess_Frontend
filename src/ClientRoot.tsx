@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import App from './App.tsx';
+import { AppProviders } from './app/providers.tsx';
 import { SessionProvider } from './session/SessionProvider.tsx';
 
 // A "data router" (not <BrowserRouter>) so pages can block leaving (useBlocker): the game page
@@ -17,11 +18,13 @@ const router = createBrowserRouter([
   },
 ]);
 
-/** The whole client-side app: router, session and pages. */
+/** The whole client-side app: providers, router, session and screens. */
 export default function ClientRoot() {
   return (
     <StrictMode>
-      <RouterProvider router={router} />
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>
     </StrictMode>
   );
 }

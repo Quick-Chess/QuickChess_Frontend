@@ -1,0 +1,55 @@
+/**
+ * The game's WebSocket messages (zod schemas). Mirrors the backend's src/websocket/protocol.ts.
+ * Messages from the server are checked with serverMessageSchema before the app uses them.
+ */
+import { z } from 'zod';
+import { playerSchema } from '../../player/model/player.ts';
+import { colorSchema, gameViewSchema, promotionPieceSchema, squareSchema } from './game.ts';
+
+/** Every action is on the connection's game (the id is in the URL), so none carries a game id. */
+export const clientMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('move'),
+    from: squareSchema,
+    to: squareSchema,
+    promotion: promotionPieceSchema.optional(),
+  }),
+  z.object({ type: z.literal('resign') }),
+  z.object({ type: z.literal('offer_draw') }),
+  z.object({ type: z.literal('accept_draw') }),
+  z.object({ type: z.literal('decline_draw') }),
+  z.object({ type: z.literal('offer_rematch') }),
+  z.object({ type: z.literal('accept_rematch') }),
+  z.object({ type: z.literal('decline_rematch') }),
+]);
+export type ClientMessage = z.infer<typeof clientMessageSchema>;
+
+export const serverMessageSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('authenticated'), player: playerSchema }),
+  z.object({ type: z.literal('game_state'), game: gameViewSchema, yourColor: colorSchema }),
+  z.object({ type: z.literal('opponent_presence'), connected: z.boolean() }),
+  z.object({
+    type: z.literal('error'),
+    code: z.string(),
+    message: z.string(),
+    details: z.unknown().optional(),
+  }),
+]);
+export type ServerMessage = z.infer<typeof serverMessageSchema>;
+
+/** Close codes the server uses on the WebSocket. */
+export const CLOSE_CODES = {
+  SERVER_SHUTDOWN: 1001,
+  /** The game left server memory, after its last game_state. Don't reconnect. */
+  GAME_ENDED: 4000,
+  /** No session cookie, or it is unknown or expired. */
+  AUTH_FAILED: 4401,
+  /** The game exists, but you don't play in it. Don't reconnect. */
+  NOT_A_PLAYER: 4403,
+  /** No such game in server memory (never existed, or removed). Don't reconnect. */
+  GAME_NOT_FOUND: 4404,
+  /** The access token has expired (or you logged out): renew the session, then connect again. */
+  TOKEN_EXPIRED: 4409,
+  /** Too many messages, or too many connections. Don't reconnect automatically. */
+  TOO_MANY_REQUESTS: 4429,
+} as const;

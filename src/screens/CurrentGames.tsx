@@ -4,15 +4,14 @@
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { listMyCurrentGames } from '../api/games.ts';
-import type { GameSummary } from '../api/types.ts';
+import { gamesApi, type GameSummary } from '../entities/game/index.ts';
 
 export function CurrentGames() {
   const [games, setGames] = useState<GameSummary[]>();
 
   useEffect(() => {
     let cancelled = false;
-    listMyCurrentGames().then(
+    gamesApi.currentGames().then(
       (list) => {
         if (!cancelled) setGames(list);
       },

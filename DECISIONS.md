@@ -321,6 +321,42 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F30 — Shared layer: zod models, the ApiClient class, TanStack Query, one error mapping (GitHub issue #47)
+
+- **Problem:** the API types were a hand copy of the backend's (`src/api/types.ts`) and answers
+  were cast to them unchecked, so a backend change could break a screen in odd ways. Error
+  texts were spread over `games.ts`, `gameText.ts` and several screens.
+- **zod schemas are the one source** (`src/entities/game/model`, `src/entities/player/model`):
+  every HTTP answer and every socket message is checked, and the TypeScript types come from
+  `z.infer`. _Alternative:_ classes for domain data — React state wants plain immutable
+  objects, and a schema validates as well as types.
+- **Dates stay ISO strings** (`z.iso.datetime`), checked but not turned into `Date`: the screens
+  only format them, and strings survive caching and comparison. Decided once for every schema.
+- **Unknown extra fields are dropped, missing or wrong ones refused.** A newer backend may add
+  fields without breaking the app; a missing field is a bug (frontend and backend out of step).
+  Enums (status, end reason) are strict: a new value must reach the frontend in the same
+  release, as the AGENTS.md rule already asks.
+- **A wrong answer is reported, not shown:** the `ApiClient` logs the zod issues
+  (`console.error`, `reportInvalidResponse` option for a future error service) and throws
+  `ApiError INVALID_RESPONSE`, which the player sees as "Something went wrong". A malformed
+  socket message is logged and ignored, as non-JSON frames already were.
+- **`ApiClient` is a class without React** (`src/shared/api/ApiClient.ts`): fetch, cookies,
+  renewal (one at a time per tab, `navigator.locks` across tabs), field errors and the schema
+  check, tested with a fake `fetch`. The app's instance is in `instance.ts`: `apiClient.ts`
+  would be the same file as `ApiClient.ts` on Windows and macOS.
+- **API modules:** `gamesApi` sits in `entities/game` because three features use it (lobby,
+  live game, game history); `authApi` in `features/auth`.
+- **TanStack Query is set up, not yet used by screens:** the provider (`app/providers.tsx`),
+  retries only for unreachable/5xx (never for 4xx, wrong answers or mutations), 30 s
+  `staleTime`, query keys per module. A 401 from any query or mutation reports a rejected
+  session (`shared/api/sessionEvents.ts`) and the session goes to "nobody". The screens move to
+  queries in #49 and #50. Devtools load only in `npm run dev`.
+- **One error mapping:** `toUserMessage(error, { context })` in `shared/lib/errors.ts`. The
+  context exists because `GAME_NOT_FOUND` means "no game with this id" when joining but "the
+  rematch time is over" for an action in a live game.
+- **Tests caught two fixture bugs:** empty-string dates and an `authenticated` message without
+  its `player` — both impossible from the real backend.
+
 ## Step F27 — One WebSocket per game: `/ws/games/<id>`, final close codes (GitHub issue #44, backend #86; also #37)
 
 - **Problem:** the backend now opens one connection per game seat at `/ws/games/<gameId>`,
@@ -731,7 +767,7 @@ WebSocket; tests check what the user sees and what is sent.
 
 ## Open items
 
-- Types are copied from the backend; a change there must be copied here by hand.
+- The zod schemas mirror the backend's types by hand (F30); a change there must be copied here (until #39).
 - Production: the API is on its own subdomain (`NEXT_PUBLIC_BACKEND_URL`, F20, F28); nginx serves `dist/`.
 - One account = one player: to test both sides alone, use two accounts in two browsers (or a
   normal and a private window).

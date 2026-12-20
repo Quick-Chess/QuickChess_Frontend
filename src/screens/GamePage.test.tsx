@@ -5,7 +5,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameView, PlayedMove, ServerMessage } from '../api/types.ts';
 import {
   ALICE,
   ALICE_USER,
@@ -19,6 +18,7 @@ import {
   type FakeResponse,
   type SentRequest,
 } from '../test/helpers.tsx';
+import { type GameView, type PlayedMove, type ServerMessage } from '../entities/game/index.ts';
 
 beforeEach(() => {
   useFakeWebSocket();
@@ -87,8 +87,8 @@ function savedGame() {
     movesPlayed: 1,
     moves: [E4],
     rematchOf: null,
-    createdAt: '',
-    startedAt: '',
+    createdAt: '2026-12-01T09:50:00.000Z',
+    startedAt: '2026-12-01T09:51:00.000Z',
     endedAt: '2026-12-01T10:00:00.000Z',
   };
 }

@@ -204,8 +204,9 @@ After each merge, **Main build** checks that `main` still builds.
   - Screens live in `src/screens/`, the live game in `src/game/`, and shared parts in `src/components/`.
 - **Styling:** use Tailwind classes. Keep screens usable on phones, and keep them accessible: labels, keyboard use and contrast.
 - **Backend access:**
-  - Only through `src/api/`. Never hard-code the backend's URL; `backendUrl.ts` decides it.
-  - `src/api/types.ts` is a copy of the backend's types. Update it whenever the backend's API changes.
+  - Only through `apiClient` (`src/shared/api/`), from an API module such as `gamesApi`. Never hard-code the backend's URL; `urls.ts` decides it.
+  - Every answer is checked with a zod schema in `src/entities/*/model/`, which mirror the backend's types. Update them whenever the backend's API changes.
+  - Error texts for players come from `toUserMessage` (`src/shared/lib/errors.ts`).
 - **The server decides.** Don't apply moves or game results locally before the server confirms them.
 - **Secrets:** never commit `.env` files. `NEXT_PUBLIC_` variables are public, so never put secrets in them.
 - **Decisions:** for a design choice others will wonder about later, add a short entry to [DECISIONS.md](DECISIONS.md): the decision, why, and alternatives considered.

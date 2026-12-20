@@ -11,11 +11,12 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { gameErrorMessage, getPastGame, joinGame } from '../api/games.ts';
-import { ApiError, isSessionRejected } from '../api/http.ts';
 import { LiveGame } from '../game/live/LiveGame.tsx';
 import type { GameSnapshot } from '../game/useGameSocket.ts';
 import { useSession } from '../session/session.ts';
+import { gamesApi } from '../entities/game/index.ts';
+import { ApiError, isSessionRejected } from '../shared/api/index.ts';
+import { messageForCode, toUserMessage } from '../shared/lib/errors.ts';
 
 type Load =
   | { state: 'loading' }
@@ -43,10 +44,10 @@ function GamePage({ gameId }: { gameId: string }) {
    */
   const showNotLive = useCallback(
     async (isCancelled: () => boolean = () => false) => {
-      const saved = await getPastGame(gameId).catch(() => undefined);
+      const saved = await gamesApi.pastGame(gameId).catch(() => undefined);
       if (isCancelled()) return;
       if (saved) navigate(`/past-games/${gameId}`, { replace: true });
-      else setLoad({ state: 'error', message: gameErrorMessage('GAME_NOT_FOUND', '') });
+      else setLoad({ state: 'error', message: messageForCode('GAME_NOT_FOUND') });
     },
     [gameId, navigate],
   );
@@ -68,7 +69,7 @@ function GamePage({ gameId }: { gameId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    joinGame(gameId).then(
+    gamesApi.join(gameId).then(
       ({ yourColor, ...game }) => {
         if (!cancelled) {
           setLoad({
@@ -81,16 +82,14 @@ function GamePage({ gameId }: { gameId: string }) {
         if (cancelled) return;
         if (isSessionRejected(error)) {
           logout(); // session rejected: back to the login screen, then here again
-        } else if (error instanceof ApiError) {
-          // Not live any more (e.g. the rematch time is over).
-          if (error.code === 'GAME_NOT_FOUND') {
-            await showNotLive(() => cancelled);
-            return;
-          }
-          setLoad({ state: 'error', message: gameErrorMessage(error.code, error.message) });
-        } else {
-          setLoad({ state: 'error', message: 'Something went wrong. Please try again.' });
+          return;
         }
+        // Not live any more (e.g. the rematch time is over).
+        if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') {
+          await showNotLive(() => cancelled);
+          return;
+        }
+        setLoad({ state: 'error', message: toUserMessage(error) });
       },
     );
     return () => {
