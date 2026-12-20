@@ -157,7 +157,7 @@ Examples: `fix/1-pending-move-lock`, `feat/12-premoves`, `docs/30-contributing-g
 
 ## Pull request checks
 
-Every pull request runs **one workflow, PR checks**, with nine checks. **All are required** to merge into `main`.
+Every pull request runs **one workflow, PR checks**, with ten checks. **All are required** to merge into `main` (End-to-end once it has proven stable).
 
 **Nothing runs until the pull request has the `READY_FOR_REVIEW` label.** Until then only **Ready for review** runs, and fails within seconds. That is on purpose: GitHub counts a skipped required check as passed, so this failing gate keeps an unlabelled pull request from being merged.
 
@@ -172,6 +172,7 @@ Every pull request runs **one workflow, PR checks**, with nine checks. **All are
 | **Formatting (Prettier)**        | `npm run format:check` passes                                                                   | Run `npm run format` and commit the result                                                     |
 | **Unit tests (Vitest)**          | `npm test` passes                                                                               | Run the tests locally; see [Tests](#tests)                                                     |
 | **Production build**             | `npm run build` passes                                                                          | Run it locally                                                                                 |
+| **End-to-end**                   | The Playwright suite (QuickChess_E2E) passes with this change                                   | Open the run's summary; download the `playwright-report-…` artifact (traces, videos)           |
 
 **Things to know:**
 
