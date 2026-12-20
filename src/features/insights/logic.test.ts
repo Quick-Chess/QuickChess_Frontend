@@ -107,8 +107,14 @@ describe('derived numbers', () => {
     expect(busiestHours(grid).map((h) => h.label)).toEqual(['Sun 19:00', 'Mon 00:00', 'Mon 19:00']);
   });
 
-  it('the offset sent is in whole quarters of an hour', () => {
-    expect(viewerUtcOffset() % 15).toBe(0);
+  it('the offset sent is the minutes ahead of UTC, in whole quarters of an hour', () => {
+    const at = (timezoneOffset: number) => ({ getTimezoneOffset: () => timezoneOffset });
+    expect(viewerUtcOffset(at(0))).toBe(0); // UTC: 0, not -0
+    expect(viewerUtcOffset(at(-330))).toBe(330); // India
+    expect(viewerUtcOffset(at(300))).toBe(-300); // New York in winter
+    expect(viewerUtcOffset(at(-345))).toBe(345); // Nepal
+    expect(viewerUtcOffset(at(-900))).toBe(840); // clamped
+    expect(Math.abs(viewerUtcOffset() % 15)).toBe(0); // this machine
   });
 });
 

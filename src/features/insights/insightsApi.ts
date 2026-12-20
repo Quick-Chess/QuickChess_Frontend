@@ -9,9 +9,10 @@ import {
 } from './model.ts';
 
 /** How far this device's clock is ahead of UTC, in whole quarters of an hour (India: 330). */
-export function viewerUtcOffset(date = new Date()): number {
+export function viewerUtcOffset(date: Pick<Date, 'getTimezoneOffset'> = new Date()): number {
   const minutes = -date.getTimezoneOffset();
-  return Math.max(-720, Math.min(840, Math.round(minutes / 15) * 15));
+  // "+ 0" turns UTC's -0 into 0.
+  return Math.max(-720, Math.min(840, Math.round(minutes / 15) * 15)) + 0;
 }
 
 export const insightsApi = {
