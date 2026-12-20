@@ -52,4 +52,6 @@ export const CLOSE_CODES = {
   TOKEN_EXPIRED: 4409,
   /** Too many messages, or too many connections. Don't reconnect automatically. */
   TOO_MANY_REQUESTS: 4429,
+  /** This app version is too old for the server (backend #100); the reason is the minimum. */
+  UPGRADE_REQUIRED: 4426,
 } as const;

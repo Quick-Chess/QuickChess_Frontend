@@ -234,6 +234,11 @@ export function LiveGame(props: {
               " If no other tab has this game open, you lose unless you're back within 1 minute."}
           </Alert>
         )}
+        {status === 'outdated' && (
+          <Alert tone="danger">
+            This version of the app is too old. Update it to keep playing.
+          </Alert>
+        )}
         {closedWhileWaiting && (
           <Alert tone="neutral" announce="urgent">
             This game was closed.{' '}

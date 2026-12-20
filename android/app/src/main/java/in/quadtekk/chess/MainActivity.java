@@ -10,11 +10,15 @@ import com.getcapacitor.BridgeActivity;
  *
  * Phones stay in portrait (the board and the controls are laid out for it); tablets, whose
  * smallest side is at least 600 dp, may turn.
+ *
+ * Registers the app's own plugin: AppUpdaterPlugin (in-app updates, #76).
  */
 public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Local plugins must be registered before the bridge starts (super.onCreate).
+        registerPlugin(AppUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;

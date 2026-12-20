@@ -1,10 +1,14 @@
 # Android app (GitHub issues #71, #75): builds the APK with the web build bundled inside it.
 #
-#   Pull requests that touch the app   debug APK, attached to the run, and published as the
-#                                      pre-release "android-debug-preview" (one stable link)
-#   Every change on main               debug APK, published as the pre-release
-#                                      "android-debug-latest"
+#   Pull requests that touch the app   debug APK, attached to the run only (Actions → the run →
+#                                      Artifacts); no release
+#   Every change on main               debug APK, published as THE one debug pre-release,
+#                                      "android-debug-latest" (replaced each time)
 #   By hand (Actions → Android app → Run workflow) the same as main.
+#
+# One debug release and one signed release, never more (#76). Installed "QuickChess Dev" apps
+# update themselves from the debug release: they read the version from its title
+# ("QuickChess Dev <versionName> …") and the APK's SHA-256 from GitHub, so keep that title format.
 #
 # Not a required check. Debug builds install as "QuickChess Dev" (in.quadtekk.chess.debug), next
 # to the signed release app (release workflow: android-release.yml, #75). Setup: docs/dev/android.md.
@@ -18,6 +22,7 @@ on:
       - 'capacitor.config.ts'
       - 'src/shared/native/**'
       - 'src/features/app-shell/**'
+      - 'src/features/app-update/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/android.yml'
@@ -45,10 +50,17 @@ jobs:
     timeout-minutes: 30
     env:
       VERSION_CODE: ${{ github.run_number }}
-      VERSION_NAME: 0.1.${{ github.run_number }}
-      RELEASE_TAG: ${{ github.event_name == 'pull_request' && 'android-debug-preview' || 'android-debug-latest' }}
+      RELEASE_TAG: android-debug-latest
     steps:
       - uses: actions/checkout@v5
+
+      # Numbered like the signed app, <major>.<minor> from package.json + the run number (the
+      # build adds "-debug"), so the backend's MIN_ANDROID_VERSION judges debug builds the same way
+      # instead of calling every "0.1.x" build too old (#76).
+      - name: Version
+        run: |
+          MAJOR_MINOR=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
+          echo "VERSION_NAME=$MAJOR_MINOR.$VERSION_CODE" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v5
         with:
@@ -86,15 +98,14 @@ jobs:
           path: quickchess-debug.apk
           retention-days: 14
 
-      - name: Publish the pre-release
-        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      - name: Publish the debug pre-release
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          # Quoted: an unquoted " #" would start a YAML comment and cut the expression off.
-          SOURCE: "${{ github.event_name == 'pull_request' && format('pull request #{0} ({1})', github.event.pull_request.number, github.head_ref) || 'main' }}"
+          SHA: ${{ github.sha }}
+          SOURCE: main
         run: |
-          # One rolling pre-release per channel: replace the previous build.
+          # The one debug pre-release: replace the previous build.
           gh release delete "$RELEASE_TAG" --cleanup-tag --yes 2>/dev/null || true
           cat > notes.md <<NOTES
           **Debug build for testing**, from $SOURCE, commit $SHA (version $VERSION_NAME).
