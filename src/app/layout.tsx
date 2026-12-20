@@ -17,6 +17,10 @@ export const metadata: Metadata = {
     ],
     apple: { url: '/apple-touch-icon.png', sizes: '180x180' },
   },
+  // The Home Screen app (#68): the manifest, and on iPhone full-screen with the page drawn under
+  // the status bar (it pads itself with env(safe-area-inset-*)).
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'QuickChess', statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {

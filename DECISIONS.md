@@ -15,6 +15,30 @@ Format per entry: **Decision** — why. _Alternatives:_ what was not chosen and 
 - **Own decisions log** (this file) instead of a section in the backend's: the frontend is a
   separate project and will likely be a separate repository.
 
+## Step F42 — The Home Screen app (PWA) for iPhone and Android browsers (GitHub issue #68)
+
+- **Manifest** (`start_url` `/lobby`, standalone, the brand colours and #69's icons) and the iOS
+  meta tags through Next's `appleWebApp` (black-translucent status bar: the page already pads
+  itself with `env(safe-area-inset-*)`).
+- **A hand-written service worker** instead of a library (Workbox, next-pwa): the app is one
+  static page, so the rules are short and easier to check. `scripts/make-service-worker.mjs` runs
+  after `next build`, lists index.html with the scripts and styles it loads plus the icons and
+  the offline page, and names the build by a hash of their content: an unchanged deploy is not
+  an "update".
+- **Cache rules:** only GET requests to the site itself. The API lives on its own address and is
+  never handled (nor `/api` or `/ws`, used in development); pages get the cached index.html
+  (app shell), else the network, else `offline.html`; hashed `/_next/static` files cache first;
+  other files network first. Old builds' caches are deleted on activation.
+- **Updates wait** for "Update available → Reload" (`SKIP_WAITING`), and the banner is hidden on
+  game pages, so a deploy never interrupts a game. Open pages look for a new build every 30 minutes
+  and when they come back to the front.
+- **Install prompts:** the iPhone Safari banner, at most once a week, never once installed. On
+  Android, Chrome's own install prompt is left as is, and the Android app is offered by #78.
+- **The tests run the real worker** (the template evaluated with fake caches and network).
+- **Amplify's rewrite** now leaves `.html` files alone (for `offline.html`); README.
+- Lighthouse 12 removed its "PWA" category, so #66's "PWA 90+" is checked by installability in
+  Chrome's DevTools (Application → Manifest) instead.
+
 ## Step F41 — The QuickChess mark and generated icons (GitHub issue #69)
 
 - **A real mark** replaces the template's lightning-bolt favicon and Capacitor's default Android

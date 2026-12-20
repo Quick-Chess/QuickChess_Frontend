@@ -22,6 +22,7 @@ describe('docs pages', () => {
       'game-rules',
       'faq',
       'install-on-android',
+      'install-on-iphone',
       'privacy-and-data',
       'prd',
       'user-event-journey',
@@ -34,7 +35,12 @@ describe('docs pages', () => {
   it('overview: open without logging in, with a card for every page', async () => {
     renderApp('/docs');
 
-    await screen.findByRole('heading', { name: /Fair, fast chess with friends/ });
+    // Rendering every card takes over a second when the whole suite runs in parallel.
+    await screen.findByRole(
+      'heading',
+      { name: /Fair, fast chess with friends/ },
+      { timeout: 5000 },
+    );
     for (const doc of DOCS) {
       expect(screen.getAllByRole('link', { name: new RegExp(doc.title) }).length).toBeGreaterThan(
         0,

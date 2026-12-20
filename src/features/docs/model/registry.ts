@@ -12,6 +12,7 @@ import userGuide from '../../../../docs/user-guide.md';
 import gameRules from '../../../../docs/game-rules.md';
 import faq from '../../../../docs/faq.md';
 import installOnAndroid from '../../../../docs/install-on-android.md';
+import installOnIphone from '../../../../docs/install-on-iphone.md';
 import privacyAndData from '../../../../docs/privacy-and-data.md';
 import prd from '../../../../docs/prd.md';
 import userEventJourney from '../../../../docs/user-event-journey.md';
@@ -25,6 +26,7 @@ const sources: Record<string, string> = {
   'game-rules': gameRules,
   faq: faq,
   'install-on-android': installOnAndroid,
+  'install-on-iphone': installOnIphone,
   'privacy-and-data': privacyAndData,
   prd: prd,
   'user-event-journey': userEventJourney,
@@ -101,6 +103,14 @@ const ENTRIES: Omit<Doc, 'body' | 'lead' | 'readingMinutes'>[] = [
     description: 'Get the Android app, how it updates itself, and what to do if installing fails.',
     group: 'players',
     icon: '♚',
+  },
+  {
+    slug: 'install-on-iphone',
+    title: 'Install on iPhone',
+    description:
+      'Add QuickChess to your Home Screen: full-screen, starts in the lobby, updates itself.',
+    group: 'players',
+    icon: '♛',
   },
   {
     slug: 'privacy-and-data',

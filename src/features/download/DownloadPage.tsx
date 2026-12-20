@@ -159,6 +159,13 @@ function IphoneCard() {
           separate from Safari).
         </li>
       </ol>
+      <p className="mt-3 text-sm text-ink-muted">
+        More in{' '}
+        <Link to="/docs/install-on-iphone" className="text-accent-strong underline">
+          Install on iPhone
+        </Link>
+        .
+      </p>
     </Card>
   );
 }

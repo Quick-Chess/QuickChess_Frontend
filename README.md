@@ -259,6 +259,22 @@ QuickChess runs in production at:
 
 - **Deployments are done by the maintainers** from `main`, so contributors don't need server access. A merged pull request goes out with the next deployment.
 - **AWS Amplify** builds the site from `main`. Its settings must have the environment variable `NEXT_PUBLIC_BACKEND_URL=https://chess-api.quadtekk.in` (written into the build, so change it and redeploy together) and a rewrite of every path without a file extension to `/index.html` (200), so links like `/game/<id>` open the app. The backend's `CORS_ORIGINS` must contain `https://chess.quadtekk.in`.
+
+  The rewrite (Hosting → Rewrites and redirects → JSON) must leave real files alone, including `sw.js`, `manifest.webmanifest` and `offline.html` of the Home Screen app (#68):
+
+  ```json
+  [
+    {
+      "source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|jpeg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|webmanifest|xml|wasm|html)$)([^.]+$)/>",
+      "target": "/index.html",
+      "status": "200",
+      "condition": null
+    }
+  ]
+  ```
+
+  Optional: a custom header `Cache-Control: no-cache` for `/sw.js`, so a deploy is noticed at once (browsers check it at least every 24 hours anyway).
+
 - **Hosting your own copy:**
   1. Build with `NEXT_PUBLIC_BACKEND_URL` set to your backend.
   2. Serve `dist/` from any static host.
