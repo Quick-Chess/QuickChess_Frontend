@@ -22,6 +22,8 @@ Android asks once to allow installs from the browser. Google Play Protect may ca
 
 > **Login** in the bundled app needs the token login of backend issue #99 (the app's page runs on `https://localhost`, where the API's cookies aren't sent), and the API must allow the origin `https://localhost` (`CORS_ORIGINS`). Until both are deployed, the app opens and shows the docs, but logging in fails.
 
+**Releases** (signed APK, keystore, secrets): [android-release.md](android-release.md).
+
 ## Set up your computer
 
 1. **JDK 21** (Temurin) and **Android Studio** (it brings the Android SDK). Set `ANDROID_HOME` (Windows: `%LOCALAPPDATA%\Android\Sdk`) or let Android Studio write `android/local.properties`.

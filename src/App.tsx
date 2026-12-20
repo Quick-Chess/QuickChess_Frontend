@@ -1,5 +1,5 @@
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { NativeAppShell } from './features/app-shell/index.ts';
+import { AppVersion, NativeAppShell } from './features/app-shell/index.ts';
 import { DocsPage } from './features/docs/index.ts';
 import GamePage from './screens/GamePage.tsx';
 import LobbyPage from './screens/LobbyPage.tsx';
@@ -117,6 +117,7 @@ function Header() {
         <Link to={home} className="text-xl font-bold tracking-tight">
           QuickChess
         </Link>
+        <AppVersion />
       </div>
       <div className="flex items-center gap-4 text-sm">
         {name && (
