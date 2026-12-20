@@ -35,7 +35,7 @@ permissions:
 env:
   NEXT_TELEMETRY_DISABLED: 1
   # The API the app talks to. Override with the repository variable APP_BACKEND_URL.
-  NEXT_PUBLIC_BACKEND_URL: ${{ vars.APP_BACKEND_URL || 'https://chess-api.kajalcyclestores.com' }}
+  NEXT_PUBLIC_BACKEND_URL: ${{ vars.APP_BACKEND_URL || 'https://chess-api.quadtekk.in' }}
 
 jobs:
   debug-apk:

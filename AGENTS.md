@@ -10,7 +10,7 @@ The web app of **QuickChess**: two people play a timed chess game in the browser
 
 - **This repo:** a React single-page app built with Next.js as a **static export** (`dist/`, no Next.js server), served as static files. Today the whole app is one client-side page inside Next.js and React Router picks the screen. This stays (DECISIONS.md Step F29, #65): it is what works for the website, the Android app (Capacitor) and the iPhone app alike.
 - **Backend:** [Quick-Chess/QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend): HTTP API + WebSocket. It is the only judge of moves, clocks and results. Its `AGENTS.md` describes the server side.
-- **Production:** `https://chess.kajalcyclestores.com` (static `dist/` on nginx); the API at `https://chess-api.kajalcyclestores.com`. Deployed by the maintainers from `main`.
+- **Production:** `https://chess.quadtekk.in` (static `dist/` on AWS Amplify); the API at `https://chess-api.quadtekk.in`. Deployed by the maintainers from `main`.
 - **In progress:** the apps epic #64: restructure (#45, sub-issues #46–#54, #65: feature folders, zod models, service classes, TanStack Query, AWS Amplify), mobile-first UI and iPhone Home Screen app (#66), Android app with Capacitor (#70). Check their status before large structural changes.
 
 ## Stack

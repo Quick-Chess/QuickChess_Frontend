@@ -34,7 +34,7 @@ Android asks once to allow installs from the browser. Google Play Protect may ca
 
 ```bash
 # Production API (what the CI build uses):
-NEXT_PUBLIC_BACKEND_URL=https://chess-api.kajalcyclestores.com npm run android:sync
+NEXT_PUBLIC_BACKEND_URL=https://chess-api.quadtekk.in npm run android:sync
 
 npm run android:open   # opens android/ in Android Studio → Run on an emulator or a phone
 ```
