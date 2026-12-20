@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUTO_CHECK_EVERY_MS } from './release.ts';
+import { AUTO_CHECK_EVERY_MS } from '../../shared/lib/appRelease.ts';
 import { makeUpdater, SHA } from './testUpdater.ts';
 
 const now = 1_800_000_000_000;

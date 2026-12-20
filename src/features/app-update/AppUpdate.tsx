@@ -11,16 +11,9 @@ import { isNativeApp } from '../../shared/lib/platform.ts';
 import { getUpgradeRequired, subscribeUpgradeRequired } from '../../shared/lib/upgradeRequired.ts';
 import { onAppActiveChange, openExternal } from '../../shared/native/index.ts';
 import { Button } from '../../shared/ui/index.ts';
-import { channelFor } from './release.ts';
+import { channelFor, DOWNLOAD_LINKS } from '../../shared/lib/appRelease.ts';
 import type { Updater, UpdateState } from './updater.ts';
 import { updater as appUpdater } from './instance.ts';
-
-const DOWNLOAD_PAGE = {
-  release:
-    'https://github.com/Quick-Chess/QuickChess_Frontend/releases/latest/download/quickchess.apk',
-  debug:
-    'https://github.com/Quick-Chess/QuickChess_Frontend/releases/download/android-debug-latest/quickchess-debug.apk',
-};
 
 /** How long "You have the latest version" stays. */
 export const UP_TO_DATE_MS = 4000;
@@ -77,7 +70,7 @@ function UpdateRequired({ state, updater }: { state: UpdateState; updater: Updat
   const { required, installedVersion } = state;
   const channel = channelFor(installedVersion ?? '');
   const fallback =
-    channel === 'debug' ? DOWNLOAD_PAGE.debug : (required?.downloadUrl ?? DOWNLOAD_PAGE.release);
+    channel === 'debug' ? DOWNLOAD_LINKS.debug : (required?.downloadUrl ?? DOWNLOAD_LINKS.release);
   return (
     <div
       role="alertdialog"

@@ -5,7 +5,7 @@ import {
   isAutoCheckDue,
   isNewer,
   parseRelease,
-} from './release.ts';
+} from './appRelease.ts';
 
 const SHA = 'f012657c1eb34c2c9a467f10ac3a7965242ec9b4af9a1db17ccf555270e91308';
 const download = 'https://github.com/Quick-Chess/QuickChess_Frontend/releases/download';

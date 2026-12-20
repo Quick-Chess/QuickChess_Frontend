@@ -25,7 +25,7 @@ import {
   isNewer,
   parseRelease,
   type AppRelease,
-} from './release.ts';
+} from '../../shared/lib/appRelease.ts';
 
 export type UpdatePhase =
   | { kind: 'idle' }

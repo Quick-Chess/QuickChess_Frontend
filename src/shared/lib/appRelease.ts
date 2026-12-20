@@ -1,6 +1,7 @@
 /**
- * Where installed apps look for updates (GitHub issue #76): the repository's releases, read
- * through GitHub's public API (no login; it allows requests from the app's origin).
+ * The Android app's releases on GitHub, read through GitHub's public API (no login; it allows
+ * requests from any origin): where installed apps look for updates (#76), and what the download
+ * page shows (#78).
  *
  * - The signed app ("QuickChess") follows the latest release, "QuickChess for Android <version>",
  *   asset quickchess.apk (android-release.yml).
@@ -11,7 +12,8 @@
  * upload; the native side checks the download against it before offering to install.
  */
 import { z } from 'zod';
-import { compareVersions, findVersion } from '../../shared/lib/versions.ts';
+import { withTimeout } from './timeout.ts';
+import { compareVersions, findVersion } from './versions.ts';
 
 const REPO_API = 'https://api.github.com/repos/Quick-Chess/QuickChess_Frontend';
 
@@ -29,7 +31,17 @@ export interface AppRelease {
   apkUrl: string;
   /** Lower-case hex. */
   sha256: string;
+  /** The APK's size in bytes. */
+  size?: number;
 }
+
+/** The stable download links (they always serve the newest APK of each kind). */
+export const DOWNLOAD_LINKS: Record<Channel, string> = {
+  release:
+    'https://github.com/Quick-Chess/QuickChess_Frontend/releases/latest/download/quickchess.apk',
+  debug:
+    'https://github.com/Quick-Chess/QuickChess_Frontend/releases/download/android-debug-latest/quickchess-debug.apk',
+};
 
 const releaseSchema = z.object({
   name: z.string().nullish(),
@@ -40,6 +52,7 @@ const releaseSchema = z.object({
       name: z.string(),
       browser_download_url: z.string(),
       digest: z.string().nullish(),
+      size: z.number().optional(),
     }),
   ),
 });
@@ -58,7 +71,7 @@ export function parseRelease(json: unknown, channel: Channel): AppRelease | unde
   const sha256 = /^sha256:([0-9a-f]{64})$/i.exec(apk?.digest ?? '')?.[1]?.toLowerCase();
   if (!version || !apk || !sha256) return undefined;
   if (!apk.browser_download_url.startsWith('https://github.com/')) return undefined;
-  return { version, apkUrl: apk.browser_download_url, sha256 };
+  return { version, apkUrl: apk.browser_download_url, sha256, size: apk.size };
 }
 
 export function isNewer(release: AppRelease, installedVersion: string): boolean {
@@ -72,4 +85,20 @@ export function isAutoCheckDue(lastCheckedAt: number | undefined, now: number): 
   return (
     lastCheckedAt === undefined || now - lastCheckedAt >= AUTO_CHECK_EVERY_MS || now < lastCheckedAt
   );
+}
+
+/** GET a GitHub API address (15 s limit), resolving the JSON. */
+export async function fetchGitHubJson(url: string): Promise<unknown> {
+  const response = await withTimeout(
+    fetch(url, { headers: { accept: 'application/vnd.github+json' } }),
+    15_000,
+    'GitHub',
+  );
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+/** The newest release of a kind, or undefined if it can't be read. */
+export async function fetchLatestRelease(channel: Channel): Promise<AppRelease | undefined> {
+  return parseRelease(await fetchGitHubJson(CHANNELS[channel].api), channel);
 }

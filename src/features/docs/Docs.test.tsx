@@ -21,6 +21,7 @@ describe('docs pages', () => {
       'user-guide',
       'game-rules',
       'faq',
+      'install-on-android',
       'privacy-and-data',
       'prd',
       'user-event-journey',
