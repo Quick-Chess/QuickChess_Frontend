@@ -181,4 +181,20 @@ describe('ApiClient', () => {
       downloadUrl: 'https://example.com/q.apk',
     });
   });
+
+  it('adds the extra headers to every request (the Home Screen app, backend #106)', async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const api = new ApiClient({
+      url,
+      extraHeaders: () => ({ 'x-quickchess-surface': 'home-screen' }),
+    });
+
+    await api.get('/me', { schema: okSchema });
+
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.headers).toMatchObject({ 'x-quickchess-surface': 'home-screen' });
+  });
 });

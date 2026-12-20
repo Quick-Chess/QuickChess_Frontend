@@ -79,6 +79,14 @@ Open **Past games** in the top menu to see:
 - Every finished game, newest first, filterable by result.
 - A move-by-move **replay** of any game, with both clocks.
 
+## Insights
+
+**Insights** (in the header, once you're logged in) shows how QuickChess is doing: players
+online, live games, sign-ups, how games end, the busiest hours, the server's health and which
+apps people use. It shows counts only, never anyone's name. Pick **24 h**, **7 days** or
+**30 days**; the numbers refresh by themselves every 15 seconds while the page is open, and
+every chart has a **Table** button that shows the same numbers as a table.
+
 ## Limits
 
 - When the server is busy you may see "Too many live games". Wait a few minutes; joining a

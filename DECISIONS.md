@@ -15,6 +15,33 @@ Format per entry: **Decision** — why. _Alternatives:_ what was not chosen and 
 - **Own decisions log** (this file) instead of a section in the backend's: the frontend is a
   separate project and will likely be a separate repository.
 
+## Step F45 — The Insights page (GitHub issue #101)
+
+- **What and for whom:** `/insights`, every logged-in player, all of backend #106's numbers
+  (the user's choice; admin-only parts can come later). Counts only: the page has no names to
+  show because the API sends none.
+- **Recharts** (MIT, the user's choice) for the charts over time, **loaded on demand**
+  (`React.lazy`): its chunk downloads only when the page opens, so the game screens and the
+  Android app's start stay as fast as before. Simple shapes (segmented bars, ranked bars, the
+  heatmap) are plain HTML: lighter and easier to make accessible. _Alternative:_ our own SVG
+  charts (no dependency, more code to maintain).
+- **Colour by method, not taste:** the dataviz checks (lightness band, chroma, colour-blind and
+  normal-vision separation on all pairs, 3:1 contrast) were run on the dark card surface. The
+  brand amber-500 is too light for marks there, so series use amber-600, blue and aqua, in that
+  fixed order, at most three per chart. Status colours are reserved and always come with an icon
+  and a word. Text never takes a series colour.
+- **Readable without hovering:** every chart has a one-line summary (also its accessible
+  description) and a **Table** switch with the same numbers; tooltips only add to that.
+- **Live without waste:** the summary refreshes every 15 s and the trends every 60 s (both
+  cached by the server), paused while the tab is hidden; a new range keeps the old charts on
+  screen, faded, until the new numbers arrive. Hours and days follow the viewer's clock
+  (`utcOffset`).
+- **Health thresholds** (`health.ts`): p95 under 300 ms, server errors under 1%, event-loop
+  delay under 50 ms, database under 100 ms, memory under 512 MB are healthy; a judgment for one
+  small server, one line each to change.
+- **Home Screen app:** it now sends `X-QuickChess-Surface: home-screen` on every request
+  (`ApiClient` `extraHeaders`), so the Apps section can tell it from the website.
+
 ## Step F44 — Live updates of the app's web code (GitHub issue #77)
 
 - **`@capgo/capacitor-updater` 9 (MPL-2.0), self-hosted, manual mode:** no Capgo cloud, no stats

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AppVersion, NativeAppShell } from './features/app-shell/index.ts';
 import { AppUpdate, updater } from './features/app-update/index.ts';
@@ -5,6 +6,7 @@ import { DownloadPage, GetTheAppLink } from './features/download/index.ts';
 import { PwaShell } from './features/pwa/index.ts';
 import { LiveUpdate } from './features/live-update/index.ts';
 import { DocsPage } from './features/docs/index.ts';
+import { loadInsightsPage } from './features/insights/index.ts';
 import GamePage from './screens/GamePage.tsx';
 import LobbyPage from './screens/LobbyPage.tsx';
 import LoginPage from './screens/LoginPage.tsx';
@@ -24,13 +26,18 @@ import { Button } from './shared/ui/index.ts';
  *   /game/:gameId  the game                                   (needs a login)
  *   /past-games    your finished games, filter + pages        (needs a login)
  *   /past-games/:gameId  replay of one finished game          (needs a login)
+ *   /insights      how QuickChess is doing (charts)           (needs a login)
  *   /download      get the Android app / iPhone Home Screen   (anyone)
  *   /docs          documentation overview                     (anyone)
  *   /docs/:slug    one documentation page                     (anyone)
  */
+// The charts library loads only when the page is opened.
+const InsightsPage = lazy(loadInsightsPage);
+
 export default function App() {
-  // The docs use a wider page: navigation, text and "On this page" side by side.
-  const wide = useLocation().pathname.startsWith('/docs');
+  // The docs (navigation, text and "On this page" side by side) and Insights use a wider page.
+  const path = useLocation().pathname;
+  const wide = path.startsWith('/docs') || path === '/insights';
   return (
     <div className="min-h-screen bg-stone-900 text-stone-100">
       <NativeAppShell />
@@ -71,6 +78,16 @@ export default function App() {
             element={
               <RequireSession>
                 <PastGamePage />
+              </RequireSession>
+            }
+          />
+          <Route
+            path="/insights"
+            element={
+              <RequireSession>
+                <Suspense fallback={<p className="text-ink-subtle">Loading the insights…</p>}>
+                  <InsightsPage />
+                </Suspense>
               </RequireSession>
             }
           />
@@ -137,6 +154,9 @@ function Header() {
             </Link>
             <Link to="/past-games" className="text-stone-300 hover:text-amber-300">
               Past games
+            </Link>
+            <Link to="/insights" className="text-stone-300 hover:text-amber-300">
+              Insights
             </Link>
             <GetTheAppLink className="text-stone-300 hover:text-amber-300" />
           </>

@@ -55,6 +55,8 @@ export interface ApiClientOptions {
   requestTimeoutMs?: number;
   /** HTTP 426 UPGRADE_REQUIRED: this app version is too old for the server (backend #100, #76). */
   onUpgradeRequired?: (info: UpgradeRequired) => void;
+  /** More headers for every request, e.g. the Home Screen app's marker (backend #106). */
+  extraHeaders?: () => Record<string, string>;
 }
 
 interface FieldIssue {
@@ -194,6 +196,7 @@ export class ApiClient {
     const tokenAuth = this.#options.tokenAuth;
     const headers: Record<string, string> = {
       ...(options.body !== undefined && { 'content-type': 'application/json' }),
+      ...this.#options.extraHeaders?.(),
       ...(tokenAuth && (await tokenAuth.headers(path))),
     };
     // No answer within the limit (a stalled network, a server that accepts and never replies):
