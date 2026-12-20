@@ -9,6 +9,10 @@
 #   Release       tag android-v<versionName>, "latest", with quickchess.apk and its SHA-256 (in the
 #                 notes and quickchess.apk.sha256). Stable link for the download page (#78):
 #                 https://github.com/<repo>/releases/latest/download/quickchess.apk
+#                 Only the newest release is kept: older android-v* releases and their tags are
+#                 deleted after publishing (#76). Installed apps update themselves from it: they
+#                 read the version from the title ("QuickChess for Android <versionName>") and the
+#                 APK's SHA-256 from GitHub, so keep that title format.
 #   Signing       the upload keystore from repository secrets (docs/dev/android-release.md). Without
 #                 them: a run by hand fails and names what's missing; a push to main skips the
 #                 release with a warning (so main stays green until a maintainer adds them).
@@ -151,7 +155,8 @@ jobs:
           Install or update: open this link on the phone, then tap the file:
           https://github.com/$GITHUB_REPOSITORY/releases/latest/download/quickchess.apk
 
-          Installed apps find this update by themselves (menu → Check for app update).
+          Installed apps (1.0.4 and later) find this update by themselves and offer "Install now";
+          to check by hand, tap the version next to "QuickChess" at the top.
 
           - Version code: $VERSION_CODE
           - SHA-256: $SHA256
@@ -160,6 +165,15 @@ jobs:
           gh release create "$TAG" quickchess.apk quickchess.apk.sha256 \
             --target "$GITHUB_SHA" --latest --title "QuickChess for Android $VERSION_NAME" \
             --notes-file notes.md
+
+          # Keep only this release (#76): delete older signed releases and their tags. The debug
+          # pre-release (android-debug-latest) is not touched.
+          gh release list --limit 100 --json tagName --jq '.[].tagName' \
+            | grep '^android-v' | grep -vx "$TAG" \
+            | while read -r old; do
+                echo "Deleting the old release $old"
+                gh release delete "$old" --cleanup-tag --yes
+              done
 
       - name: Remove the keystore
         if: always()

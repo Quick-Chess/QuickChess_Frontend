@@ -43,4 +43,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The offline screen: know when the connection comes back (#71) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- In-app updates: hand a downloaded, checked APK to Android's installer (#76) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

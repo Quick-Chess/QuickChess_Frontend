@@ -128,4 +128,19 @@ describe('useGameSocket', () => {
     );
     expect(ws.sent).toEqual([]);
   });
+
+  it('4426 (app too old, #76): stops for good and reports the minimum version', async () => {
+    const { getUpgradeRequired, resetUpgradeRequired } =
+      await import('../shared/lib/upgradeRequired.ts');
+    resetUpgradeRequired();
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    render(<ActionProbe />);
+    const ws = FakeWebSocket.last!;
+
+    act(() => ws.emitClose(4426, '1.0.9'));
+
+    expect(screen.getByTestId('status')).toHaveTextContent('outdated');
+    expect(getUpgradeRequired()).toEqual({ minVersion: '1.0.9', downloadUrl: undefined });
+    resetUpgradeRequired();
+  });
 });

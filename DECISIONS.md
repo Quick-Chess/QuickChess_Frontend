@@ -374,6 +374,32 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F39 — In-app updates of the Android app, and only one release per kind (GitHub issue #76)
+
+- **Where updates come from:** GitHub's releases API, read from the app (no login, CORS allowed,
+  60 requests an hour per address, hence at most one automatic check every 6 hours). The signed
+  app follows `releases/latest`; "QuickChess Dev" follows the one debug pre-release. The version
+  comes from the release title, the SHA-256 from the asset's `digest` (GitHub computes it on
+  upload), so no extra file has to be fetched (release downloads don't allow requests from the
+  app's origin).
+- **Native plugin** `AppUpdaterPlugin` (after AthletiQ's), plus: the SHA-256 is computed while
+  downloading and a mismatch deletes the file; a finished download is reused only after checking it
+  again; free space is checked first; only `https` and only files in the app's `updates/` cache
+  folder can be installed. Android's installer still asks the player and only accepts an APK
+  signed with the same key.
+- **Quiet by default:** automatic checks download in the background and only show "Update ready ·
+  Install now"; failures wait for the next check. Checking by hand (tap the version) shows every
+  step and error. No toast library: one banner component.
+- **Update required:** the API client (426) and the game socket (4426, the reason is the minimum)
+  report to a small store in `shared/lib`, so shared code doesn't depend on the feature; the
+  feature shows a screen that can't be dismissed, starts the download itself and offers the
+  browser download as a fallback.
+- **Debug builds are numbered like signed ones** (`<major>.<minor>.<run>-debug` instead of
+  `0.1.<run>`): the backend ignores the suffix, so `MIN_ANDROID_VERSION` would otherwise have
+  marked every debug build as too old.
+- **One signed release and one debug pre-release** (asked for by the owner): the release workflow
+  deletes older `android-v*` releases after publishing; pull request APKs are run artifacts only.
+
 ## Step F38 — Fix: the Android app hung on the loading screen (GitHub issue #93)
 
 - **Bug:** `secureStorage.ts` returned the Capacitor plugin object from an `async` helper.

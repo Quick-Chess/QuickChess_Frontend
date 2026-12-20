@@ -39,6 +39,7 @@ import {
   serverMessageSchema,
 } from '../entities/game/index.ts';
 import { apiClient, isSessionRejected, socketUrl } from '../shared/api/index.ts';
+import { reportUpgradeRequired } from '../shared/lib/upgradeRequired.ts';
 import { onAppActiveChange } from '../shared/native/index.ts';
 
 /**
@@ -48,7 +49,7 @@ import { onAppActiveChange } from '../shared/native/index.ts';
  *   forbidden  you don't play in this game
  *   limited    too many messages or connections
  */
-export type FinalStatus = 'ended' | 'not-found' | 'forbidden' | 'limited';
+export type FinalStatus = 'ended' | 'not-found' | 'forbidden' | 'limited' | 'outdated';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | FinalStatus;
 
@@ -57,12 +58,17 @@ const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
   [CLOSE_CODES.GAME_NOT_FOUND]: 'not-found',
   [CLOSE_CODES.NOT_A_PLAYER]: 'forbidden',
   [CLOSE_CODES.TOO_MANY_REQUESTS]: 'limited',
+  [CLOSE_CODES.UPGRADE_REQUIRED]: 'outdated',
 };
 
 /** True once the connection has ended for good: nothing can be sent to this game any more. */
 export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
   return (
-    status === 'ended' || status === 'not-found' || status === 'forbidden' || status === 'limited'
+    status === 'ended' ||
+    status === 'not-found' ||
+    status === 'forbidden' ||
+    status === 'limited' ||
+    status === 'outdated'
   );
 }
 
@@ -233,6 +239,10 @@ export function useGameSocket(options: {
           }
           onAuthFailedRef.current();
           return;
+        }
+        if (event.code === CLOSE_CODES.UPGRADE_REQUIRED) {
+          // The app is too old for the server: the "Update required" screen takes over (#76).
+          reportUpgradeRequired({ minVersion: event.reason || 'a newer version' });
         }
         const finalStatus = FINAL_STATUSES[event.code];
         if (finalStatus) {

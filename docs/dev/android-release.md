@@ -13,7 +13,10 @@ APKs on every pull request) need none of this: see [android.md](android.md).
   from the repository secrets, checks the signature, and publishes a GitHub Release:
   - tag `android-v<versionName>`, marked **latest**;
   - files `quickchess.apk` and `quickchess.apk.sha256`; the notes carry the version code and the
-    SHA-256 (installed apps verify the download with it, #76).
+    SHA-256;
+  - **only one signed release is kept**: after publishing, older `android-v*` releases and their
+    tags are deleted. With the one debug pre-release (`android-debug-latest`, built from `main`)
+    the Releases page holds exactly two Android entries.
 - **Stable download link** (download page, #78):
   `https://github.com/Quick-Chess/QuickChess_Frontend/releases/latest/download/quickchess.apk`.
   Debug builds are pre-releases and never "latest", so they never take this link.
@@ -25,6 +28,14 @@ APKs on every pull request) need none of this: see [android.md](android.md).
   and on every push to `main` that changes the native shell (`android/`, `capacitor.config.ts`,
   `package.json`). Web-only changes don't need a new APK: they reach installed apps as live
   updates (#77).
+- **In-app updates (#76):** installed apps check this release at start and when they come back to
+  the front (at most every 6 hours), or when the player taps the version at the top. A newer one is
+  downloaded quietly, its SHA-256 checked against GitHub's `digest` of the asset, then the app shows
+  **Update ready · Install now**, which opens Android's installer (the first time, Android asks to
+  allow installs from QuickChess). The app reads the version from the release **title**
+  ("QuickChess for Android <versionName>"): keep that format. "QuickChess Dev" does the same with
+  the debug pre-release. When the backend answers 426 / closes a game with 4426
+  (`MIN_ANDROID_VERSION`), the app shows a blocking **Update required** screen with the same steps.
 - **Without the secrets** a run by hand fails and lists the missing ones; a push to `main` skips
   the release with a warning, so `main` stays green until the secrets exist.
 
@@ -70,7 +81,9 @@ keystore is deleted from the runner at the end.
    version: it must install **as an update** (same signature, higher version code).
 3. If the release removes support for older apps (a breaking API change), raise the backend's
    `MIN_ANDROID_VERSION` to the new `versionName` **after** this release is out
-   (backend `docs/production-checklist.md`).
+   (backend `docs/production-checklist.md`). Older apps then show **Update required** and
+   update in a few taps. Debug builds are numbered the same way (`<major>.<minor>.<run>-debug`),
+   so the same minimum applies to them.
 
 ## If the keystore is lost
 
@@ -78,7 +91,8 @@ Android installs an update only if it's signed with the **same key**. With a new
 
 - installed apps **can't update**: each player must uninstall (losing nothing important: the
   login comes back with their password) and install the new APK;
-- the in-app update (#76) fails with a signature error and should send players to the download page.
+- the in-app update (#76) opens Android's installer, which refuses the APK ("conflicts with an
+  existing package"); players must use the download link after uninstalling.
 
 That's why step 1 says to back the key up. If the Play Store is used later (#79), Play App
 Signing holds the real app key, and a lost upload key can be reset through Google support.

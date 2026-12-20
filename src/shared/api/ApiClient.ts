@@ -22,6 +22,7 @@
 import { z } from 'zod';
 import { ApiError, isSessionRejected, NETWORK_ERROR_MESSAGE } from './ApiError.ts';
 import type { TokenAuth } from './tokenAuth.ts';
+import { readUpgradeDetails, type UpgradeRequired } from '../lib/upgradeRequired.ts';
 
 type Method = 'GET' | 'POST' | 'DELETE';
 
@@ -52,6 +53,8 @@ export interface ApiClientOptions {
    * instead of waiting forever (#93). Default 20 s.
    */
   requestTimeoutMs?: number;
+  /** HTTP 426 UPGRADE_REQUIRED: this app version is too old for the server (backend #100, #76). */
+  onUpgradeRequired?: (info: UpgradeRequired) => void;
 }
 
 interface FieldIssue {
@@ -225,6 +228,11 @@ export class ApiClient {
     const error = readErrorBody(json);
     // No error body: e.g. the proxy's own 502/504 page while the backend is down.
     if (!error) throw new ApiError(res.status, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
+
+    if (res.status === 426 && error.code === 'UPGRADE_REQUIRED') {
+      const info = readUpgradeDetails(error.details);
+      if (info) this.#options.onUpgradeRequired?.(info);
+    }
 
     const fieldErrors: Record<string, string> = {};
     if (error.code === 'VALIDATION_ERROR' && Array.isArray(error.details)) {

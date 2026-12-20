@@ -155,4 +155,30 @@ describe('ApiClient', () => {
 
     await expect(api.get('/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
   });
+
+  it('426 UPGRADE_REQUIRED reports the minimum version, then throws (#76)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          {
+            error: {
+              code: 'UPGRADE_REQUIRED',
+              message: 'Update the app',
+              details: { minVersion: '1.0.9', downloadUrl: 'https://example.com/q.apk' },
+            },
+          },
+          { status: 426 },
+        ),
+      ),
+    );
+    const onUpgradeRequired = vi.fn();
+    const api = new ApiClient({ url, onUpgradeRequired });
+
+    await expect(api.get('/me')).rejects.toMatchObject({ status: 426, code: 'UPGRADE_REQUIRED' });
+    expect(onUpgradeRequired).toHaveBeenCalledWith({
+      minVersion: '1.0.9',
+      downloadUrl: 'https://example.com/q.apk',
+    });
+  });
 });
