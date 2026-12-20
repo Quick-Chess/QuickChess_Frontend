@@ -374,6 +374,24 @@ pages; the server keeps a finished game only for the rematch window.
 false`). Next.js 16.5 otherwise adds its own sections to AGENTS.md on every start; ours is
   written by hand.
 
+## Step F35 — Vibration and sound through one adapter (GitHub issue #73)
+
+- **`shared/lib/feedback.ts`** is the only thing game code calls: `feedback.move()`,
+  `capture()`, `check()`, `start()`, `end(result)`, `refused()`, `attention()`. Each plays its
+  sound and vibrates. Platform code sits behind it: `shared/native/haptics.ts` (Capacitor
+  Haptics in the app; `navigator.vibrate` in Android browsers; nothing on iPhone web, which has
+  no vibration API).
+- **Haptic kinds, not millisecond patterns, in the app:** the phone's own impact and notification
+  haptics feel native and follow the system's touch-vibration setting. The web fallback uses
+  short patterns (15 ms tap … 80/40/80 error).
+- **`sounds.ts` moved to `shared/lib`** (feedback imports it; shared code can't import from
+  `game/`). Mute keeps its old key and meaning (`quickchess.muted` = "1"), so players keep their
+  choice; both settings use one `deviceSetting` helper.
+- **Vibration toggle** next to Sound in the game header, only where `canVibrate()`; on by default.
+- **Silent mode:** Web Audio plays on Android's media stream: the system's media volume decides.
+  No extra plugin to read the ringer mode (not worth a native dependency).
+- **Refused moves buzz** (no sound): the board already snaps back, the buzz says why you felt it.
+
 ## Step F34 — Token login in the Android app (GitHub issue #72)
 
 - **Problem:** the bundled app's page is `https://localhost`; the API's `SameSite=Lax` cookies are

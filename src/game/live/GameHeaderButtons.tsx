@@ -1,6 +1,7 @@
 /** The small controls next to the game's title: copy link, sound on/off, connection state. */
 import { useState } from 'react';
-import { setMuted, useMuted } from '../sounds.ts';
+import { canVibrate, vibrationSetting } from '../../shared/lib/feedback.ts';
+import { setMuted, useMuted } from '../../shared/lib/sounds.ts';
 import type { ConnectionStatus } from '../useGameSocket.ts';
 import { Badge, Button, Input, Spinner } from '../../shared/ui/index.ts';
 
@@ -14,6 +15,22 @@ export function SoundToggle() {
       aria-pressed={!muted}
     >
       {muted ? '🔇 Sound off' : '🔊 Sound on'}
+    </Button>
+  );
+}
+
+/** Vibration on/off (#73). Only on devices that can vibrate (the Android app and browsers). */
+export function VibrationToggle() {
+  const on = vibrationSetting.use();
+  if (!canVibrate()) return null;
+  return (
+    <Button
+      size="sm"
+      onClick={() => vibrationSetting.set(!on)}
+      title={on ? 'Turn vibration off' : 'Turn vibration on'}
+      aria-pressed={on}
+    >
+      {on ? '📳 Vibration on' : '📴 Vibration off'}
     </Button>
   );
 }
