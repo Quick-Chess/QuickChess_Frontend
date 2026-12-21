@@ -27,7 +27,7 @@ function Heading({ level, id, children }: { level: 2 | 3 | 4; id?: string; child
         <a
           href={`#${id}`}
           aria-label="Link to this section"
-          className="ml-2 font-normal text-stone-600 no-underline opacity-0 transition-opacity group-hover:opacity-100 hover:text-amber-400 focus:opacity-100"
+          className="ml-2 font-normal text-stone-400 no-underline opacity-0 transition-opacity group-hover:opacity-100 hover:text-amber-400 focus:opacity-100"
         >
           #
         </a>

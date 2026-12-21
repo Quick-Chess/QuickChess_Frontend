@@ -555,7 +555,7 @@ describe('game over', () => {
     expect(screen.queryByRole('button', { name: 'Create game' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'View board' }));
-    await user.click(screen.getByRole('button', { name: /Black/ }));
+    await user.click(screen.getByRole('button', { name: /Black$/ }));
     await user.click(screen.getByRole('button', { name: 'Create game' }));
 
     expect(await screen.findByRole('heading', { name: /Game Next2345/ })).toBeInTheDocument();

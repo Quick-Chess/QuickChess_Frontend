@@ -76,7 +76,7 @@ export function Mermaid({ code }: { code: string }) {
 
   return (
     <figure className="not-prose my-8 overflow-hidden rounded-xl border border-stone-700/70 bg-stone-950/60 shadow-lg shadow-black/20">
-      <figcaption className="flex items-center gap-2 border-b border-stone-800 px-4 py-2 text-xs font-medium uppercase tracking-wider text-stone-500">
+      <figcaption className="flex items-center gap-2 border-b border-stone-800 px-4 py-2 text-xs font-medium uppercase tracking-wider text-stone-400">
         <span aria-hidden="true" className="text-amber-400">
           ◆
         </span>
@@ -94,7 +94,7 @@ export function Mermaid({ code }: { code: string }) {
         </pre>
       ) : (
         <div className="flex h-48 items-center justify-center" aria-busy="true">
-          <span className="animate-pulse text-sm text-stone-500">Drawing diagram…</span>
+          <span className="animate-pulse text-sm text-stone-400">Drawing diagram…</span>
         </div>
       )}
     </figure>
