@@ -11,7 +11,9 @@ import { errorBody, fakeBackend, renderApp } from '../../test/helpers.tsx';
 let observed: { callback: IntersectionObserverCallback; targets: Element[] }[] = [];
 class FakeIntersectionObserver {
   targets: Element[] = [];
-  constructor(readonly callback: IntersectionObserverCallback) {
+  readonly callback: IntersectionObserverCallback;
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback;
     observed.push(this);
   }
   observe(target: Element) {

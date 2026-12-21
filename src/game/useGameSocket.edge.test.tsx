@@ -16,7 +16,9 @@ class FakeWebSocket {
   readyState = FakeWebSocket.OPEN;
   sent: unknown[] = [];
   private listeners = new Map<string, ((event: Record<string, unknown>) => void)[]>();
-  constructor(readonly url: string) {
+  readonly url: string;
+  constructor(url: string) {
+    this.url = url;
     FakeWebSocket.all.push(this);
   }
   addEventListener(type: string, cb: (event: Record<string, unknown>) => void) {
