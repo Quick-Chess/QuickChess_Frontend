@@ -115,12 +115,19 @@ describe('install', () => {
     expect(native.install).toHaveBeenCalledOnce();
   });
 
-  it('the installer can’t open → error with Try again', async () => {
+  it('the installer can’t open → error; "Try again" reopens it', async () => {
     const { updater, native } = makeUpdater();
     native.install.mockRejectedValueOnce(new Error('no activity'));
     await updater.check();
     await updater.install();
-    expect(updater.getState().phase).toEqual({ kind: 'failed', reason: 'installer' });
+    expect(updater.getState().phase).toMatchObject({ kind: 'failed', reason: 'installer' });
+
+    // "Try again" reopens the installer with the same file, without downloading again (#120).
+    await updater.install();
+    expect(native.install).toHaveBeenCalledTimes(2);
+    expect(native.install).toHaveBeenLastCalledWith('/cache/updates/quickchess-1.0.4.apk');
+    expect(native.download).toHaveBeenCalledOnce();
+    expect(updater.getState().phase.kind).toBe('ready');
   });
 });
 

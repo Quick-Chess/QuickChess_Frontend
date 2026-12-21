@@ -34,7 +34,9 @@ export type UpdatePhase =
   | { kind: 'downloading'; release: AppRelease; percent?: number }
   | { kind: 'ready'; release: AppRelease; path: string }
   | { kind: 'needs-permission'; release: AppRelease; path: string }
-  | { kind: 'failed'; reason: DownloadFailure | 'no-release' | 'installer' };
+  | { kind: 'failed'; reason: DownloadFailure | 'no-release' }
+  // The installer couldn't open: the download is kept, so "Try again" reopens it (#120).
+  | { kind: 'failed'; reason: 'installer'; release: AppRelease; path: string };
 
 export interface UpdateState {
   phase: UpdatePhase;
@@ -144,7 +146,7 @@ export class Updater {
     }
   }
 
-  #fail(reason: DownloadFailure | 'no-release' | 'installer') {
+  #fail(reason: DownloadFailure | 'no-release') {
     // Automatic checks fail quietly; the next one tries again.
     if (this.#state.visible) this.#set({ phase: { kind: 'failed', reason } });
     else this.#set({ phase: { kind: 'idle' } });
@@ -153,7 +155,8 @@ export class Updater {
   /** "Install now": Android's installer, or first the one-time permission. */
   async install(): Promise<void> {
     const { phase } = this.#state;
-    if (phase.kind !== 'ready' && phase.kind !== 'needs-permission') return;
+    const retry = phase.kind === 'failed' && phase.reason === 'installer';
+    if (phase.kind !== 'ready' && phase.kind !== 'needs-permission' && !retry) return;
     const { release, path } = phase;
     let allowed: boolean;
     try {
@@ -170,7 +173,7 @@ export class Updater {
       // Stays "ready": if the player cancels Android's installer, they can tap again.
       await this.#deps.native.install(path);
     } catch {
-      this.#set({ phase: { kind: 'failed', reason: 'installer' }, visible: true });
+      this.#set({ phase: { kind: 'failed', reason: 'installer', release, path }, visible: true });
     }
   }
 

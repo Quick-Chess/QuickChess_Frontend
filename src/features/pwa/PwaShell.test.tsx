@@ -104,3 +104,68 @@ describe('iPhone install banner (#68)', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 });
+
+describe('Home Screen app: links to other sites (#68, #116)', () => {
+  /** Clicks a link to `href` inside the page; returns whether the app stopped the navigation. */
+  function clickLink(href: string, init: MouseEventInit = {}) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.innerHTML = '<span>open</span>';
+    document.body.append(link);
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+    link.querySelector('span')!.dispatchEvent(event);
+    link.remove();
+    return event.defaultPrevented;
+  }
+
+  it('open in the browser, not inside the app window', () => {
+    mocks.standalone = true;
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    show();
+    expect(clickLink('https://github.com/Quick-Chess')).toBe(true);
+    expect(open).toHaveBeenCalledWith(
+      'https://github.com/Quick-Chess',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    open.mockRestore();
+  });
+
+  it('links within QuickChess, other buttons and handled clicks are left alone', () => {
+    mocks.standalone = true;
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    show();
+    expect(clickLink(`${window.location.origin}/docs`)).toBe(false);
+    expect(clickLink('https://github.com/', { button: 1 })).toBe(false);
+    const handled = new MouseEvent('click', { bubbles: true, cancelable: true });
+    handled.preventDefault();
+    document.body.dispatchEvent(handled);
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('in the browser itself, links behave normally', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    show();
+    expect(clickLink('https://github.com/Quick-Chess')).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('stops listening when it leaves the screen', () => {
+    mocks.standalone = true;
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    show().unmount();
+    clickLink('https://github.com/Quick-Chess');
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('a stored "shown at" that is not a number shows the iPhone banner again', () => {
+    mocks.ios = true;
+    localStorage.setItem('quickchess.iosInstallShownAt', 'garbage');
+    show();
+    expect(screen.getByRole('complementary', { name: /Home Screen/ })).toBeInTheDocument();
+  });
+});
