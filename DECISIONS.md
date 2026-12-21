@@ -15,6 +15,18 @@ Format per entry: **Decision** — why. _Alternatives:_ what was not chosen and 
 - **Own decisions log** (this file) instead of a section in the backend's: the frontend is a
   separate project and will likely be a separate repository.
 
+## Step F47 — Coverage and test reports (GitHub issue #118)
+
+- **`@vitest/coverage-v8`** over all of `src` (untested files count as 0%), plus Vitest's HTML test
+  report; `scripts/test-reports.mjs` writes a summary and a landing page from both.
+- **Visible everywhere, gated nowhere** (the user's choice): every PR shows the totals and the
+  least-covered files in its job summary and attaches the reports; `main` publishes them to GitHub
+  Pages. A PR fails only when a test fails, never on a percentage.
+- **The reports are generated even when tests fail** (`scripts/run-tests-with-reports.mjs`), so the
+  report says what failed.
+- **A slow first load is not a test's job:** the Insights tests load the on-demand page once in
+  `beforeAll`; under coverage that load took over 5 s and timed out the first test.
+
 ## Step F46 — Dependency overrides for security alerts (GitHub issue #108)
 
 - **`overrides` in package.json** for a vulnerable package that a dependency pins and that has no

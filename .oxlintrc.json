@@ -18,5 +18,12 @@
       }
     ]
   },
-  "ignorePatterns": ["dist/**", ".next/**", "next-env.d.ts", "android/**"]
+  "ignorePatterns": [
+    "dist/**",
+    ".next/**",
+    "next-env.d.ts",
+    "android/**",
+    "reports/**",
+    "coverage/**"
+  ]
 }
