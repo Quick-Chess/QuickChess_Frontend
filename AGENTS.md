@@ -19,15 +19,16 @@ React 19, Next.js 16.5.2 (static export, Turbopack; pinned exactly: 16.5.3's nat
 
 ## Commands
 
-| Command                                    | What it does                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------------- |
-| `npm ci`                                   | Install                                                                         |
-| `npm run dev`                              | Next.js dev server on http://localhost:5173; proxies `/api` to `localhost:3000` |
-| `npm test` / `npm test -- src/screens/Lob` | Vitest once; a path or `-t "name"` narrows it (`npm run test:watch` to watch)   |
-| `npm run typecheck`                        | `next typegen && tsc --noEmit`                                                  |
-| `npm run lint`                             | oxlint                                                                          |
-| `npm run format` / `format:check`          | Prettier                                                                        |
-| `npm run build` / `npm start`              | Type-check + static export to `dist/` / serve `dist/` locally on port 5173      |
+| Command                                    | What it does                                                                              |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `npm ci`                                   | Install                                                                                   |
+| `npm run dev`                              | Next.js dev server on http://localhost:5173; proxies `/api` to `localhost:3000`           |
+| `npm test` / `npm test -- src/screens/Lob` | Vitest once; a path or `-t "name"` narrows it (`npm run test:watch` to watch)             |
+| `npm run test:coverage`                    | Tests with coverage; `reports/index.html` (also on every PR and on GitHub Pages for main) |
+| `npm run typecheck`                        | `next typegen && tsc --noEmit`                                                            |
+| `npm run lint`                             | oxlint                                                                                    |
+| `npm run format` / `format:check`          | Prettier                                                                                  |
+| `npm run build` / `npm start`              | Type-check + static export to `dist/` / serve `dist/` locally on port 5173                |
 
 There is no single `check` script: CI runs typecheck, lint, format check, tests and build separately.
 
