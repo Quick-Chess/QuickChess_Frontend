@@ -31,6 +31,9 @@ export default defineConfig({
     // npm run test:coverage (TEST_REPORTS=1) adds an HTML report of every test and a JSON file of
     // the results (for the summary) in reports/tests.
     ...(process.env.TEST_REPORTS && {
+      // Coverage instruments every line and slows the whole suite: allow 15 s per test there
+      // (plain `npm test` keeps Vitest's 5 s). Two tests timed out under coverage only.
+      testTimeout: 15_000,
       reporters: [
         'default',
         ['html', { outputDir: 'reports/tests' }],
@@ -51,6 +54,8 @@ export default defineConfig({
       ],
       reportsDirectory: 'reports/coverage',
       reporter: ['html', 'json-summary', 'text-summary'],
+      // Also when a test fails: the report should show the failure next to the coverage.
+      reportOnFailure: true,
       // No percentage gate (the user's choice, #118): a PR fails only when a test fails.
     },
   },
