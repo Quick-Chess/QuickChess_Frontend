@@ -5,10 +5,11 @@
  * to ask for a promotion piece. The server decides whether a move is legal.
  */
 import { Chess, type Square as ChessSquare } from 'chess.js';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Chessboard, type PieceDropHandlerArgs, type SquareHandlerArgs } from 'react-chessboard';
 import { type Color, type PromotionPiece } from '../entities/game/index.ts';
 import { Button } from '../shared/ui/index.ts';
+import { usePieceLabels } from './pieceLabels.ts';
 
 interface GameBoardProps {
   fen: string;
@@ -130,10 +131,14 @@ export function GameBoard({ fen, orientation, canMoveAs, lastMove, onMove }: Gam
     squareStyles[target.to] = { ...squareStyles[target.to], ...(target.isCapture ? RING : DOT) };
   }
 
+  // Screen readers: name every piece ("White pawn on e2"); the library leaves them unnamed (#114).
+  const boardRef = useRef<HTMLDivElement>(null);
+  usePieceLabels(boardRef);
+
   // A square box reserved before the board draws (no layout shift); board-surface: no scroll,
   // zoom or text selection while touching it (index.css, #67).
   return (
-    <div className="board-surface relative aspect-square w-full" data-testid="board">
+    <div ref={boardRef} className="board-surface relative aspect-square w-full" data-testid="board">
       <Chessboard
         options={{
           id: 'game-board',

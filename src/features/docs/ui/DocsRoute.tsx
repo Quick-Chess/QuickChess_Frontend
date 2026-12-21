@@ -63,7 +63,7 @@ function DocsNav({ current }: { current?: string }) {
         <span className="sr-only">Search the documentation</span>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-500"
+          className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-400"
         >
           ⌕
         </span>
@@ -77,7 +77,7 @@ function DocsNav({ current }: { current?: string }) {
         />
         <kbd
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-2 my-auto flex h-5 items-center rounded border border-stone-700 px-1.5 text-[0.7rem] text-stone-500"
+          className="pointer-events-none absolute inset-y-0 right-2 my-auto flex h-5 items-center rounded border border-stone-700 px-1.5 text-[0.7rem] text-stone-400"
         >
           /
         </kbd>
@@ -100,7 +100,7 @@ function DocsNav({ current }: { current?: string }) {
         if (docs.length === 0) return null;
         return (
           <div key={group}>
-            <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-stone-500">
+            <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-stone-400">
               {GROUPS[group].title}
             </p>
             <ul className="space-y-0.5 border-l border-stone-800">
@@ -129,10 +129,10 @@ function DocsNav({ current }: { current?: string }) {
       })}
 
       {matches.length === 0 && (
-        <p className="px-3 text-sm text-stone-500">No pages match “{query.trim()}”.</p>
+        <p className="px-3 text-sm text-stone-400">No pages match “{query.trim()}”.</p>
       )}
 
-      <p className="px-3 text-xs text-stone-600">Reviewed {DOCS_UPDATED}</p>
+      <p className="px-3 text-xs text-stone-400">Reviewed {DOCS_UPDATED}</p>
     </div>
   );
 
@@ -143,12 +143,12 @@ function DocsNav({ current }: { current?: string }) {
       <details className="group rounded-xl border border-stone-700/70 bg-stone-950/40 lg:hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm">
           <span>
-            <span className="text-stone-500">Documentation · </span>
+            <span className="text-stone-400">Documentation · </span>
             <span className="font-medium text-stone-100">{currentTitle}</span>
           </span>
           <span
             aria-hidden="true"
-            className="text-stone-500 transition-transform group-open:rotate-180"
+            className="text-stone-400 transition-transform group-open:rotate-180"
           >
             ▾
           </span>
@@ -328,7 +328,7 @@ function DocCard({ doc }: { doc: Doc }) {
           </span>
         </span>
         <span className="mt-1 block text-sm leading-relaxed text-stone-400">{doc.description}</span>
-        <span className="mt-3 block text-xs text-stone-500">{doc.readingMinutes} min read</span>
+        <span className="mt-3 block text-xs text-stone-400">{doc.readingMinutes} min read</span>
       </span>
     </Link>
   );
@@ -349,7 +349,7 @@ function DocArticle({ doc }: { doc: Doc }) {
   return (
     <div className="grid min-w-0 gap-10 xl:grid-cols-[minmax(0,1fr)_13rem]">
       <article className="min-w-0 pb-16">
-        <nav aria-label="Breadcrumb" className="mb-6 text-sm text-stone-500">
+        <nav aria-label="Breadcrumb" className="mb-6 text-sm text-stone-400">
           <Link to="/docs" className="hover:text-stone-200">
             Docs
           </Link>
@@ -371,7 +371,7 @@ function DocArticle({ doc }: { doc: Doc }) {
             <div className="mt-3 text-lg leading-relaxed text-stone-300 [&_a]:text-amber-300 [&_a]:underline [&_a]:underline-offset-4 [&_p]:m-0 [&_strong]:text-stone-100">
               <Markdown>{doc.lead}</Markdown>
             </div>
-            <p className="mt-3 text-sm text-stone-500">
+            <p className="mt-3 text-sm text-stone-400">
               {doc.readingMinutes} min read · Reviewed {DOCS_UPDATED}
             </p>
           </div>
@@ -381,7 +381,7 @@ function DocArticle({ doc }: { doc: Doc }) {
           <Markdown>{doc.body}</Markdown>
         </div>
 
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-stone-800 pt-6 text-sm text-stone-500">
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-stone-800 pt-6 text-sm text-stone-400">
           <p>
             Something unclear or wrong?{' '}
             <a
@@ -425,7 +425,7 @@ function PagerLink({ doc, direction }: { doc: Doc; direction: 'previous' | 'next
         isNext ? 'text-right sm:col-start-2' : ''
       }`}
     >
-      <span className="block text-xs uppercase tracking-wider text-stone-500">
+      <span className="block text-xs uppercase tracking-wider text-stone-400">
         {isNext ? 'Next' : 'Previous'}
       </span>
       <span className="mt-1 block font-semibold text-stone-100 group-hover:text-amber-300">
@@ -506,7 +506,7 @@ function TableOfContents({ headings, activeId }: { headings: TocHeading[]; activ
       aria-label="On this page"
       className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto"
     >
-      <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">
+      <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-400">
         On this page
       </p>
       <ul className="space-y-1 border-l border-stone-800 text-sm">
@@ -520,7 +520,7 @@ function TableOfContents({ headings, activeId }: { headings: TocHeading[]; activ
               } ${
                 heading.id === activeId
                   ? 'border-amber-400 text-amber-300'
-                  : 'border-transparent text-stone-500 hover:text-stone-200'
+                  : 'border-transparent text-stone-400 hover:text-stone-200'
               }`}
             >
               {heading.text}
@@ -535,7 +535,7 @@ function TableOfContents({ headings, activeId }: { headings: TocHeading[]; activ
 function DocNotFound(): ReactNode {
   return (
     <div className="space-y-4 py-10">
-      <p className="text-5xl text-stone-600" aria-hidden="true">
+      <p className="text-5xl text-stone-400" aria-hidden="true">
         ♚
       </p>
       <h1 className="text-2xl font-semibold text-stone-50">This page doesn’t exist</h1>

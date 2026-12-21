@@ -45,8 +45,8 @@ describe('create a game', () => {
     const user = userEvent.setup();
     renderApp('/lobby');
 
-    await user.click(await screen.findByRole('button', { name: /Black/ }));
-    expect(screen.getByRole('button', { name: /Black/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(await screen.findByRole('button', { name: /Black$/ }));
+    expect(screen.getByRole('button', { name: /Black$/ })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Create game' }));
 
     expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();

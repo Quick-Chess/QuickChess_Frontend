@@ -43,7 +43,7 @@ export function CurrentGames() {
                 {game.opponent ? (
                   <span className="font-medium">{game.opponent.name}</span>
                 ) : (
-                  <span className="italic text-stone-500">nobody yet</span>
+                  <span className="italic text-stone-400">nobody yet</span>
                 )}
               </span>
               {game.status === 'waiting' ? (
@@ -51,7 +51,7 @@ export function CurrentGames() {
               ) : (
                 <span className="text-green-400">In progress · {game.movesPlayed} moves</span>
               )}
-              <span className="ml-auto font-mono text-xs text-stone-500">{game.gameId}</span>
+              <span className="ml-auto font-mono text-xs text-stone-400">{game.gameId}</span>
             </Link>
           </li>
         ))}
