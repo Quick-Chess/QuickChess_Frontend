@@ -132,7 +132,8 @@ interface TooltipProps {
   label?: unknown;
 }
 
-function ChartTooltip({
+/** Exported for its own tests (Recharts only renders it during a real pointer hover). */
+export function ChartTooltip({
   active,
   payload,
   label,
