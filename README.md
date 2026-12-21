@@ -164,6 +164,7 @@ There's one **build-time** setting, documented in [`.env.example`](.env.example)
 ```bash
 npm test             # all tests once (Vitest + React Testing Library, jsdom)
 npm run test:watch   # re-run on file changes
+npm run test:coverage  # with coverage + HTML reports: open reports/index.html
 ```
 
 - **No backend needed:** tests use a fake backend and a fake WebSocket ([`src/test/helpers.tsx`](src/test/helpers.tsx)), so they run without the server.
@@ -178,17 +179,18 @@ npm run typecheck && npm run lint && npm run format:check && npm test && npm run
 
 ## npm scripts
 
-| Command                           | What it does                            |
-| --------------------------------- | --------------------------------------- |
-| `npm run dev`                     | Dev server with hot reload on port 5173 |
-| `npm run build`                   | Type-check, then build to `dist/`       |
-| `npm start`                       | Serve the built `dist/` on port 5173    |
-| `npm test` / `test:watch`         | Run the tests / re-run on changes       |
-| `npm run typecheck`               | TypeScript only                         |
-| `npm run lint`                    | oxlint                                  |
-| `npm run format` / `format:check` | Prettier: write / check only            |
-| `npm run android:sync`            | Build, then copy into the Android app   |
-| `npm run android:open`            | Open `android/` in Android Studio       |
+| Command                           | What it does                                    |
+| --------------------------------- | ----------------------------------------------- |
+| `npm run dev`                     | Dev server with hot reload on port 5173         |
+| `npm run build`                   | Type-check, then build to `dist/`               |
+| `npm start`                       | Serve the built `dist/` on port 5173            |
+| `npm test` / `test:watch`         | Run the tests / re-run on changes               |
+| `npm run test:coverage`           | Tests with coverage; HTML reports in `reports/` |
+| `npm run typecheck`               | TypeScript only                                 |
+| `npm run lint`                    | oxlint                                          |
+| `npm run format` / `format:check` | Prettier: write / check only                    |
+| `npm run android:sync`            | Build, then copy into the Android app           |
+| `npm run android:open`            | Open `android/` in Android Studio               |
 
 ## Project structure
 
@@ -284,18 +286,18 @@ QuickChess runs in production at:
 
 Every pull request runs **one workflow, PR checks**. **Nothing runs until the pull request has the `READY_FOR_REVIEW` label**; then all ten checks run, and **all must pass** to merge into `main` (End-to-end once it has proven stable):
 
-| Check                        | What it verifies                                                                                                            |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Ready for review             | The pull request has the `READY_FOR_REVIEW` label. Without it, this fails within seconds and nothing else runs              |
-| Linked issue                 | The description closes an issue, for example `Closes #12`                                                                   |
-| Issue assigned to PR author  | That issue is assigned to the pull request's author                                                                         |
-| Issue status: In Code Review | That issue's Status is **In Code Review** on the [project board](https://github.com/orgs/Quick-Chess/projects/3)            |
-| Type check (TypeScript)      | `npm run typecheck`                                                                                                         |
-| Lint (oxlint)                | `npm run lint`                                                                                                              |
-| Formatting (Prettier)        | `npm run format:check`                                                                                                      |
-| Unit tests (Vitest)          | `npm test`                                                                                                                  |
-| Production build             | `npm run build`                                                                                                             |
-| End-to-end                   | The [Playwright suite](https://github.com/Quick-Chess/QuickChess_E2E): two players in two browsers, a full game, Past games |
+| Check                        | What it verifies                                                                                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ready for review             | The pull request has the `READY_FOR_REVIEW` label. Without it, this fails within seconds and nothing else runs                                        |
+| Linked issue                 | The description closes an issue, for example `Closes #12`                                                                                             |
+| Issue assigned to PR author  | That issue is assigned to the pull request's author                                                                                                   |
+| Issue status: In Code Review | That issue's Status is **In Code Review** on the [project board](https://github.com/orgs/Quick-Chess/projects/3)                                      |
+| Type check (TypeScript)      | `npm run typecheck`                                                                                                                                   |
+| Lint (oxlint)                | `npm run lint`                                                                                                                                        |
+| Formatting (Prettier)        | `npm run format:check`                                                                                                                                |
+| Unit tests (Vitest)          | `npm run test:coverage` (coverage in the job summary, reports as an artifact; [latest on `main`](https://quick-chess.github.io/QuickChess_Frontend/)) |
+| Production build             | `npm run build`                                                                                                                                       |
+| End-to-end                   | The [Playwright suite](https://github.com/Quick-Chess/QuickChess_E2E): two players in two browsers, a full game, Past games                           |
 
 **Main build** also builds `main` after every merge.
 
