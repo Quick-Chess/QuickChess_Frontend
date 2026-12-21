@@ -214,6 +214,14 @@ After each merge, **Main build** checks that `main` still builds.
 
 ## Tests
 
+**Coverage and reports:** `npm run test:coverage` runs the tests with coverage and writes
+`reports/index.html` (totals, failed tests, least-covered files), linking the full test report
+(`reports/tests/`) and coverage report (`reports/coverage/`). Every pull request shows the same
+summary on its **Unit tests** check and attaches the reports (artifact `test-reports`); the latest
+for `main` is published at https://quick-chess.github.io/QuickChess_Frontend/. There is no
+percentage gate: a pull request fails only when a test fails. New code should come with tests
+for its scenarios, errors included.
+
 - **Every change needs tests.** A bug fix starts with a test that fails without the fix.
 - **Don't delete or weaken an existing test** without a replacement that covers the same behaviour, and explain why in the pull request.
 - **How to write them:**

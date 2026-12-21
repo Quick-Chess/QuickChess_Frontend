@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ALICE_USER,
   errorBody,
@@ -7,6 +7,7 @@ import {
   renderApp,
   type SentRequest,
 } from '../../test/helpers.tsx';
+import { loadInsightsPage } from './index.ts';
 import type { InsightsSummary, InsightsTrends } from './model.ts';
 import { sampleSummary, sampleTrends } from './testData.ts';
 
@@ -44,6 +45,12 @@ const PAGE_LOAD = { timeout: 5000 };
 
 const trendsCalls = (requests: SentRequest[]) =>
   requests.filter((r) => r.path.startsWith('/insights/trends')).map((r) => r.path);
+
+// The page and Recharts load on demand: load them once here, with time to spare (slow with
+// coverage on), instead of inside the first test's 5 s (#118: it timed out under coverage).
+beforeAll(async () => {
+  await loadInsightsPage();
+}, 60_000);
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
