@@ -4,6 +4,7 @@
  * message, and actions while reconnecting.
  */
 import { act, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '../shared/api/index.ts';
 import { ApiError } from '../shared/api/ApiError.ts';
@@ -42,9 +43,10 @@ class FakeWebSocket {
 const latest = () => FakeWebSocket.all.at(-1)!;
 
 const onAuthFailed = vi.fn();
-let socket!: ReturnType<typeof useGameSocket>;
+/** The hook's latest result, for calling its actions from the tests. */
+const probe: { socket?: ReturnType<typeof useGameSocket> } = {};
 function Probe() {
-  socket = useGameSocket({
+  const socket = useGameSocket({
     gameId: '23456789',
     initial: {
       game: { id: '23456789', status: 'active' } as never,
@@ -52,6 +54,9 @@ function Probe() {
       receivedAt: 0,
     },
     onAuthFailed,
+  });
+  useEffect(() => {
+    probe.socket = socket;
   });
   return (
     <>
@@ -154,15 +159,15 @@ describe('messages and actions', () => {
     render(<Probe />);
     act(() => latest().emit('open'));
     act(() => {
-      socket.move('e2', 'e4');
-      socket.move('a7', 'a8', 'q');
-      socket.resign();
-      socket.offerDraw();
-      socket.acceptDraw();
-      socket.declineDraw();
-      socket.offerRematch();
-      socket.acceptRematch();
-      socket.declineRematch();
+      probe.socket!.move('e2', 'e4');
+      probe.socket!.move('a7', 'a8', 'q');
+      probe.socket!.resign();
+      probe.socket!.offerDraw();
+      probe.socket!.acceptDraw();
+      probe.socket!.declineDraw();
+      probe.socket!.offerRematch();
+      probe.socket!.acceptRematch();
+      probe.socket!.declineRematch();
     });
     expect(latest().sent).toEqual([
       { type: 'move', from: 'e2', to: 'e4' },
@@ -180,7 +185,7 @@ describe('messages and actions', () => {
   it('an action while the connection is down says it is reconnecting', () => {
     render(<Probe />);
     act(() => latest().drop(1006));
-    act(() => socket.resign());
+    act(() => probe.socket!.resign());
     expect(text('error')).toBe('NOT_CONNECTED: Not connected to the server. Reconnecting…');
   });
 });
