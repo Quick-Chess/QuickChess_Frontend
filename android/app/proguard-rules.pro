@@ -36,3 +36,15 @@
 # Readable stack traces in crash reports, without keeping the names.
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Classes Android libraries create by reflection (#139). WorkManager, pulled in by the live-update
+# plugin (#77), starts at launch (androidx.startup) and creates its Room database WorkDatabase_Impl
+# by its no-argument constructor; R8 removed it and every release APK crashed before its first
+# screen (NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init>). Workers and input
+# mergers are created the same way when a job runs. android.yml checks R8 kept these (seeds file).
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class * extends androidx.work.InputMerger { public <init>(); }
+-printseeds build/outputs/r8-seeds.txt

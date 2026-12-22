@@ -75,7 +75,7 @@ Debug builds can be inspected from desktop Chrome: connect the phone (USB debugg
 - **Network:** release builds are HTTPS-only and trust only system certificates; debug builds also allow HTTP and user certificates (local backend, proxies).
 - **No backups** (`allowBackup="false"`, `data_extraction_rules.xml`): the login is tied to this phone.
 - **Orientation:** phones portrait, tablets (smallest side ≥ 600 dp) may turn.
-- Release builds are minified (R8) and shrink unused resources.
+- Release builds are minified (R8) and shrink unused resources. R8 removes code nothing seems to call, including constructors that libraries call **by reflection**: keep those in `android/app/proguard-rules.pro`. A missing one built fine but crashed every release APK at launch (#139: WorkManager's `WorkDatabase_Impl`). The Android workflow fails a pull request if R8's seeds file (`-printseeds`) lacks them; when a native library is added, add its reflective classes to the rules and to that check, and test the **signed release** APK on a phone, not only the debug one.
 
 ## Behaviour in the app
 

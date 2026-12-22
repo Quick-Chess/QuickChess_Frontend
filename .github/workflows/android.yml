@@ -98,6 +98,35 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
 
+      # Building isn't enough: R8 once removed a constructor WorkManager calls by reflection at
+      # launch, and every release APK crashed before its first screen (#139). The seeds file lists
+      # what the keep rules kept (proguard-rules.pro, -printseeds); fail if one of these is missing.
+      - name: Check that R8 kept the classes created by reflection
+        working-directory: android
+        run: |
+          seeds=app/build/outputs/r8-seeds.txt
+          if [ ! -f "$seeds" ]; then
+            echo "::error::$seeds not found (R8 -printseeds in proguard-rules.pro)"
+            find app/build/outputs -name '*.txt' | head -20
+            exit 1
+          fi
+          missing=0
+          for entry in \
+            'androidx.work.impl.WorkDatabase_Impl: WorkDatabase_Impl()' \
+            'ee.forgr.capacitor_updater.HeadlessUpdateWorker: HeadlessUpdateWorker(android.content.Context,androidx.work.WorkerParameters)'; do
+            if grep -qF "$entry" "$seeds"; then
+              echo "kept: $entry"
+            else
+              echo "::error::R8 did not keep $entry"
+              missing=1
+            fi
+          done
+          if [ "$missing" = 1 ]; then
+            echo "Entries in $seeds for androidx.work and the updater:"
+            grep -E 'androidx\.work\.impl\.WorkDatabase_Impl|HeadlessUpdateWorker' "$seeds" | head -20 || true
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@v7
         with:
           name: quickchess-debug-${{ env.VERSION_NAME }}
