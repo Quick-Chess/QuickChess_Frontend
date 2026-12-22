@@ -15,6 +15,43 @@ Format per entry: **Decision** — why. _Alternatives:_ what was not chosen and 
 - **Own decisions log** (this file) instead of a section in the backend's: the frontend is a
   separate project and will likely be a separate repository.
 
+## Step F48 — The Android app signs in with cookies, served as chess.quadtekk.in (GitHub issue #136, epic #135)
+
+Supersedes the token login of #72 (and DECISIONS F29's `https://localhost` page address).
+
+- **Why it works:** cookies marked `SameSite=Lax` are sent only to the page's own site. The app's
+  page ran on `https://localhost`, so every API call was cross-site and the app needed bearer
+  tokens, a client header and WebSocket tickets. Capacitor's `server.hostname` makes the page
+  `https://chess.quadtekk.in` while every file still comes from the APK (offline start, same
+  speed). The API, `chess-api.quadtekk.in`, is then the same site (`quadtekk.in`) and its cookies
+  are first-party, exactly as on the website. One login path for every device, and better-auth
+  (backend #138) migrates it once.
+- **What went:** `tokenAuth.ts`, the `ApiClient`'s token branch (`usesTokens`, `socketParams`,
+  renewal on `401 MISSING_TOKEN`), the socket's ticket fetch and its 4401 retry. The app now runs
+  the website's code path. The old refresh token is deleted from secure storage at the first start
+  (`forgetOldRefreshToken`); the plugin goes after #137.
+- **The version:** without the client header the server reads the app's version from the
+  User-Agent, `QuickChessAndroid/<versionName>` (Capacitor `appendUserAgent`, set at sync time from
+  the workflows' `VERSION_NAME`, the same value Gradle builds in; backend #145). It reaches
+  WebSocket upgrades too, which a custom header can't.
+- **Old apps stay safe:** `android/native-level` goes from 1 to 2. The web code from here on
+  expects cookies, so live updates built from it skip APKs with level 1 (still on
+  `https://localhost` and tokens) and those apps look for the APK update instead (#76). The
+  backend keeps their token login until #137 raises `MIN_ANDROID_VERSION`.
+- **Cookies on disk:** the WebView writes cookies to disk only now and then; `MainActivity`
+  flushes them in `onPause`, so a login survives the app being killed in the background.
+- **Rules from now on:**
+  - the website and the API must stay on one site;
+  - app code never fetches from `chess.quadtekk.in` (Capacitor answers it from the APK);
+  - changing the hostname or scheme needs a new APK.
+
+  A native iOS app (Capacitor iOS can't serve `https://chess.quadtekk.in`) would need tokens again.
+
+- **Accepted costs:**
+  - everyone logs in once after updating;
+  - on-device settings kept in `localStorage` (mute, dismissed banners) start fresh, because the page's address changed.
+- **Local builds:** page and API must be the same site there too. `ANDROID_LOCAL_BACKEND=1` serves the page on `http://localhost`, and `adb reverse tcp:3000 tcp:3000` puts the API on `http://localhost:3000` (docs/dev/android.md).
+
 ## Step F47 — Coverage and test reports (GitHub issue #118)
 
 - **`@vitest/coverage-v8`** over all of `src` (untested files count as 0%), plus Vitest's HTML test

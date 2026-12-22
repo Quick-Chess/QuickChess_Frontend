@@ -1,5 +1,5 @@
 /**
- * The refresh token's secure storage in the Android app (#72, #93).
+ * Deleting the refresh token that apps from before cookies kept in secure storage (#136; #72, #93).
  *
  * The mock behaves like a real Capacitor plugin object: it answers EVERY property with a native
  * method, including `then`, and a method the native side doesn't have never answers. Returning
@@ -42,25 +42,24 @@ vi.mock('capacitor-secure-storage-plugin', () => {
   return { SecureStoragePlugin };
 });
 
-const { secureTokenStorage } = await import('./secureStorage.ts');
+const { forgetOldRefreshToken } = await import('./secureStorage.ts');
 
 afterEach(() => {
   native.values.clear();
   native.calls.length = 0;
 });
 
-describe('secureTokenStorage', () => {
-  it('no saved token → load() answers undefined (no hang, #93)', async () => {
-    await expect(secureTokenStorage.load()).resolves.toBeUndefined();
-    expect(native.calls).not.toContain('then');
-  }, 2000);
+describe('forgetOldRefreshToken', () => {
+  it('deletes the old refresh token', async () => {
+    native.values.set('qc.refreshToken', 'refresh.1.x');
+    native.values.set('something.else', 'kept');
+    await forgetOldRefreshToken();
+    expect(native.values.has('qc.refreshToken')).toBe(false);
+    expect(native.values.get('something.else')).toBe('kept');
+    expect(native.calls).toEqual(['remove']);
+  });
 
-  it('save, load, clear', async () => {
-    await secureTokenStorage.save('refresh.1.x');
-    await expect(secureTokenStorage.load()).resolves.toBe('refresh.1.x');
-    await secureTokenStorage.clear();
-    await expect(secureTokenStorage.load()).resolves.toBeUndefined();
-    await expect(secureTokenStorage.clear()).resolves.toBeUndefined(); // nothing to remove: fine
-    expect(native.calls).not.toContain('then');
-  }, 2000);
+  it('none stored (the usual case): resolves, never throws or hangs (#93)', async () => {
+    await expect(forgetOldRefreshToken()).resolves.toBeUndefined();
+  });
 });
