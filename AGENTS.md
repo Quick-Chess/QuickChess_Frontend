@@ -11,7 +11,7 @@ The web app of **QuickChess**: two people play a timed chess game in the browser
 - **This repo:** a React single-page app built with Next.js as a **static export** (`dist/`, no Next.js server), served as static files. Today the whole app is one client-side page inside Next.js and React Router picks the screen. This stays (DECISIONS.md Step F29, #65): it is what works for the website, the Android app (Capacitor) and the iPhone app alike.
 - **Backend:** [Quick-Chess/QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend): HTTP API + WebSocket. It is the only judge of moves, clocks and results. Its `AGENTS.md` describes the server side.
 - **Production:** `https://chess.quadtekk.in` (static `dist/` on AWS Amplify); the API at `https://chess-api.quadtekk.in`. Deployed by the maintainers from `main`.
-- **In progress:** the apps epic #64: restructure (#45, sub-issues #46–#54, #65: feature folders, zod models, service classes, TanStack Query, AWS Amplify), mobile-first UI and iPhone Home Screen app (#66), Android app with Capacitor (#70). Check their status before large structural changes.
+- **In progress:** the apps epic #64: the rest of the restructure (#45: lobby #49, history #50, live game #51, quality gates #53, Amplify docs #54); the Android app (#70) has only the Google Play release (#79) left; the mobile-first UI and Home Screen app (#66) are done. Also: better-auth sign-in (#123–#126, backend epic Quick-Chess/QuickChess_Backend#138), Play vs computer (#9), and security headers on the production site (#132). Check their status before large structural changes.
 
 ## Stack
 
@@ -113,7 +113,7 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 1. Work starts from an **issue** (labels: one kind — `Bug`, `Enhancement`, `FeatureRequest`, `TechDebt`, `Documentation` — plus `module: …`). Priority, size and severity are board fields ([project board](https://github.com/orgs/Quick-Chess/projects/3)), not labels.
 2. Branch `<type>/<issue>-<short-name>` from the latest `main` (`feat/`, `fix/`, `test/`, `docs/`, `ci/`, `chore/`).
 3. Open a PR whose description says `Closes #N`. Assign the issue to yourself and set its Status to **In Code Review**.
-4. Add the **`READY_FOR_REVIEW`** label: nothing runs before it. Then the 10 checks run: Ready for review, Linked issue, Issue assigned to PR author, Issue status: In Code Review, Type check (TypeScript), Lint (oxlint), Formatting (Prettier), Unit tests (Vitest), Production build, End-to-end (the Playwright suite in QuickChess_E2E; it becomes required once stable). After assigning or moving the issue, **re-run** the failed check.
+4. Add the **`READY_FOR_REVIEW`** label: nothing runs before it. Then the 10 checks run: Ready for review, Linked issue, Issue assigned to PR author, Issue status: In Code Review, Type check (TypeScript), Lint (oxlint), Formatting (Prettier), Unit tests (Vitest), Production build, End-to-end (the Playwright suite in QuickChess_E2E). All 10 are required. After assigning or moving the issue, **re-run** the failed check.
 5. A code reviewer approves (your own approval doesn't count; new commits dismiss approvals); the **author** squash-merges.
 
 Full process: [CONTRIBUTING.md](CONTRIBUTING.md).

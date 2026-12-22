@@ -284,7 +284,7 @@ QuickChess runs in production at:
 
 ## Continuous integration
 
-Every pull request runs **one workflow, PR checks**. **Nothing runs until the pull request has the `READY_FOR_REVIEW` label**; then all ten checks run, and **all must pass** to merge into `main` (End-to-end once it has proven stable):
+Every pull request runs **one workflow, PR checks**. **Nothing runs until the pull request has the `READY_FOR_REVIEW` label**; then all ten checks run, and **all must pass** to merge into `main`:
 
 | Check                        | What it verifies                                                                                                                                      |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
