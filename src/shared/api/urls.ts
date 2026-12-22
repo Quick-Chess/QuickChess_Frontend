@@ -29,9 +29,8 @@ export function apiUrl(path: string): string {
  * The WebSocket URL for one game: one connection = your seat in that game
  * (…/ws/games/<gameId>; backend issue #86).
  */
-export function socketUrl(gameId: string, params: Record<string, string> = {}): string {
-  const query = new URLSearchParams(params).toString();
-  const path = `/ws/games/${encodeURIComponent(gameId)}${query ? `?${query}` : ''}`;
+export function socketUrl(gameId: string): string {
+  const path = `/ws/games/${encodeURIComponent(gameId)}`;
   if (BACKEND_URL) return `${BACKEND_URL.replace(/^http/, 'ws')}${path}`;
   return `ws://${window.location.hostname}:${DEV_BACKEND_PORT}${path}`;
 }

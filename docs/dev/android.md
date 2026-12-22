@@ -23,7 +23,7 @@ Pull requests that touch the app build the APK too, but don't publish it: downlo
 
 Android asks once to allow installs from the browser. Google Play Protect may call the app unrecognised (normal outside the Play Store): **More details → Install anyway**. The debug app is `in.quadtekk.chess.debug`, so it installs next to the signed release app and never replaces it.
 
-> **Login** in the bundled app needs the token login of backend issue #99 (the app's page runs on `https://localhost`, where the API's cookies aren't sent), and the API must allow the origin `https://localhost` (`CORS_ORIGINS`). Until both are deployed, the app opens and shows the docs, but logging in fails.
+> **Login** uses the API's cookies, like the website (#136): the app's page runs on `https://chess.quadtekk.in` (files from the APK), the same site as the API, and the server learns the app's version from the User-Agent (backend #145, which must be deployed first).
 
 **Releases** (signed APK, keystore, secrets): [android-release.md](android-release.md).
 
@@ -56,11 +56,12 @@ cd android
 
 Debug builds may use plain HTTP (`android/app/src/debug/res/xml/network_security_config.xml`); release builds can't.
 
-1. Start the backend (`npm run dev`, port 3000) and add `https://localhost` to its `CORS_ORIGINS`.
-2. Build the app for that address:
-   - emulator: `NEXT_PUBLIC_BACKEND_URL=http://10.0.2.2:3000 npm run android:sync`
-   - phone on the same Wi-Fi: `NEXT_PUBLIC_BACKEND_URL=http://<your computer's IP>:3000 npm run android:sync`
-3. Run it from Android Studio.
+Cookies are only sent when the page and the API are the same site, so locally both are on `localhost`: the page on `http://localhost` and the API on `http://localhost:3000`, which `adb reverse` forwards to your computer (emulator or a USB phone alike).
+
+1. Start the backend (`npm run dev`, port 3000) and add `http://localhost` to its `CORS_ORIGINS`.
+2. `adb reverse tcp:3000 tcp:3000` (again after reconnecting the phone or restarting the emulator).
+3. Build the app for that address: `ANDROID_LOCAL_BACKEND=1 NEXT_PUBLIC_BACKEND_URL=http://localhost:3000 npm run android:sync`.
+4. Run it from Android Studio. Sync again **without** `ANDROID_LOCAL_BACKEND` before building anything else: it is a debug-only setup.
 
 ## Debugging
 
@@ -81,10 +82,10 @@ Debug builds can be inspected from desktop Chrome: connect the phone (USB debugg
 - **Back button / gesture:** closes an open dialog; on the lobby (or the login page) the first press shows "Press back again to exit" and a second within 2 s closes the app; elsewhere it goes back, through the game's own leave guard; without history (opened on a game link) it goes to the start screen.
 - **Outside links** (GitHub, the docs' "Edit this page") open in the phone's browser.
 - **Offline:** "Cannot reach the server" retries by itself when the connection returns, and after 5, 10, 20, then every 30 s.
-- **Login** (#72): the app can't use the API's cookies (its page is `https://localhost`), so it logs in with tokens (backend #99). The access token stays in memory; the refresh token is in secure storage encrypted by the Android Keystore (`capacitor-secure-storage-plugin`), never in `localStorage`. Every request carries `X-QuickChess-Client: android/<versionName>` and `Authorization: Bearer`. Opening the app restores the login silently from the refresh token (the first `401 MISSING_TOKEN` renews and repeats). Game connections use a single-use 30 s ticket: `POST /ws-tickets`, then `/ws/games/<id>?ticket=…&client=…`. Logout forgets both tokens even offline. Needs backend #99 deployed; the backend allows `https://localhost` by default (`APP_ORIGINS`).
+- **Login** (#136): the website's httpOnly cookies. The page runs on `https://chess.quadtekk.in` (Capacitor `server.hostname`; every file still comes from the APK), the same site as the API, so the WebView sends the `SameSite=Lax` cookies with requests and game connections like a browser does. No tokens, no client header, no tickets. The app's version goes in the User-Agent, `… QuickChessAndroid/<versionName>` (`appendUserAgent`, backend #145), for the minimum version (426) and Insights. `MainActivity` writes the cookies to disk whenever the app leaves the screen, so a login survives the app being killed. The app never fetches from `chess.quadtekk.in` itself: Capacitor answers that address from the APK. Versions before #136 used tokens (#72); their refresh token is deleted from secure storage at the first start of a newer version (`shared/native/secureStorage.ts`).
 - **Vibration and sound** (#73): a light tap on every move, a stronger pattern on check and at the end (success on a win, error on a loss), an error buzz on a refused move. Capacitor Haptics in the app (it follows the phone's touch-vibration setting), `navigator.vibrate` in Android browsers, none on iPhone web. Sounds are the web ones, on the media volume. Both have a toggle in the game header (Vibration only where the device can vibrate).
 - **Leaving a game** (#74): during a game, Back (or any in-app link) asks "Leave the game? If you're not back within 1 minute, you lose." with Stay focused. The app going to the background (a call, another app, the screen locked) closes the connection, so the server's 1-minute rule starts and the opponent sees it; coming back reconnects at once (Capacitor `appStateChange`; `visibilitychange` on the website and the Home Screen app). While reconnecting you see your own seconds left; losing this way says "You were away for over 1 minute."
-- **Addresses:** any path without a "." gets `index.html` (Capacitor's default), which React Router needs for `/game/<id>` and the other screens (DECISIONS F29).
+- **Addresses:** the page is `https://chess.quadtekk.in/…`, so "Copy link" gives the real public link. Any path without a "." gets `index.html` (Capacitor's default), which React Router needs for `/game/<id>` and the other screens (DECISIONS F29).
 
 ## Upgrading Capacitor
 

@@ -1,12 +1,11 @@
 /**
  * The API client's rarer paths (#117): error bodies in unexpected shapes, the default report of
- * an unexpected answer, the session-renewal lock across tabs, and an app with no refresh token.
+ * an unexpected answer, the session-renewal lock across tabs, and logout.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { fakeBackend } from '../../test/helpers.tsx';
 import { ApiClient } from './ApiClient.ts';
-import { TokenAuth, type TokenStorage } from './tokenAuth.ts';
 
 const url = (path: string) => `/api${path}`;
 
@@ -60,19 +59,37 @@ describe('renewing the session (website)', () => {
   });
 });
 
-describe('renewing the session (app)', () => {
-  it('no refresh token stored → MISSING_TOKEN, without asking the server', async () => {
-    const storage: TokenStorage = {
-      load: async () => undefined,
-      save: async () => {},
-      clear: async () => {},
-    };
-    const tokenAuth = new TokenAuth({ storage, client: async () => 'android/1.0.9' });
+describe('cookies, the website and the Android app alike (#136)', () => {
+  it('every request sends the cookies and no app header; logout has no body', async () => {
     const requests = fakeBackend(() => ({ status: 204 }));
-    await expect(new ApiClient({ url, tokenAuth }).renewSession()).rejects.toMatchObject({
+    const api = new ApiClient({ url });
+    await api.get('/me');
+    await api.endSession();
+    expect(requests).toEqual([
+      { method: 'GET', path: '/me', body: undefined, withCookies: true },
+      { method: 'POST', path: '/auth/logout', body: undefined, withCookies: true },
+    ]);
+    expect(requests.every((r) => r.client === undefined)).toBe(true);
+  });
+
+  it('logout survives the page closing or navigating: keepalive, a simple request (#112)', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await new ApiClient({ url }).endSession();
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init).toMatchObject({ method: 'POST', keepalive: true, credentials: 'include' });
+    expect(init.body).toBeUndefined(); // no preflight
+    expect(init.headers).toEqual({});
+  });
+
+  it('401 MISSING_TOKEN (not logged in) is not renewed: only TOKEN_EXPIRED is', async () => {
+    const requests = fakeBackend(() => ({
       status: 401,
+      body: { error: { code: 'MISSING_TOKEN', message: 'Not logged in' } },
+    }));
+    await expect(new ApiClient({ url }).get('/me')).rejects.toMatchObject({
       code: 'MISSING_TOKEN',
     });
-    expect(requests).toEqual([]);
+    expect(requests.map((r) => r.path)).toEqual(['/me']);
   });
 });

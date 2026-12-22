@@ -11,17 +11,14 @@
  * - Shapes: every answer is checked with the caller's zod schema. A mismatch is a bug: it is
  *   reported (console.error) and thrown as ApiError INVALID_RESPONSE, never shown raw.
  * - Errors: a failed call throws ApiError (see ApiError.ts).
- * - The Android app (GitHub issue #72) has no cookies: given a TokenAuth (tokenAuth.ts), the
- *   client sends "Authorization: Bearer" and the client header instead, keeps the tokens from
- *   login/signup/refresh answers, renews with the stored refresh token (also at app start: the
- *   first 401 MISSING_TOKEN renews and repeats the call), and gets WebSocket tickets. The rest
- *   of the app doesn't know which way is used.
+ * - The Android app uses the same cookies (GitHub issue #136): its page runs on
+ *   https://chess.quadtekk.in, the API's site, so the WebView treats them as first-party. (It
+ *   used bearer tokens before, #72, while its page ran on https://localhost.)
  *
  * Framework-agnostic: no React. One instance for the app: shared/api/instance.ts.
  */
 import { z } from 'zod';
-import { ApiError, isSessionRejected, NETWORK_ERROR_MESSAGE } from './ApiError.ts';
-import type { TokenAuth } from './tokenAuth.ts';
+import { ApiError, NETWORK_ERROR_MESSAGE } from './ApiError.ts';
 import { readUpgradeDetails, type UpgradeRequired } from '../lib/upgradeRequired.ts';
 
 type Method = 'GET' | 'POST' | 'DELETE';
@@ -46,8 +43,6 @@ export interface ApiClientOptions {
   fetch?: typeof fetch;
   /** Where a response that doesn't match its schema is reported. Defaults to console.error. */
   reportInvalidResponse?: (details: InvalidResponse) => void;
-  /** The Android app's tokens (instance.ts); the website leaves it out and uses cookies. */
-  tokenAuth?: TokenAuth;
   /**
    * Give up on a request after this long (ms): NETWORK_ERROR, so the page offers to retry
    * instead of waiting forever (#93). Default 20 s.
@@ -71,8 +66,6 @@ interface ErrorFields {
 }
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
-
-const wsTicketSchema = z.object({ ticket: z.string().min(1) });
 
 const INVALID_RESPONSE_MESSAGE = 'Something went wrong. Please try again.';
 
@@ -101,75 +94,22 @@ export class ApiClient {
   }
 
   /**
-   * Get new session cookies, or in the app new tokens (also used by the game socket on close
-   * code 4409). Throws ApiError 401 if that isn't possible: log in again.
+   * Get new session cookies (also used by the game socket on close code 4409). Throws ApiError
+   * 401 if that isn't possible: log in again.
    */
   renewSession(): Promise<void> {
-    this.#renewing ??= (
-      this.#options.tokenAuth
-        ? this.#renewTokens(this.#options.tokenAuth)
-        : withLock(() => this.#send('POST', '/auth/refresh', {}))
-    ).finally(() => {
+    this.#renewing ??= withLock(() => this.#send('POST', '/auth/refresh', {})).finally(() => {
       this.#renewing = undefined;
     });
     return this.#renewing;
   }
 
-  /**
-   * Log out on the backend: website, it removes the cookies; app, it ends the login of this
-   * refresh token, and the tokens are forgotten here even if the backend can't be reached.
-   */
+  /** Log out on the backend: it removes the cookies. */
   async endSession(): Promise<void> {
-    const tokenAuth = this.#options.tokenAuth;
-    if (!tokenAuth) {
-      // keepalive: the browser finishes it even if the page navigates or the tab closes right
-      // after "Log out"; otherwise it is cancelled, the cookies stay, and the next visit is still
-      // logged in (#112). A simple request (no body, no custom header): no preflight needed.
-      await this.#send('POST', '/auth/logout', { keepalive: true });
-      return;
-    }
-    const refreshToken = await tokenAuth.refreshToken();
-    await tokenAuth.clear();
-    if (refreshToken) await this.#send('POST', '/auth/logout', { body: { refreshToken } });
-  }
-
-  /** Whether this client uses tokens (the Android app) instead of cookies (the website). */
-  get usesTokens(): boolean {
-    return this.#options.tokenAuth !== undefined;
-  }
-
-  /**
-   * The query string the game's WebSocket URL needs. Website: none (the cookie goes along).
-   * App: a single-use ticket for this game (30 s; backend #99) and the client version (#100).
-   */
-  async socketParams(gameId: string): Promise<Record<string, string>> {
-    const tokenAuth = this.#options.tokenAuth;
-    if (!tokenAuth) return {};
-    const [{ ticket }, client] = await Promise.all([
-      this.post('/ws-tickets', { body: { gameId }, schema: wsTicketSchema }),
-      tokenAuth.client(),
-    ]);
-    return { ticket, client };
-  }
-
-  async #renewTokens(tokenAuth: TokenAuth): Promise<void> {
-    const refreshToken = await tokenAuth.refreshToken();
-    if (!refreshToken) throw new ApiError(401, 'MISSING_TOKEN', 'Not logged in');
-    try {
-      await this.#send('POST', '/auth/refresh', { body: { refreshToken } });
-    } catch (error) {
-      if (isSessionRejected(error)) await tokenAuth.clear(); // that login is over
-      throw error;
-    }
-  }
-
-  /** Whether a failed call is worth one renewal and a second try. */
-  async #shouldRenew(error: unknown): Promise<boolean> {
-    if (!(error instanceof ApiError)) return false;
-    if (error.code === 'TOKEN_EXPIRED') return true;
-    // App start: no access token in memory yet, but a refresh token in storage.
-    const tokenAuth = this.#options.tokenAuth;
-    return error.code === 'MISSING_TOKEN' && !!tokenAuth && !!(await tokenAuth.refreshToken());
+    // keepalive: the browser finishes it even if the page navigates or the tab closes right
+    // after "Log out"; otherwise it is cancelled, the cookies stay, and the next visit is still
+    // logged in (#112). A simple request (no body, no custom header): no preflight needed.
+    await this.#send('POST', '/auth/logout', { keepalive: true });
   }
 
   async #call<T>(method: Method, path: string, options: RequestOptions<T>): Promise<T> {
@@ -177,7 +117,7 @@ export class ApiClient {
     try {
       json = await this.#send(method, path, options);
     } catch (error) {
-      if (!(await this.#shouldRenew(error))) throw error;
+      if (!(error instanceof ApiError && error.code === 'TOKEN_EXPIRED')) throw error;
       await this.renewSession();
       json = await this.#send(method, path, options);
     }
@@ -200,11 +140,9 @@ export class ApiClient {
     options: { body?: unknown; keepalive?: boolean },
   ): Promise<unknown> {
     const doFetch = this.#options.fetch ?? fetch;
-    const tokenAuth = this.#options.tokenAuth;
     const headers: Record<string, string> = {
       ...(options.body !== undefined && { 'content-type': 'application/json' }),
       ...this.#options.extraHeaders?.(),
-      ...(tokenAuth && (await tokenAuth.headers(path))),
     };
     // No answer within the limit (a stalled network, a server that accepts and never replies):
     // abort, and report it as a network error.
@@ -219,8 +157,7 @@ export class ApiClient {
         signal: controller.signal,
         method,
         ...(options.keepalive && { keepalive: true }),
-        // The app never sends cookies: it can't have any, and the backend refuses both kinds.
-        credentials: tokenAuth ? 'omit' : 'include',
+        credentials: 'include',
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       });
@@ -231,10 +168,7 @@ export class ApiClient {
 
     const json: unknown = await res.json().catch(() => undefined);
     clearTimeout(timer);
-    if (res.ok) {
-      await tokenAuth?.accept(json); // login, signup, refresh: keep the new tokens
-      return json;
-    }
+    if (res.ok) return json;
 
     const error = readErrorBody(json);
     // No error body: e.g. the proxy's own 502/504 page while the backend is down.
