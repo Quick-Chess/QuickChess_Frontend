@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { useGameSocket } from '../socket/useGameSocket.ts';
 
 /** The requests whose button is disabled from the click until the server's reply. */
-type OneShotAction = 'offerDraw' | 'offerRematch';
+type OneShotAction = 'offerDraw' | 'offerRematch' | 'takeback';
 
 /**
  * The game socket, where Offer draw and Rematch send at most one request per click: from the
@@ -31,9 +31,11 @@ export function useOneShotActions(socket: ReturnType<typeof useGameSocket>): Soc
     ...socket,
     offerDraw: once('offerDraw'),
     offerRematch: once('offerRematch'),
+    takeback: once('takeback'),
     waitingFor: {
       offerDraw: waiting('offerDraw'),
       offerRematch: waiting('offerRematch'),
+      takeback: waiting('takeback'),
     },
   };
 }

@@ -3,6 +3,7 @@
  *   /              log in, link to sign-up                    (logged in → /lobby)
  *   /signup        sign-up form                               (logged in → /lobby)
  *   /lobby         create or join a game                      (needs a login)
+ *   /play/computer the bot setup: level, colour, Advanced     (needs a login)
  *   /game/:gameId  the game                                   (needs a login)
  *   /past-games    your finished games, filter + pages        (needs a login)
  *   /past-games/:gameId  replay of one finished game          (needs a login)
@@ -14,6 +15,7 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { LoginPage, RequireSession, SignupPage } from './features/auth/index.ts';
+import { BotSetupPage } from './features/bot/index.ts';
 import { PastGameRoute, PastGamesPage } from './features/game-history/index.ts';
 import { DocsPage } from './features/docs/index.ts';
 import { DownloadPage } from './features/download/index.ts';
@@ -36,6 +38,14 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <LobbyPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/play/computer"
+        element={
+          <RequireSession>
+            <BotSetupPage />
           </RequireSession>
         }
       />

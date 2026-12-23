@@ -42,6 +42,13 @@ interface PendingMove {
 
 /** The server's away rule: a player with no connection for this long loses (backend). */
 const AWAY_LIMIT_MS = 60_000;
+/**
+ * In a game against the computer the limit is longer (backend BOT_ABANDON_TIMEOUT_MS, 5 minutes
+ * by default; the catalogue doesn't say it), and the clock keeps running meanwhile.
+ */
+export const BOT_AWAY_LIMIT_MS = 5 * 60_000;
+/** A draw offered within this many plies (5 moves) of a declined one is declined at once. */
+export const BOT_DRAW_REPEAT_PLIES = 10;
 
 export interface LiveGameOptions {
   gameId: string;
@@ -55,6 +62,8 @@ export function useLiveGame(options: LiveGameOptions) {
   const socket = useOneShotActions(useGameSocket(options));
   const { game, yourColor, receivedAt } = socket.snapshot;
   const opponentColor: Color = yourColor === 'white' ? 'black' : 'white';
+  // A game against the computer (#60): the computer plays `bot.color`, you the other side.
+  const { bot } = game;
 
   const { status } = socket;
   const { onGone } = options;
@@ -104,6 +113,12 @@ export function useLiveGame(options: LiveGameOptions) {
 
   const myTurn =
     game.status === 'active' && game.turn === yourColor && !pendingIsCurrent && !connectionEnded;
+  // The computer is thinking: its turn, or your move is on its way (its reply follows).
+  const botThinking =
+    bot !== null &&
+    game.status === 'active' &&
+    !connectionEnded &&
+    (game.turn === bot.color || !!pendingIsCurrent);
   const last = game.moves.at(-1);
 
   // After the end, "View board" closes the result panel: then the moves can be stepped
@@ -131,15 +146,49 @@ export function useLiveGame(options: LiveGameOptions) {
 
   const firstMoveLeft = firstMoveMsLeft(game, receivedAt, now);
 
-  // Disconnects: the opponent's countdown to come back (or lose).
-  const opponentAwayLeft = disconnectMsLeft(game, opponentColor, receivedAt, now);
+  // Disconnects: the opponent's countdown to come back (or lose). The computer is never away.
+  const opponentAwayLeft = bot ? undefined : disconnectMsLeft(game, opponentColor, receivedAt, now);
   const youAreAway = game.status === 'active' && socket.status === 'reconnecting';
   // Your own countdown while away (#74): the server stops sending while you're disconnected,
   // so it is counted here from when the connection dropped (the server's rule: 1 minute).
+  const awayLimitMs = bot ? BOT_AWAY_LIMIT_MS : AWAY_LIMIT_MS;
   const youAwayLeft =
     youAreAway && socket.lostAt !== undefined
-      ? Math.min(AWAY_LIMIT_MS, Math.max(0, AWAY_LIMIT_MS - (now - socket.lostAt)))
+      ? Math.min(awayLimitMs, Math.max(0, awayLimitMs - (now - socket.lostAt)))
       : undefined;
+
+  // Back after being away in a bot game: say what the away rule is (until the next move).
+  const [wasAway, setWasAway] = useState(false);
+  const [backAtPly, setBackAtPly] = useState<number>();
+  if (youAreAway !== wasAway) {
+    setWasAway(youAreAway);
+    if (!youAreAway && bot && game.status === 'active') setBackAtPly(game.moves.length);
+  }
+  const backFromAway = backAtPly !== undefined && backAtPly === game.moves.length && !youAreAway;
+
+  // Draw offers to the computer: it answers itself. One it declined blocks offers for 5 moves
+  // (the server would decline at once). A declined offer = yours gone, the game still on.
+  const [lastOffer, setLastOffer] = useState(game.drawOffer);
+  const [declinedAtPly, setDeclinedAtPly] = useState<number>();
+  if (game.drawOffer !== lastOffer) {
+    setLastOffer(game.drawOffer);
+    if (bot && lastOffer === yourColor && game.drawOffer === null && game.status === 'active') {
+      setDeclinedAtPly(game.moves.length);
+    }
+  }
+  const drawBlockedPlies =
+    declinedAtPly === undefined
+      ? 0
+      : Math.max(0, declinedAtPly + BOT_DRAW_REPEAT_PLIES - game.moves.length);
+  const drawDeclinedNow = declinedAtPly !== undefined && declinedAtPly === game.moves.length;
+
+  // Takeback (bot games, #94): the game is on and you have a move to take back.
+  const canTakeBack =
+    bot !== null &&
+    game.status === 'active' &&
+    !connectionEnded &&
+    game.moves.some((move) => move.color === yourColor) &&
+    !socket.waitingFor.takeback;
 
   // The opponent offered a draw and it's waiting for your answer.
   const answeringDraw = game.drawOffer === opponentColor;
@@ -160,6 +209,13 @@ export function useLiveGame(options: LiveGameOptions) {
   return {
     socket,
     game,
+    bot,
+    botThinking,
+    awayLimitMs,
+    backFromAway,
+    drawBlockedPlies,
+    drawDeclinedNow,
+    canTakeBack,
     yourColor,
     opponentColor,
     status,
