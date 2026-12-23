@@ -92,6 +92,34 @@ be saved ([known issue](https://github.com/Quick-Chess/QuickChess_Backend/issues
 Games in progress currently end when the server restarts. We're
 [working on it](https://github.com/Quick-Chess/QuickChess_Backend/issues/4).
 
+## Playing the computer
+
+### I don't see "Play vs computer" in the lobby
+
+Games against the computer are switched off for now, or the computer is down for maintenance.
+Games with friends work as usual.
+
+### "The computer is busy with other games"
+
+Only a few games against the computer can run at once. Wait for the countdown, then select
+**Start game** again.
+
+### "You're already playing the computer"
+
+You can play one game against the computer at a time. Select **Continue that game**, or finish
+or resign it first.
+
+### Why doesn't my game against the computer count?
+
+Games with takebacks (marked **Assisted**) and aborted games are saved and replayable, but don't
+count in your record. Your record against the computer is also kept apart from your record
+against people.
+
+### The game said "aborted"
+
+Either the opening move wasn't played within 60 seconds, or the computer had a problem and
+couldn't move. Nobody wins, and the game doesn't count. Select **Play again** for a new one.
+
 ## Sound
 
 ### I can't hear anything

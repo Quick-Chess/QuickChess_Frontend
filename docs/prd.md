@@ -149,19 +149,30 @@ Milestone **v2 — Play vs computer** (target March 2027): [Backend #16](https:/
 **User story:** _As a player with no friend online, I want to start a game against the computer at
 a strength I choose, so I can play or practise any time._
 
-| ID    | Requirement                                                                                    | Priority |
-| ----- | ---------------------------------------------------------------------------------------------- | -------- |
-| BOT-1 | "Play vs computer" in the lobby: choose strength and colour, game starts at once               | P0       |
-| BOT-2 | Engine: Stockfish, moves validated by the same server rules as human games                     | P0       |
-| BOT-3 | Several named strength levels (Beginner → Master)                                              | P0       |
-| BOT-4 | The bot never loses by "disconnect" or "no first move"; it answers within a bounded think time | P0       |
-| BOT-5 | Bot thinking runs off the main server thread with a capped engine pool                         | P0       |
-| BOT-6 | Bot games saved and replayable; shown as "vs Stockfish (level)"                                | P1       |
-| BOT-7 | Bot games counted separately from games against people in the record                           | P1       |
-| BOT-8 | Bot accepts or declines draw offers by evaluation; no rematch negotiation needed               | P2       |
+| ID    | Requirement                                                                                    | Priority | Issues                                                                                                                                                                                                              |
+| ----- | ---------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BOT-1 | "Play vs computer" in the lobby: choose strength and colour, game starts at once               | P0       | [BE #62](https://github.com/Quick-Chess/QuickChess_Backend/issues/62), [FE #59](https://github.com/Quick-Chess/QuickChess_Frontend/issues/59)                                                                       |
+| BOT-2 | Engine: Stockfish, moves validated by the same server rules as human games                     | P0       | [BE #59](https://github.com/Quick-Chess/QuickChess_Backend/issues/59), [BE #60](https://github.com/Quick-Chess/QuickChess_Backend/issues/60), [BE #63](https://github.com/Quick-Chess/QuickChess_Backend/issues/63) |
+| BOT-3 | Several named strength levels (Beginner → Master)                                              | P0       | [BE #93](https://github.com/Quick-Chess/QuickChess_Backend/issues/93), [BE #148](https://github.com/Quick-Chess/QuickChess_Backend/issues/148)                                                                      |
+| BOT-4 | The bot never loses by "disconnect" or "no first move"; it answers within a bounded think time | P0       | [BE #61](https://github.com/Quick-Chess/QuickChess_Backend/issues/61)                                                                                                                                               |
+| BOT-5 | Bot thinking runs off the main server thread with a capped engine pool                         | P0       | [BE #59](https://github.com/Quick-Chess/QuickChess_Backend/issues/59), [BE #63](https://github.com/Quick-Chess/QuickChess_Backend/issues/63) (load test)                                                            |
+| BOT-6 | Bot games saved and replayable; shown as "vs Stockfish (level)"                                | P1       | [BE #62](https://github.com/Quick-Chess/QuickChess_Backend/issues/62), [FE #61](https://github.com/Quick-Chess/QuickChess_Frontend/issues/61)                                                                       |
+| BOT-7 | Bot games counted separately from games against people in the record                           | P1       | [BE #62](https://github.com/Quick-Chess/QuickChess_Backend/issues/62), [FE #61](https://github.com/Quick-Chess/QuickChess_Frontend/issues/61)                                                                       |
+| BOT-8 | Bot accepts or declines draw offers by evaluation; no rematch negotiation needed               | P2       | [BE #61](https://github.com/Quick-Chess/QuickChess_Backend/issues/61), [FE #60](https://github.com/Quick-Chess/QuickChess_Frontend/issues/60)                                                                       |
 
-**Open decisions:** engine on the server vs in the browser; time controls for bot games; whether
-bot games count in the record; how strength is chosen (levels, Elo, or both).
+**Decisions** (agreed 20 and 22 Dec 2026, [Backend #16](https://github.com/Quick-Chess/QuickChess_Backend/issues/16)):
+
+- **Engine on the server:** native Stockfish in a small, capped pool of processes. The server
+  stays the only judge of moves, clocks and results. Post-game analysis will run Stockfish on
+  the device ([FE #129](https://github.com/Quick-Chess/QuickChess_Frontend/issues/129)).
+- **Time control:** 10 minutes per player, no increment, for now; bot games join the general
+  time-control list later (GM-6).
+- **The record:** bot games have their own record, apart from games against people. Aborted
+  games and Assisted games (takebacks, later hints) are saved and replayable but don't count.
+- **Strength:** both: 8 named levels (Beginner ≈400 → Maximum), and Advanced with an exact Elo
+  and a think time.
+- **Practice help:** takebacks now; hints, named characters and post-game analysis in the same
+  release (BE #141, #142; FE #127, #128, #130).
 
 ### Phase 3 — Accounts and growth
 

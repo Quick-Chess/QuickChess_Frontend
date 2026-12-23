@@ -1363,3 +1363,20 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
 - **The lobby:** an active bot game in "Your current games" shows the computer's label and
   "Continue →" (the whole row is the link, so the label is hidden from screen readers).
 - **Later:** the character's name and avatar in the list (#127), and Analyse on every replay (#130).
+
+## Step F57 — Docs and the Stockfish credit for games against the computer (GitHub issue #62, part of #9)
+
+- **Where the credit is:** under the Play vs computer setup, where the engine is chosen, and in
+  a **Credits** section of the user guide (linked from it). The app has no footer or about page,
+  and adding one to every screen for this wasn't worth it. It names the engine as the server
+  reports it ("Stockfish 17"), and links the project, the GPLv3 licence and the source code. It
+  shows even while bot games are off.
+- **The on-device engine** (#129) adds its own line to the same credit when it lands.
+- **Docs describe what ships:** levels, Advanced, takebacks, draw answers, the 5-minute away
+  rule, aborted games and the separate record. Characters, hints and analysis are documented
+  with their issues (#127, #128, #130), not ahead of them. The PRD's open decisions are now
+  answered, and BOT-1…BOT-8 link to their issues.
+- **The end-to-end tests** moved to the E2E repo (QuickChess_E2E #14), as the epic's update says.
+- **Where the options come from:** every level, range and label in the setup comes from
+  `GET /bots` (backend `engine/strength.ts`); the docs' level table copies it for readers. When
+  the backend's levels change, this page changes in the same pull request.

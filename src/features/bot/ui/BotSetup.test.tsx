@@ -389,3 +389,39 @@ describe('a refused start', () => {
     expect(screen.queryByRole('button', { name: 'Start game' })).not.toBeInTheDocument();
   });
 });
+
+describe('the Stockfish credit (#62)', () => {
+  it("under the setup: the engine's name, its project, licence and source, and the Credits page", async () => {
+    backend();
+    renderApp('/play/computer');
+    await screen.findByRole('group', { name: 'Level' });
+
+    expect(screen.getByRole('link', { name: 'Stockfish 17' })).toHaveAttribute(
+      'href',
+      'https://stockfishchess.org',
+    );
+    expect(screen.getByRole('link', { name: 'GNU GPL v3' })).toHaveAttribute(
+      'href',
+      'https://www.gnu.org/licenses/gpl-3.0.html',
+    );
+    expect(screen.getByRole('link', { name: 'source code' })).toHaveAttribute(
+      'href',
+      'https://github.com/official-stockfish/Stockfish',
+    );
+    expect(screen.getByRole('link', { name: 'Credits' })).toHaveAttribute(
+      'href',
+      '/docs/user-guide#credits',
+    );
+  });
+
+  it('shown even while games against the computer are off (no engine name: "Stockfish")', async () => {
+    backend(undefined, { catalog: { ...CATALOG, enabled: false, engine: null } });
+    renderApp('/play/computer');
+    await screen.findByText(/aren't available right now/);
+
+    expect(screen.getByRole('link', { name: 'Stockfish' })).toHaveAttribute(
+      'href',
+      'https://stockfishchess.org',
+    );
+  });
+});
