@@ -15,7 +15,9 @@ Not yet. Account settings are [planned](https://github.com/Quick-Chess/QuickChes
 
 ### Why was I logged out?
 
-You're logged out after 7 days without visiting, or when you select **Log out**. Log in again;
+You're logged out after 7 days without visiting, when you select **Log out**, or when you log in
+on another device: an account is logged in on **one device at a time**. The login screen then
+says "You signed in on another device", and a game in progress goes on there. Log in again;
 your games and record are safe.
 
 ### Can two people play on one browser?

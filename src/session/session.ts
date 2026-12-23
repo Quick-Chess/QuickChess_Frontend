@@ -7,14 +7,19 @@ import { createContext, useContext } from 'react';
 import { useLocation } from 'react-router';
 import { GAME_ID_PATTERN } from '../entities/game/index.ts';
 import type { User } from '../entities/player/index.ts';
+import { isSignedInElsewhere } from '../shared/api/index.ts';
 
 export type Session =
   /** Asking the server who the session cookie belongs to (first moments after the page opens). */
   | { kind: 'loading' }
   /** That question got no answer (server down, network): "try again" is shown. */
   | { kind: 'unreachable' }
-  /** Not logged in: the login screen is shown. */
-  | { kind: 'none' }
+  /**
+   * Not logged in: the login screen is shown. `signedInElsewhere`: this device was signed out
+   * because the account signed in on another device (one device per account, backend #163);
+   * the login screen says so.
+   */
+  | { kind: 'none'; signedInElsewhere?: boolean }
   | { kind: 'user'; user: User };
 
 export interface SessionActions {
@@ -23,10 +28,21 @@ export interface SessionActions {
   login(login: string, password: string): Promise<void>;
   /** Throws ApiError on failure (e.g. USERNAME_TAKEN, VALIDATION_ERROR). */
   signup(username: string, email: string, password: string): Promise<void>;
-  /** Go back to "nobody" and ask the backend to remove the session cookies. */
-  logout(): void;
+  /**
+   * Go back to "nobody" and ask the backend to remove the session cookies. `reason`
+   * 'signed-in-elsewhere': the account signed in on another device; the login screen says so.
+   */
+  logout(reason?: SignOutReason): void;
   /** Ask the server again who the session cookie belongs to (after 'unreachable'). */
   retry(): void;
+}
+
+/** Why the app signed this device out by itself (rather than the player pressing Log out). */
+export type SignOutReason = 'signed-in-elsewhere';
+
+/** The sign-out reason a refused request carries (401 SIGNED_IN_ELSEWHERE), if any. */
+export function signOutReasonOf(error: unknown): SignOutReason | undefined {
+  return isSignedInElsewhere(error) ? 'signed-in-elsewhere' : undefined;
 }
 
 export const SessionContext = createContext<SessionActions | undefined>(undefined);

@@ -979,3 +979,27 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
 });
+
+describe('signed in on another device during a game (one device per account, backend #163)', () => {
+  it('4409 "Signed in on another device" → straight to the login screen, saying so; no reconnect', async () => {
+    const requests = backend(sampleGame(), 'white', (request) =>
+      request.path === '/auth/logout' ? { status: 204 } : undefined,
+    );
+    renderApp('/game/AbCd2345', ['/lobby']);
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
+    act(() => lastSocket().open());
+    act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
+    stateIs(sampleGame());
+    const sockets = FakeWebSocket.instances.length;
+
+    act(() => lastSocket().drop(4409, 'Signed in on another device'));
+
+    expect(await screen.findByText(/You signed in on another device/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
+    // Not held up by the "Leave the game?" question, and nothing renewed.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(requests.some((r) => r.path === '/auth/refresh')).toBe(false);
+    expect(FakeWebSocket.instances).toHaveLength(sockets);
+  });
+});

@@ -121,6 +121,42 @@ describe('an expired session (4409)', () => {
   });
 });
 
+describe('signed in on another device (one device per account, backend #163)', () => {
+  it('4409 "Signed in on another device" → onAuthFailed(\'signed-in-elsewhere\'), no renewal, no retry', async () => {
+    vi.useFakeTimers();
+    const renew = vi.spyOn(apiClient, 'renewSession');
+    render(<Probe />);
+    act(() => latest().drop(4409, 'Signed in on another device'));
+    await settle();
+
+    expect(onAuthFailed).toHaveBeenCalledWith('signed-in-elsewhere');
+    expect(renew).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(FakeWebSocket.all).toHaveLength(1);
+  });
+
+  it('a renewal refused with SIGNED_IN_ELSEWHERE says so too', async () => {
+    vi.spyOn(apiClient, 'renewSession').mockRejectedValue(
+      new ApiError(401, 'SIGNED_IN_ELSEWHERE', 'Signed in on another device'),
+    );
+    render(<Probe />);
+    act(() => latest().drop(4409, 'Signed out'));
+    await settle();
+
+    expect(onAuthFailed).toHaveBeenCalledWith('signed-in-elsewhere');
+  });
+
+  it('other 4409 reasons (signed out, expired) still renew first', async () => {
+    const renew = vi.spyOn(apiClient, 'renewSession').mockResolvedValue(undefined as never);
+    render(<Probe />);
+    act(() => latest().drop(4409, 'Session expired'));
+    await settle();
+
+    expect(renew).toHaveBeenCalledTimes(1);
+    expect(onAuthFailed).not.toHaveBeenCalled();
+  });
+});
+
 describe('closing for good', () => {
   it('4426 without a version still asks for "a newer version"', () => {
     render(<Probe />);

@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { ApiError } from '../shared/api/ApiError.ts';
 import { reportSessionRejected } from '../shared/api/sessionEvents.ts';
 import { ALICE_USER, fakeBackend, renderApp } from '../test/helpers.tsx';
 import { useReturnTo } from './session.ts';
@@ -40,5 +41,52 @@ describe('a rejected session reported by a query (shared/api/sessionEvents.ts)',
     act(() => reportSessionRejected());
 
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument();
+  });
+});
+
+describe('signed in on another device (one device per account, backend #163)', () => {
+  const elsewhere = {
+    status: 401,
+    body: { error: { code: 'SIGNED_IN_ELSEWHERE', message: 'Signed in on another device' } },
+  };
+
+  it('a query refused with SIGNED_IN_ELSEWHERE → login screen saying so, cookies removed', async () => {
+    let signedIn = true;
+    const requests = fakeBackend(({ path }) => {
+      if (path === '/me') return { status: 200, body: { user: ALICE_USER } };
+      if (path === '/auth/logout') return { status: 204 };
+      return signedIn ? { status: 200, body: [] } : elsewhere;
+    });
+    renderApp('/lobby');
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+
+    signedIn = false;
+    act(() =>
+      reportSessionRejected(
+        new ApiError(401, 'SIGNED_IN_ELSEWHERE', 'Signed in on another device'),
+      ),
+    );
+
+    expect(await screen.findByText(/You signed in on another device/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
+    expect(requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
+  });
+
+  it('GET /me refused with SIGNED_IN_ELSEWHERE when the page opens → says so', async () => {
+    fakeBackend(({ path }) => (path === '/auth/logout' ? { status: 204 } : elsewhere));
+    renderApp('/lobby');
+
+    expect(await screen.findByText(/You signed in on another device/)).toBeInTheDocument();
+  });
+
+  it('an ordinary rejection (expired) shows the plain login screen', async () => {
+    fakeBackend(() => ({
+      status: 401,
+      body: { error: { code: 'INVALID_TOKEN', message: 'Unknown or expired token' } },
+    }));
+    renderApp('/lobby');
+
+    expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument();
+    expect(screen.queryByText(/You signed in on another device/)).not.toBeInTheDocument();
   });
 });

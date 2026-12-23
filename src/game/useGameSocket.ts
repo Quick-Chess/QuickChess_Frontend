@@ -15,8 +15,11 @@
  *
  * The Android app connects exactly like the website: its page runs on https://chess.quadtekk.in,
  * the API's site, so the WebView sends the cookie too (GitHub issue #136).
- * Close code 4409 (the access token has expired, or a logout) renews the session, then
- * reconnects.
+ * Close code 4409 (the session ended: signed out, or it ran out) renews the session, then
+ * reconnects; renewing fails when it really ended, and onAuthFailed is called. With the reason
+ * "Signed in on another device" (one device per account, backend #163: the account signed in
+ * elsewhere) it stops at once and calls onAuthFailed('signed-in-elsewhere'), without renewing or
+ * retrying; the new device plays the game on.
  * Close codes that end the connection for good, without retrying (see FINAL_STATUSES): 4000
  * (the game left server memory, after its last state), 4404 (no such game), 4403 (not your
  * game), 4429 (too many messages or connections). `status` then says which.
@@ -36,7 +39,14 @@ import {
   type PromotionPiece,
   serverMessageSchema,
 } from '../entities/game/index.ts';
-import { apiClient, isSessionRejected, socketUrl } from '../shared/api/index.ts';
+import {
+  apiClient,
+  isSessionRejected,
+  isSignedInElsewhere,
+  SIGNED_IN_ELSEWHERE_CLOSE_REASON,
+  socketUrl,
+} from '../shared/api/index.ts';
+import type { SignOutReason } from '../session/session.ts';
 import { reportUpgradeRequired } from '../shared/lib/upgradeRequired.ts';
 import { onAppActiveChange } from '../shared/native/index.ts';
 
@@ -112,7 +122,8 @@ export function useGameSocket(options: {
   gameId: string;
   /** The state from the HTTP join, shown until the first message arrives. */
   initial: GameSnapshot;
-  onAuthFailed(): void;
+  /** The session is gone: log in again. `reason` says when another device took over. */
+  onAuthFailed(reason?: SignOutReason): void;
 }): GameSocket {
   const { gameId, onAuthFailed } = options;
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
@@ -213,12 +224,23 @@ export function useGameSocket(options: {
           setOpponentConnected(undefined);
           return;
         }
+        if (
+          event.code === CLOSE_CODES.TOKEN_EXPIRED &&
+          event.reason === SIGNED_IN_ELSEWHERE_CLOSE_REASON
+        ) {
+          // Another device took over this account (and this game): nothing to renew or retry.
+          stoppedRef.current = true;
+          clearTimeout(retryTimer);
+          onAuthFailedRef.current('signed-in-elsewhere');
+          return;
+        }
         setStatus('reconnecting');
         setLostAt((before) => before ?? performance.now()); // the first drop of this outage
         if (event.code === CLOSE_CODES.TOKEN_EXPIRED) {
           apiClient.renewSession().then(reconnectLater, (error: unknown) => {
             if (disposed) return;
-            if (isSessionRejected(error)) onAuthFailedRef.current();
+            if (isSignedInElsewhere(error)) onAuthFailedRef.current('signed-in-elsewhere');
+            else if (isSessionRejected(error)) onAuthFailedRef.current();
             else reconnectLater(); // e.g. the server can't be reached
           });
           return;
