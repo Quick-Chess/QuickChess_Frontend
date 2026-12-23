@@ -2,20 +2,23 @@
  * Past games (/past-games): your win/loss record, then your finished games, 20 per page,
  * newest first.
  *
- * Filter: All / Won / Lost / Drawn. The filter and the page are in the address
- * (/past-games?result=win&page=2), so Back, reload and shared links keep them.
+ * Filters: All / Won / Lost / Drawn, and All / People / Computer (#61). The filters and the page
+ * are in the address (/past-games?result=win&opponent=bot&page=2), so Back, reload and shared
+ * links keep them.
  * Clicking a game opens its replay (/past-games/:id).
  *
- * The list is the query `gameKeys.pastList({ result, page })`. Going to another page or filter keeps
+ * The list is the query `gameKeys.pastList({ result, page, opponent })`. Going to another page or filter keeps
  * the list shown (dimmed, marked busy) until the next one arrives, instead of a spinner each time.
  * A 401 logs out (the query client reports it, shared/api/queryClient.ts).
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { YourRecord } from './YourRecord.tsx';
+import { AssistedBadge, OpponentName } from './SavedGameParts.tsx';
 import {
   gameKeys,
   gamesApi,
+  type OpponentFilter,
   type PastGamesPage,
   type ResultFilter,
   resultReason,
@@ -40,28 +43,41 @@ const FILTERS: { value: ResultFilter; label: string }[] = [
 const isFilter = (value: string | null): value is ResultFilter =>
   FILTERS.some((f) => f.value === value);
 
+const OPPONENTS: { value: OpponentFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'human', label: 'People' },
+  { value: 'bot', label: 'Computer' },
+];
+
+const isOpponent = (value: string | null): value is OpponentFilter =>
+  OPPONENTS.some((o) => o.value === value);
+
 export default function PastGamesPage() {
   const [params, setParams] = useSearchParams();
 
   const resultParam = params.get('result');
   const result: ResultFilter = isFilter(resultParam) ? resultParam : 'all';
+  const opponentParam = params.get('opponent');
+  const opponent: OpponentFilter = isOpponent(opponentParam) ? opponentParam : 'all';
   const pageParam = Number(params.get('page'));
   const page = Number.isInteger(pageParam) && pageParam >= 1 ? pageParam : 1;
 
   const list = useQuery({
-    queryKey: gameKeys.pastList({ result, page }),
-    queryFn: () => gamesApi.pastGames({ result, page }),
+    queryKey: gameKeys.pastList({ result, page, opponent }),
+    queryFn: () => gamesApi.pastGames({ result, page, opponent }),
     placeholderData: keepPreviousData,
     // Asked again each time the page opens: a game may have just ended.
     staleTime: 0,
   });
 
-  /** Change the filter and/or page in the address (a new filter starts at page 1). */
-  function show(next: { result?: ResultFilter; page?: number }) {
+  /** Change a filter and/or the page in the address (a new filter starts at page 1). */
+  function show(next: { result?: ResultFilter; opponent?: OpponentFilter; page?: number }) {
     const nextResult = next.result ?? result;
+    const nextOpponent = next.opponent ?? opponent;
     const nextPage = next.page ?? 1;
     const query: Record<string, string> = {};
     if (nextResult !== 'all') query.result = nextResult;
+    if (nextOpponent !== 'all') query.opponent = nextOpponent;
     if (nextPage !== 1) query.page = String(nextPage);
     setParams(query);
     window.scrollTo({ top: 0 });
@@ -73,18 +89,33 @@ export default function PastGamesPage() {
 
       <YourRecord />
 
-      <div role="group" aria-label="Filter by result" className="flex flex-wrap gap-2">
-        {FILTERS.map((filter) => (
-          <Button
-            key={filter.value}
-            variant="option"
-            aria-pressed={result === filter.value}
-            onClick={() => show({ result: filter.value })}
-            className="py-1.5"
-          >
-            {filter.label}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div role="group" aria-label="Filter by result" className="flex flex-wrap gap-2">
+          {FILTERS.map((filter) => (
+            <Button
+              key={filter.value}
+              variant="option"
+              aria-pressed={result === filter.value}
+              onClick={() => show({ result: filter.value })}
+              className="py-1.5"
+            >
+              {filter.label}
+            </Button>
+          ))}
+        </div>
+        <div role="group" aria-label="Filter by opponent" className="flex flex-wrap gap-2">
+          {OPPONENTS.map((option) => (
+            <Button
+              key={option.value}
+              variant="option"
+              aria-pressed={opponent === option.value}
+              onClick={() => show({ opponent: option.value })}
+              className="py-1.5"
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {list.isPending && <Spinner label="Loading…" />}
@@ -101,7 +132,7 @@ export default function PastGamesPage() {
         >
           <GameList
             data={list.data}
-            filtered={result !== 'all'}
+            filtered={result !== 'all' || opponent !== 'all'}
             onPage={(p) => show({ page: p })}
           />
         </div>
@@ -116,7 +147,7 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
   if (data.total === 0) {
     return (
       <p className="text-stone-400">
-        {filtered ? 'No games with this result yet.' : 'No finished games yet.'}
+        {filtered ? 'No games match these filters yet.' : 'No finished games yet.'}
       </p>
     );
   }
@@ -148,8 +179,9 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
               </Badge>
               <span className="text-xl leading-none">{game.yourColor === 'white' ? '♔' : '♚'}</span>
               <span className="min-w-40">
-                vs <span className="font-medium">{game.opponent.name}</span>
+                <OpponentName name={game.opponent.name} bot={game.bot} />
               </span>
+              {game.assisted && <AssistedBadge />}
               <span className="text-sm text-stone-300">
                 {resultReason(game.result, game.yourColor)}
               </span>

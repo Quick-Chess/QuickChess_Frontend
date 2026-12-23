@@ -1,10 +1,11 @@
 /**
  * "Your current games" in the lobby: games waiting for an opponent or in progress, to get back
- * to them (e.g. after closing the tab). Finished games are on the Past games page.
+ * to them (e.g. after closing the tab). Finished games are on the Past games page. A game
+ * against the computer shows its icon, name and strength (#61).
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { gameKeys, gamesApi } from '../../../entities/game/index.ts';
+import { botLabel, ComputerIcon, gameKeys, gamesApi } from '../../../entities/game/index.ts';
 import { listClassName } from '../../../shared/ui/index.ts';
 
 export function CurrentGames() {
@@ -31,17 +32,33 @@ export function CurrentGames() {
             >
               <span className="text-xl leading-none">{game.yourColor === 'white' ? '♔' : '♚'}</span>
               <span className="min-w-40">
-                vs{' '}
-                {game.opponent ? (
-                  <span className="font-medium">{game.opponent.name}</span>
+                {game.bot ? (
+                  <span className="inline-flex items-center gap-2">
+                    <ComputerIcon className="h-4 w-4" />
+                    <span>
+                      vs <span className="font-medium">{botLabel(game.bot)}</span>
+                    </span>
+                  </span>
                 ) : (
-                  <span className="italic text-stone-400">nobody yet</span>
+                  <>
+                    vs{' '}
+                    {game.opponent ? (
+                      <span className="font-medium">{game.opponent.name}</span>
+                    ) : (
+                      <span className="italic text-stone-400">nobody yet</span>
+                    )}
+                  </>
                 )}
               </span>
               {game.status === 'waiting' ? (
                 <span className="text-amber-300">Waiting for an opponent</span>
               ) : (
                 <span className="text-green-400">In progress · {game.movesPlayed} moves</span>
+              )}
+              {game.bot && game.status === 'active' && (
+                <span aria-hidden="true" className="font-medium text-amber-300">
+                  Continue →
+                </span>
               )}
               <span className="ml-auto font-mono text-xs text-stone-400">{game.gameId}</span>
             </Link>

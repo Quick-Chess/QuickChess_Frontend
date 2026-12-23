@@ -4,7 +4,12 @@
  * Play again / Change settings and notes. LiveGame.tsx places them.
  */
 import { Link, useNavigate } from 'react-router';
-import type { BotView, Color, GameView } from '../../../entities/game/index.ts';
+import {
+  botShortName,
+  type BotView,
+  type Color,
+  type GameView,
+} from '../../../entities/game/index.ts';
 import {
   RefusalNotice,
   saveBotSettings,
@@ -13,7 +18,6 @@ import {
   useStartBotGame,
 } from '../../bot/index.ts';
 import { Alert, Button, buttonClassName } from '../../../shared/ui/index.ts';
-import { botShortName } from '../lib/botName.ts';
 
 /**
  * "Stockfish is thinking…" while it's the computer's move. A polite live region that is always

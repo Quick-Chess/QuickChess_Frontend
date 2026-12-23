@@ -1343,3 +1343,23 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   (the link is of no use to anyone else) and "or you lose" for the opening move (a missed opening
   move aborts a bot game).
 - **Later, with #127 and #128:** the character in the opponent bar, and Hint next to Take back.
+
+## Step F56 — Bot games in Past games, the replay, the record and the lobby (GitHub issue #61, part of #9)
+
+- **The opponent filter** (All / People / Computer) is a second button group next to the result
+  filter, kept in the address as `?opponent=human|bot` (`all` is left out, like `result`). A new
+  filter starts at page 1; an unknown value means All.
+- **The computer's label** is built from its level and Elo (`botLabel`): "Stockfish · Level 5
+  (≈1650)", "Level 8 (full strength)", "Stockfish · Elo 1800" for a custom strength. The backend's
+  `name` ("Stockfish · 1800") doesn't say which kind it is. One helper and one `ComputerIcon` (in
+  `entities/game`) serve the live game, the list, the replay and the lobby.
+- **Badges:** **Assisted** (takebacks or hints) replaces a takebacks-only badge, as the epic's
+  22 Dec update says; the backend's `assisted` flag decides. Aborted games already show
+  **Aborted** as their outcome. The replay also says why a game doesn't count: what was used ("2
+  takebacks and 1 hint"), or that it was aborted.
+- **The record** is two cards, vs people and vs computer, each asked for on its own
+  (`/me/stats?opponent=`): one failing hides only its card. A card shows once it has a counted
+  game, and the "don't count" note shows with the computer card.
+- **The lobby:** an active bot game in "Your current games" shows the computer's label and
+  "Continue →" (the whole row is the link, so the label is hidden from screen readers).
+- **Later:** the character's name and avatar in the list (#127), and Analyse on every replay (#130).

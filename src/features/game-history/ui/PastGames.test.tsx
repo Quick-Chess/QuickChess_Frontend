@@ -118,7 +118,7 @@ describe('the list', () => {
     });
     renderApp('/past-games');
 
-    const record = await screen.findByLabelText('Your record');
+    const record = await screen.findByRole('region', { name: 'Your record vs people' });
     expect(record).toHaveTextContent(/7\s*Games/);
     expect(record).toHaveTextContent(/4\s*Won/);
     expect(record).toHaveTextContent(/2\s*Lost/);
@@ -280,7 +280,7 @@ describe('the list', () => {
 
   it.each([
     ['/past-games', 'No finished games yet.'],
-    ['/past-games?result=draw', 'No games with this result yet.'],
+    ['/past-games?result=draw', 'No games match these filters yet.'],
   ])('%s with no games → %j', async (path, text) => {
     backend((r) =>
       r.path.startsWith('/me/past-games?') ? { status: 200, body: pageOf([]) } : undefined,
