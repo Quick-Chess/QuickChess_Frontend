@@ -1294,3 +1294,26 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   where it's used (`botGameInProgress`).
 - **The record** on Past games is against people (`stats('human')`, as before); the record
   against the computer comes with the history screens.
+
+## Step F54 — Play vs computer: the lobby card and the setup (GitHub issue #59, part of #9)
+
+- **The lobby card** shows only when `GET /bots` says bot games are on; nothing when it fails
+  (the lobby works without it), a quiet placeholder while it's asked. A bot game in progress turns
+  it into Continue (one at a time, backend #62).
+- **No time-control picker** (#14): every bot game is 10+0 for now, so the setup says "10 minutes
+  per player" and the app always sends 10+0. The picker comes back with #14.
+- **Level cards, not characters:** the character picker (#127) needs characters from the server
+  (backend #141, not done yet).
+- **Native controls:** the levels and colours are radio inputs (arrow keys, screen readers),
+  Advanced is a `<details>`, the Elo and think time are range inputs with `aria-valuetext`. The
+  UI kit has no radio group or slider yet; these can move there when a second screen needs them.
+- **Advanced replaces the level** through a checkbox ("Use an exact strength instead of a level"):
+  it disables the level cards, and turning it off goes back to the level chosen last. The steps
+  (50 Elo, 100 ms) are the app's: the catalogue gives ranges only.
+- **Remembered settings** (`quickchess.botSettings`) are checked with zod and against today's
+  catalogue; a stale level or range falls back to the first level, keeping the colour. They are
+  saved only when a game starts.
+- **Refusals:** `BOT_BUSY` counts down from `Retry-After` (30 s without one), and Start becomes
+  Retry, enabled at zero. `BOT_UNAVAILABLE` asks for the catalogue again, so the setup and the
+  lobby card close. `VALIDATION_ERROR` goes next to its field. `429` says too many games were
+  started. A rejected session logs out (the query client, as everywhere).

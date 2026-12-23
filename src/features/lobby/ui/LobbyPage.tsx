@@ -1,9 +1,10 @@
 /**
  * The lobby: create a game (choosing a color) or join one by its ID (or a pasted game link).
- * Both lead to /game/<ID>. Below: your games in progress. Finished games and the win/loss
+ * Both lead to /game/<ID>. Or play the computer (when the server offers it). Below: your games in progress. Finished games and the win/loss
  * record are on Past games (header link).
  */
 import { displayName, useSession } from '../../auth/index.ts';
+import { PlayComputerCard } from '../../bot/index.ts';
 import { GetTheAppBanner } from '../../download/index.ts';
 import { PageHeader } from '../../../shared/ui/index.ts';
 import { CreateGameForm } from './CreateGameForm.tsx';
@@ -27,9 +28,11 @@ export default function LobbyPage() {
 
       <GetTheAppBanner />
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <CreateGameForm onAuthFailed={logout} />
         <JoinGameForm onAuthFailed={logout} />
+        {/* Only when the server has bot games on (#59). */}
+        <PlayComputerCard />
       </div>
 
       <CurrentGames />

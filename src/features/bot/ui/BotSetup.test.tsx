@@ -1,0 +1,391 @@
+/**
+ * Play vs computer (#59): the lobby card and the setup at /play/computer, on the fake backend.
+ */
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BotCatalog } from '../../../entities/game/index.ts';
+import {
+  ALICE_USER,
+  errorBody,
+  fakeBackend,
+  renderApp,
+  sampleGame,
+  useFakeWebSocket,
+  type FakeResponse,
+  type SentRequest,
+} from '../../../test/helpers.tsx';
+import { BOT_SETTINGS_KEY } from '../model/settings.ts';
+
+const CATALOG: BotCatalog = {
+  enabled: true,
+  engine: { name: 'Stockfish 17' },
+  levels: [
+    { level: 1, name: 'Beginner', approxElo: 800, description: 'Learning the moves.' },
+    { level: 5, name: 'Club', approxElo: 1650, description: 'A relaxed club-night opponent.' },
+    { level: 8, name: 'Maximum', approxElo: null, description: 'Full strength.' },
+  ],
+  custom: { eloMin: 1300, eloMax: 3200, thinkMsMin: 100, thinkMsMax: 3000, thinkMsDefault: 1000 },
+  timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
+};
+const BOT = { color: 'black', name: 'Stockfish · Level 5', level: 5, elo: 1650 } as const;
+const STARTED = { ...sampleGame({ bot: BOT }), yourColor: 'white' };
+const TEN_MINUTES = { initialMs: 600_000, incrementMs: 0 };
+
+/** alice is logged in, bot games are on; `extra` answers the requests a test is about. */
+function backend(
+  extra: (request: SentRequest) => FakeResponse | undefined = () => undefined,
+  options: { catalog?: unknown; currentGames?: unknown[] } = {},
+) {
+  return fakeBackend((request) => {
+    const answer = extra(request);
+    if (answer) return answer;
+    if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
+    if (request.path === '/me/games') return { status: 200, body: options.currentGames ?? [] };
+    if (request.path === '/bots') return { status: 200, body: options.catalog ?? CATALOG };
+    if (request.method === 'POST' && request.path === '/games/bot') {
+      return { status: 201, body: STARTED };
+    }
+    return undefined;
+  });
+}
+
+const starts = (requests: SentRequest[]) =>
+  requests.filter((r) => r.method === 'POST' && r.path === '/games/bot');
+
+beforeEach(() => {
+  useFakeWebSocket();
+  localStorage.clear();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('the lobby card', () => {
+  it('bot games on → "Play vs computer" leads to the setup', async () => {
+    backend();
+    const user = userEvent.setup();
+    renderApp('/lobby');
+
+    await user.click(await screen.findByRole('link', { name: 'Choose a level' }));
+    expect(await screen.findByRole('heading', { name: 'Play vs computer' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['switched off', { status: 200, body: { ...CATALOG, enabled: false, engine: null } }],
+    ['the catalogue fails', { status: 500, body: errorBody('INTERNAL_ERROR', 'x') }],
+  ])('%s → no card', async (_case, answer) => {
+    backend((r) => (r.path === '/bots' ? answer : undefined));
+    renderApp('/lobby');
+
+    await screen.findByRole('heading', { name: 'Lobby' });
+    // Wait until the catalogue answered (the placeholder is gone), then check.
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/Checking whether the computer/)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('heading', { name: 'Play vs computer' })).not.toBeInTheDocument();
+  });
+
+  it('a bot game in progress → Continue opens it', async () => {
+    backend(undefined, {
+      currentGames: [
+        {
+          gameId: 'Bot23456',
+          status: 'active',
+          yourColor: 'white',
+          opponent: { name: 'Stockfish · Level 5' },
+          movesPlayed: 6,
+          bot: BOT,
+          takebacks: 0,
+          createdAt: '2026-12-23T10:00:00.000Z',
+        },
+      ],
+    });
+    renderApp('/lobby');
+
+    const card = (await screen.findByRole('heading', { name: 'Play vs computer' })).parentElement!;
+    expect(await within(card).findByRole('link', { name: 'Continue' })).toHaveAttribute(
+      'href',
+      '/game/Bot23456',
+    );
+    expect(within(card).queryByRole('link', { name: 'Choose a level' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the setup', () => {
+  it('the levels come from the catalogue; the time is 10 minutes', async () => {
+    backend();
+    renderApp('/play/computer');
+
+    const levels = await screen.findByRole('group', { name: 'Level' });
+    const radios = within(levels).getAllByRole('radio');
+    expect(radios).toHaveLength(3);
+    expect(within(levels).getByRole('radio', { name: /Club ≈1650/ })).toBeInTheDocument();
+    expect(
+      within(levels).getByRole('radio', { name: /Maximum full strength/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Time control:/).closest('p')).toHaveTextContent(
+      'Time control: 10 minutes per player',
+    );
+  });
+
+  it.each([
+    ['Beginner', 1],
+    ['Club', 5],
+    ['Maximum', 8],
+  ])('level %s → { level: %i }, with 10+0', async (name, level) => {
+    const requests = backend();
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByRole('radio', { name: new RegExp(`^${name}`) }));
+    await user.click(screen.getByRole('button', { name: 'Start game' }));
+
+    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+    expect(starts(requests).map((r) => r.body)).toEqual([
+      { level, color: 'random', timeControl: TEN_MINUTES },
+    ]);
+  });
+
+  it.each(['White', 'Black', 'Random'])('colour %s is sent', async (label) => {
+    const requests = backend();
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByRole('radio', { name: label }));
+    await user.click(screen.getByRole('button', { name: 'Start game' }));
+
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    expect(starts(requests)[0]?.body).toMatchObject({ color: label.toLowerCase() });
+  });
+
+  it('arrow keys move between levels (a radio group)', async () => {
+    backend();
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    const beginner = await screen.findByRole('radio', { name: /^Beginner/ });
+    expect(beginner).toBeChecked();
+    beginner.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', { name: /^Club/ })).toBeChecked();
+  });
+
+  it('Advanced: an exact Elo and think time replace the level; off again → back to the level', async () => {
+    const requests = backend();
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByRole('radio', { name: /^Club/ }));
+    await user.click(screen.getByText('Advanced'));
+    const elo = screen.getByRole('slider', { name: 'Elo' });
+    expect(elo).toBeDisabled();
+
+    await user.click(screen.getByRole('checkbox', { name: /exact strength/ }));
+    expect(screen.getByRole('group', { name: 'Level' })).toBeDisabled();
+    expect(elo).toBeEnabled();
+    expect(elo).toHaveAttribute('min', '1300');
+    expect(elo).toHaveAttribute('max', '3200');
+    expect(elo).toHaveValue('2250'); // the middle of the range
+
+    // Range inputs step by `step` with the arrow keys in a browser; jsdom doesn't, so set them.
+    expect(elo).toHaveAttribute('step', '50');
+    fireEvent.change(elo, { target: { value: '2350' } });
+    expect(elo).toHaveAttribute('aria-valuetext', '2350');
+    const think = screen.getByRole('slider', { name: 'Think time per move' });
+    expect(think).toHaveAttribute('step', '100');
+    fireEvent.change(think, { target: { value: '900' } });
+    expect(think).toHaveAttribute('aria-valuetext', '0.9 s');
+
+    await user.click(screen.getByRole('button', { name: 'Start game' }));
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    expect(starts(requests)[0]?.body).toEqual({
+      elo: 2350,
+      thinkMs: 900,
+      color: 'random',
+      timeControl: TEN_MINUTES,
+    });
+  });
+
+  it('turning Advanced off goes back to the level chosen before', async () => {
+    backend();
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByRole('radio', { name: /^Club/ }));
+    await user.click(screen.getByText('Advanced'));
+    const exact = screen.getByRole('checkbox', { name: /exact strength/ });
+    await user.click(exact);
+    await user.click(exact);
+    expect(screen.getByRole('radio', { name: /^Club/ })).toBeChecked();
+  });
+
+  it('a double click sends one request', async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const requests = backend();
+    const fetchStub = vi.mocked(fetch);
+    const original = fetchStub.getMockImplementation()!;
+    fetchStub.mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/games/bot')) await answered;
+      return original(url, init);
+    });
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    const start = await screen.findByRole('button', { name: 'Start game' });
+    await user.dblClick(start);
+    expect(await screen.findByRole('button', { name: 'Starting…' })).toBeDisabled();
+    await act(async () => release());
+
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    expect(starts(requests)).toHaveLength(1);
+  });
+});
+
+describe('remembered settings', () => {
+  it('a started game remembers them; the next visit starts from them', async () => {
+    backend();
+    const user = userEvent.setup();
+    const first = renderApp('/play/computer');
+    await user.click(await screen.findByRole('radio', { name: /^Maximum/ }));
+    await user.click(screen.getByRole('radio', { name: 'Black' }));
+    await user.click(screen.getByRole('button', { name: 'Start game' }));
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    first.unmount();
+
+    expect(JSON.parse(localStorage.getItem(BOT_SETTINGS_KEY)!)).toEqual({
+      strength: { kind: 'level', level: 8 },
+      color: 'black',
+    });
+    renderApp('/play/computer');
+    expect(await screen.findByRole('radio', { name: /^Maximum/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Black' })).toBeChecked();
+  });
+
+  it('a level the catalogue no longer has → the first level (the colour kept)', async () => {
+    localStorage.setItem(
+      BOT_SETTINGS_KEY,
+      JSON.stringify({ strength: { kind: 'level', level: 7 }, color: 'white' }),
+    );
+    backend();
+    renderApp('/play/computer');
+
+    expect(await screen.findByRole('radio', { name: /^Beginner/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'White' })).toBeChecked();
+  });
+});
+
+describe('a refused start', () => {
+  it('BOT_BUSY: a countdown from Retry-After; Retry works once it reaches zero', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let busy = true;
+    const requests = backend((r) =>
+      r.path === '/games/bot' && busy
+        ? { status: 503, body: errorBody('BOT_BUSY', 'Busy'), headers: { 'Retry-After': '3' } }
+        : undefined,
+    );
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByRole('button', { name: 'Start game' }));
+    expect(await screen.findByText(/busy with other games\. Try again in 3 s/)).toBeInTheDocument();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry).toBeDisabled();
+
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(screen.getByText(/You can try again now/)).toBeInTheDocument();
+    busy = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+    expect(starts(requests)).toHaveLength(2);
+  });
+
+  it('BOT_GAME_LIMIT: "Continue that game" opens the game in progress', async () => {
+    backend((r) =>
+      r.path === '/games/bot'
+        ? { status: 409, body: errorBody('BOT_GAME_LIMIT', 'x', { gameId: 'Bot23456' }) }
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByRole('button', { name: 'Start game' }));
+    expect(await screen.findByText(/already playing the computer/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continue that game' })).toHaveAttribute(
+      'href',
+      '/game/Bot23456',
+    );
+  });
+
+  it('BOT_UNAVAILABLE: a message; the catalogue is asked again and the setup closes', async () => {
+    let enabled = true;
+    backend((r) => {
+      if (r.path === '/bots') {
+        return { status: 200, body: enabled ? CATALOG : { ...CATALOG, enabled: false } };
+      }
+      if (r.path === '/games/bot') {
+        enabled = false;
+        return { status: 503, body: errorBody('BOT_UNAVAILABLE', 'x') };
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByRole('button', { name: 'Start game' }));
+    expect(
+      await screen.findByText(/Games against the computer aren't available right now/),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Back to the lobby' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start game' })).not.toBeInTheDocument();
+  });
+
+  it('VALIDATION_ERROR: the problem shows next to its field', async () => {
+    backend((r) =>
+      r.path === '/games/bot'
+        ? {
+            status: 400,
+            body: errorBody('VALIDATION_ERROR', 'Invalid', [
+              { path: 'elo', message: 'elo must be a whole number from 1300 to 3200' },
+            ]),
+          }
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByText('Advanced'));
+    await user.click(screen.getByRole('checkbox', { name: /exact strength/ }));
+    await user.click(screen.getByRole('button', { name: 'Start game' }));
+
+    const message = await screen.findByText('elo must be a whole number from 1300 to 3200');
+    expect(message.parentElement).toContainElement(screen.getByRole('slider', { name: 'Elo' }));
+  });
+
+  it('429 RATE_LIMITED: too many games started', async () => {
+    backend((r) =>
+      r.path === '/games/bot'
+        ? { status: 429, body: errorBody('RATE_LIMITED', 'Too many requests') }
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/play/computer');
+
+    await user.click(await screen.findByRole('button', { name: 'Start game' }));
+    expect(
+      await screen.findByText('Too many games started. Try again in a few minutes.'),
+    ).toBeInTheDocument();
+  });
+
+  it('bot games switched off → the setup says so, with a way back', async () => {
+    backend(undefined, { catalog: { ...CATALOG, enabled: false, engine: null, custom: null } });
+    renderApp('/play/computer');
+
+    expect(await screen.findByRole('link', { name: 'Back to the lobby' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start game' })).not.toBeInTheDocument();
+  });
+});

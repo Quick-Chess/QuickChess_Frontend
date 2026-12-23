@@ -1,0 +1,122 @@
+/** The remembered bot settings (#59): checked when read, dropped when stale. */
+import { describe, expect, it } from 'vitest';
+import type { BotCatalog } from '../../../entities/game/index.ts';
+import {
+  BOT_SETTINGS_KEY,
+  defaultCustom,
+  loadBotSettings,
+  saveBotSettings,
+  toRequest,
+} from './settings.ts';
+
+const CATALOG: BotCatalog = {
+  enabled: true,
+  engine: { name: 'Stockfish 17' },
+  levels: [
+    { level: 1, name: 'Beginner', approxElo: 800, description: 'a' },
+    { level: 5, name: 'Club', approxElo: 1650, description: 'b' },
+  ],
+  custom: { eloMin: 1320, eloMax: 3190, thinkMsMin: 100, thinkMsMax: 3000, thinkMsDefault: 1000 },
+  timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
+};
+
+function memoryStorage(initial?: unknown): Storage {
+  const data = new Map<string, string>();
+  if (initial !== undefined) {
+    data.set(BOT_SETTINGS_KEY, typeof initial === 'string' ? initial : JSON.stringify(initial));
+  }
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+    clear: () => data.clear(),
+    key: () => null,
+    get length() {
+      return data.size;
+    },
+  };
+}
+
+describe('loadBotSettings', () => {
+  it('nothing stored → the first level, a random colour', () => {
+    expect(loadBotSettings(CATALOG, memoryStorage())).toEqual({
+      strength: { kind: 'level', level: 1 },
+      color: 'random',
+    });
+  });
+
+  it('valid settings that fit the catalogue → used as they are', () => {
+    const level = { strength: { kind: 'level', level: 5 }, color: 'black' };
+    const custom = { strength: { kind: 'custom', elo: 2000, thinkMs: 500 }, color: 'white' };
+    expect(loadBotSettings(CATALOG, memoryStorage(level))).toEqual(level);
+    expect(loadBotSettings(CATALOG, memoryStorage(custom))).toEqual(custom);
+  });
+
+  it.each([
+    ['a level that no longer exists', { kind: 'level', level: 7 }],
+    ['an Elo below the range', { kind: 'custom', elo: 1000, thinkMs: 500 }],
+    ['a think time above the range', { kind: 'custom', elo: 2000, thinkMs: 9000 }],
+  ])('%s → the default strength, the colour kept', (_case, strength) => {
+    expect(loadBotSettings(CATALOG, memoryStorage({ strength, color: 'black' }))).toEqual({
+      strength: { kind: 'level', level: 1 },
+      color: 'black',
+    });
+  });
+
+  it('a custom strength when the catalogue has no custom ranges → dropped', () => {
+    const stored = { strength: { kind: 'custom', elo: 2000, thinkMs: 500 }, color: 'white' };
+    expect(loadBotSettings({ ...CATALOG, custom: null }, memoryStorage(stored)).strength).toEqual({
+      kind: 'level',
+      level: 1,
+    });
+  });
+
+  it.each([
+    ['not JSON', '{oops'],
+    ['the wrong shape', { strength: 'hard', color: 'white' }],
+    ['an unknown colour', { strength: { kind: 'level', level: 1 }, color: 'red' }],
+  ])('%s → the defaults', (_case, stored) => {
+    expect(loadBotSettings(CATALOG, memoryStorage(stored))).toEqual({
+      strength: { kind: 'level', level: 1 },
+      color: 'random',
+    });
+  });
+
+  it('storage that throws → the defaults; saving is skipped quietly', () => {
+    const broken = {
+      getItem: () => {
+        throw new Error('disabled');
+      },
+      setItem: () => {
+        throw new Error('full');
+      },
+    } as unknown as Storage;
+    expect(loadBotSettings(CATALOG, broken).color).toBe('random');
+    expect(() =>
+      saveBotSettings({ strength: { kind: 'level', level: 1 }, color: 'white' }, broken),
+    ).not.toThrow();
+  });
+
+  it('saved settings are read back', () => {
+    const storage = memoryStorage();
+    const settings = { strength: { kind: 'level', level: 5 }, color: 'white' } as const;
+    saveBotSettings(settings, storage);
+    expect(loadBotSettings(CATALOG, storage)).toEqual(settings);
+  });
+});
+
+describe('toRequest and defaultCustom', () => {
+  it('a level, or an exact Elo with its think time', () => {
+    expect(toRequest({ strength: { kind: 'level', level: 5 }, color: 'black' })).toEqual({
+      level: 5,
+      color: 'black',
+    });
+    expect(
+      toRequest({ strength: { kind: 'custom', elo: 2000, thinkMs: 500 }, color: 'random' }),
+    ).toEqual({ elo: 2000, thinkMs: 500, color: 'random' });
+  });
+
+  it('the sliders start in the middle of the Elo range (on a step), at the default think time', () => {
+    expect(defaultCustom(CATALOG.custom!)).toEqual({ kind: 'custom', elo: 2250, thinkMs: 1000 });
+  });
+});
