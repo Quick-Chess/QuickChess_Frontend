@@ -5,7 +5,7 @@
  * which piece moved and what it captured, the game is replayed with chess.js from the start.
  */
 import { Chess, type Move } from 'chess.js';
-import { type PlayedMove } from '../entities/game/index.ts';
+import { type PlayedMove } from '../model/game.ts';
 
 const PIECE_NAMES: Record<string, string> = {
   p: 'pawn',

@@ -4,8 +4,8 @@
  * Nothing is shown with no games yet (the list below already says so).
  */
 import { useEffect, useState } from 'react';
-import { gamesApi, type PlayerStats } from '../entities/game/index.ts';
-import { cardClassName } from '../shared/ui/index.ts';
+import { gamesApi, type PlayerStats } from '../../../entities/game/index.ts';
+import { cardClassName } from '../../../shared/ui/index.ts';
 
 export function YourRecord() {
   const [record, setRecord] = useState<PlayerStats>();

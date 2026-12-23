@@ -3,9 +3,9 @@
  * replay of a past game and by a finished live game after "View board".
  */
 import { useEffect, useMemo, useRef } from 'react';
-import { describeMoves } from './moveText.ts';
-import { type PlayedMove } from '../entities/game/index.ts';
-import { Button } from '../shared/ui/index.ts';
+import { describeMoves } from '../lib/moveText.ts';
+import { type PlayedMove } from '../model/game.ts';
+import { Button } from '../../../shared/ui/index.ts';
 
 export function MoveReplay(props: {
   moves: PlayedMove[];

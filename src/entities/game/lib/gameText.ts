@@ -1,4 +1,4 @@
-import { type Color, type GameResult, type GameView } from '../entities/game/index.ts';
+import { type Color, type GameResult, type GameView } from '../model/game.ts';
 /** Sentences shown to the player about the game's state and result. */
 
 const colorName = (color: Color) => (color === 'white' ? 'White' : 'Black');

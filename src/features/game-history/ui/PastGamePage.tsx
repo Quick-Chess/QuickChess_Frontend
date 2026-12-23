@@ -9,16 +9,22 @@
  */
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
-import { formatClock } from '../game/clock.ts';
-import { GameBoard } from '../game/GameBoard.tsx';
-import { resultHeadline, resultReason } from '../game/gameText.ts';
-import { MoveReplay } from '../game/MoveReplay.tsx';
-import { clocksAt, useReplay } from '../game/replay.ts';
-import { useSession } from '../features/auth/index.ts';
-import { gamesApi, type Color, type PastGame } from '../entities/game/index.ts';
-import { type Player } from '../entities/player/index.ts';
-import { ApiError, isSessionRejected } from '../shared/api/index.ts';
-import { Alert } from '../shared/ui/index.ts';
+import { formatClock } from '../../../game/clock.ts';
+import { GameBoard } from '../../../game/GameBoard.tsx';
+import { useSession } from '../../auth/index.ts';
+import {
+  gamesApi,
+  type Color,
+  type PastGame,
+  resultHeadline,
+  resultReason,
+  MoveReplay,
+  clocksAt,
+  useReplay,
+} from '../../../entities/game/index.ts';
+import { type Player } from '../../../entities/player/index.ts';
+import { ApiError, isSessionRejected } from '../../../shared/api/index.ts';
+import { Alert } from '../../../shared/ui/index.ts';
 
 type Load =
   { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; game: PastGame };

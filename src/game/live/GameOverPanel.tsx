@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { resultHeadline, resultReason } from '../gameText.ts';
-import { type Color, type GameResult } from '../../entities/game/index.ts';
+import {
+  type Color,
+  type GameResult,
+  resultHeadline,
+  resultReason,
+} from '../../entities/game/index.ts';
 import { Button, buttonClassName } from '../../shared/ui/index.ts';
 
 /** Shown over the board when the game ends; "View board" closes it to see the final position. */

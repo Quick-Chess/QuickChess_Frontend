@@ -8,12 +8,23 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { resultReason } from '../game/gameText.ts';
-import { useSession } from '../features/auth/index.ts';
+import { useSession } from '../../auth/index.ts';
 import { YourRecord } from './YourRecord.tsx';
-import { gamesApi, type PastGamesPage, type ResultFilter } from '../entities/game/index.ts';
-import { isSessionRejected } from '../shared/api/index.ts';
-import { Alert, Badge, Button, listClassName, PageHeader, Spinner } from '../shared/ui/index.ts';
+import {
+  gamesApi,
+  type PastGamesPage,
+  type ResultFilter,
+  resultReason,
+} from '../../../entities/game/index.ts';
+import { isSessionRejected } from '../../../shared/api/index.ts';
+import {
+  Alert,
+  Badge,
+  Button,
+  listClassName,
+  PageHeader,
+  Spinner,
+} from '../../../shared/ui/index.ts';
 
 const FILTERS: { value: ResultFilter; label: string }[] = [
   { value: 'all', label: 'All' },
