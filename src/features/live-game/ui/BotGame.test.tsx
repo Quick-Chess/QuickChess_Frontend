@@ -300,6 +300,7 @@ describe('away from a game against the computer', () => {
   });
 });
 
+// Play again creates a game, then opens it (a lazy route): slow under a full parallel run.
 describe('the result panel', () => {
   const finished = (result: GameView['result'], overrides: Partial<GameView> = {}) =>
     botGame({ moves: [E4, E5], status: 'finished', result, ...overrides });
@@ -352,7 +353,9 @@ describe('the result panel', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: /Play again/ }));
-    expect(await screen.findByRole('heading', { name: /Game Next2345/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /Game Next2345/ }, { timeout: 5_000 }),
+    ).toBeInTheDocument();
     expect(requests.filter((r) => r.path === '/games/bot').map((r) => r.body)).toEqual([
       { level: 5, color: 'random', timeControl: { initialMs: 600_000, incrementMs: 0 } },
     ]);
@@ -369,7 +372,7 @@ describe('the result panel', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: /Play again/ }));
-    await screen.findByRole('heading', { name: /Game Next2345/ });
+    await screen.findByRole('heading', { name: /Game Next2345/ }, { timeout: 5_000 });
     expect(requests.find((r) => r.path === '/games/bot')?.body).toMatchObject({
       level: 5,
       color: 'white',

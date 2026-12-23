@@ -31,3 +31,5 @@ export {
   useNow,
 } from './lib/clock.ts';
 export { GameBoard } from './ui/GameBoard.tsx';
+export { ComputerIcon } from './ui/ComputerIcon.tsx';
+export { botLabel, botShortName, botStrength } from './lib/botText.ts';

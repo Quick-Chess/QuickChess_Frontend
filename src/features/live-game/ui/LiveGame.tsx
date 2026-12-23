@@ -5,7 +5,13 @@
  */
 import type { KeyboardEvent } from 'react';
 import { Link } from 'react-router';
-import { GameBoard, MoveReplay, statusText, youAreInCheck } from '../../../entities/game/index.ts';
+import {
+  botShortName,
+  GameBoard,
+  MoveReplay,
+  statusText,
+  youAreInCheck,
+} from '../../../entities/game/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
 import { Alert } from '../../../shared/ui/index.ts';
 import { CreateGameForm } from '../../lobby/index.ts';
@@ -22,7 +28,6 @@ import { GameOverPanel } from './GameOverPanel.tsx';
 import { LeaveGameGuard } from './LeaveGameGuard.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
 import { ResignControl } from './ResignControl.tsx';
-import { botShortName } from '../lib/botName.ts';
 import {
   BackFromAwayNotice,
   BotChangeSettings,

@@ -6,6 +6,9 @@
  * strip under the board (one scrolling line, current move kept in the middle).
  * The positions are computed here from the saved moves with chess.js (the server stores the
  * moves, not every position). The clocks show each side's time after its last move so far.
+ *
+ * A game against the computer (#61): its side shows the computer's icon, name and strength,
+ * and the header says who you played and whether it counts (assisted or aborted games don't).
  */
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
@@ -13,7 +16,10 @@ import {
   gameKeys,
   gamesApi,
   type Color,
+  type BotView,
   type PastGame,
+  ComputerIcon,
+  botLabel,
   resultHeadline,
   resultReason,
   MoveReplay,
@@ -24,7 +30,8 @@ import {
 } from '../../../entities/game/index.ts';
 import { type Player } from '../../../entities/player/index.ts';
 import { ApiError } from '../../../shared/api/index.ts';
-import { Alert } from '../../../shared/ui/index.ts';
+import { Alert, Badge } from '../../../shared/ui/index.ts';
+import { AssistedBadge, OpponentName } from './SavedGameParts.tsx';
 
 export default function PastGameRoute() {
   const { gameId = '' } = useParams();
@@ -84,7 +91,12 @@ function Replay({ game }: { game: PastGame }) {
   return (
     <section className="grid gap-6 md:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
       <div className="space-y-3">
-        <PlayerBar player={game[opponentColor]} color={opponentColor} ms={clocks[opponentColor]} />
+        <PlayerBar
+          player={game[opponentColor]}
+          color={opponentColor}
+          ms={clocks[opponentColor]}
+          bot={game.bot ?? undefined}
+        />
         <GameBoard
           fen={fen}
           orientation={yourColor}
@@ -98,9 +110,16 @@ function Replay({ game }: { game: PastGame }) {
       </div>
 
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">
-          Game <span className="font-mono">{game.gameId}</span>
-        </h1>
+        <div className="space-y-2">
+          <h1 className="text-xl font-semibold">
+            Game <span className="font-mono">{game.gameId}</span>
+          </h1>
+          <p className="flex flex-wrap items-center gap-2 text-stone-300">
+            <OpponentName name={game[opponentColor].name} bot={game.bot} />
+            {game.outcome === 'aborted' && <Badge className="uppercase">Aborted</Badge>}
+            {game.assisted && <AssistedBadge />}
+          </p>
+        </div>
 
         <div className="space-y-1 rounded-md bg-stone-800 px-4 py-3">
           <p
@@ -118,22 +137,52 @@ function Replay({ game }: { game: PastGame }) {
           </p>
         </div>
 
+        {game.bot && (game.assisted || game.outcome === 'aborted') && (
+          <p className="text-sm text-stone-400">
+            {game.outcome === 'aborted'
+              ? "Aborted games don't count in your record."
+              : `${helpUsed(game)}, so this game doesn't count in your record.`}
+          </p>
+        )}
+
         {!hasMoves && <Alert announce={false}>No moves were played in this game.</Alert>}
       </div>
     </section>
   );
 }
 
-function PlayerBar(props: { player: Player; color: Color; ms: number; you?: boolean }) {
-  const { player, color, ms, you } = props;
+/** "2 takebacks", "1 hint", "1 takeback and 3 hints": what made a game assisted. */
+function helpUsed(game: PastGame): string {
+  const parts = [
+    game.takebacks > 0 && `${game.takebacks} ${game.takebacks === 1 ? 'takeback' : 'takebacks'}`,
+    game.hintsUsed > 0 && `${game.hintsUsed} ${game.hintsUsed === 1 ? 'hint' : 'hints'}`,
+  ].filter(Boolean);
+  return parts.length > 0 ? `Played with ${parts.join(' and ')}` : 'Takebacks or hints were used';
+}
+
+function PlayerBar(props: {
+  player: Player;
+  color: Color;
+  ms: number;
+  you?: boolean;
+  bot?: BotView;
+}) {
+  const { player, color, ms, you, bot } = props;
   return (
     <div className="flex items-center justify-between rounded-md bg-stone-800 px-3 py-2">
       <span className="flex items-center gap-2">
         <span className="text-xl leading-none">{color === 'white' ? '♔' : '♚'}</span>
-        <span className="font-medium">
-          {player.name}
-          {you && <span className="text-stone-400"> — you</span>}
-        </span>
+        {bot ? (
+          <span className="flex items-center gap-2">
+            <ComputerIcon />
+            <span className="font-medium">{botLabel(bot)}</span>
+          </span>
+        ) : (
+          <span className="font-medium">
+            {player.name}
+            {you && <span className="text-stone-400"> — you</span>}
+          </span>
+        )}
       </span>
       <span className="rounded bg-stone-900 px-2 py-1 font-mono text-lg tabular-nums text-stone-300">
         {formatClock(ms)}
