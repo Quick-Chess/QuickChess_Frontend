@@ -6,7 +6,9 @@
 import type { KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import {
+  AssistedBadge,
   botShortName,
+  describeHint,
   GameBoard,
   MoveReplay,
   statusText,
@@ -34,6 +36,7 @@ import {
   BotPlayAgain,
   BotResultNotes,
   BotThinking,
+  HintControl,
   TakebackControl,
 } from './BotGameParts.tsx';
 
@@ -68,6 +71,12 @@ export function LiveGame(props: LiveGameOptions) {
     drawBlockedPlies,
     drawDeclinedNow,
     canTakeBack,
+    hint,
+    hintsLeft,
+    hintWaiting,
+    hintError,
+    canHint,
+    requestHint,
   } = live;
   const botName = bot ? botShortName(bot) : undefined;
   // Backspace on the board takes back, in a bot game (#60).
@@ -123,6 +132,7 @@ export function LiveGame(props: LiveGameOptions) {
             orientation={yourColor}
             canMoveAs={myTurn ? yourColor : null}
             lastMove={reviewing ? replay.lastMove : lastMove}
+            hint={reviewing ? undefined : hint}
             onMove={onMove}
           />
           {game.status === 'finished' &&
@@ -183,6 +193,8 @@ export function LiveGame(props: LiveGameOptions) {
           <SoundToggle />
           <VibrationToggle />
           <ConnectionBadge status={socket.status} />
+          {/* Takebacks or hints were used: this game won't count (#128). */}
+          {bot && game.assisted && <AssistedBadge />}
         </div>
         {endedLive && youWon && <Confetti />}
 
@@ -265,6 +277,17 @@ export function LiveGame(props: LiveGameOptions) {
                 enabled={canTakeBack}
                 takebacks={game.takebacks}
                 onTakeBack={socket.takeback}
+              />
+            )}
+            {bot && hintsLeft !== null && (
+              <HintControl
+                hintsLeft={hintsLeft}
+                enabled={canHint}
+                waiting={hintWaiting}
+                assisted={game.assisted}
+                hintText={hint && describeHint(game.fen, hint)}
+                error={hintError}
+                onRequest={requestHint}
               />
             )}
             {/* While answering the opponent's draw offer, only Accept / Decline are shown;

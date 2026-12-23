@@ -4,7 +4,7 @@
  * The server sends each move as from/to squares plus chess notation (SAN, e.g. "Qxf7+"). To say
  * which piece moved and what it captured, the game is replayed with chess.js from the start.
  */
-import { Chess, type Move } from 'chess.js';
+import { Chess, type Move, type Square } from 'chess.js';
 import { type PlayedMove } from '../model/game.ts';
 
 const PIECE_NAMES: Record<string, string> = {
@@ -34,6 +34,26 @@ export function describeMove(move: Move): string {
   if (move.san.endsWith('#')) text += ', checkmate';
   else if (move.san.endsWith('+')) text += ', check';
   return text;
+}
+
+/**
+ * A hint in plain English for screen readers (#128): "knight from g1 to f3", "pawn from e7 to
+ * e8, becomes a queen". The piece is read from the position; a square chess.js can't read gives
+ * just the squares.
+ */
+export function describeHint(
+  fen: string,
+  hint: { from: string; to: string; promotion?: string },
+): string {
+  let piece: string | undefined;
+  try {
+    piece = PIECE_NAMES[new Chess(fen).get(hint.from as Square)?.type ?? ''];
+  } catch {
+    piece = undefined;
+  }
+  const squares = `from ${hint.from} to ${hint.to}`;
+  const text = piece ? `${piece} ${squares}` : squares;
+  return hint.promotion ? `${text}, becomes a ${PIECE_NAMES[hint.promotion]}` : text;
 }
 
 /**

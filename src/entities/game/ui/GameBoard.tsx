@@ -17,6 +17,8 @@ interface GameBoardProps {
   /** The side this player moves; null = can't move now (waiting, opponent's turn, game over). */
   canMoveAs: Color | null;
   lastMove?: { from: string; to: string };
+  /** A hint (bot games, #128): an arrow and outlined squares, until the caller drops it. */
+  hint?: { from: string; to: string };
   onMove(from: string, to: string, promotion?: PromotionPiece): void;
 }
 
@@ -34,6 +36,14 @@ const DOT: CSSProperties = {
 const RING: CSSProperties = {
   background: 'radial-gradient(circle, transparent 58%, rgba(0,0,0,0.3) 60%)',
 };
+
+/**
+ * The hint (#128): blue, against the amber last move, so the two stay apart for colour-blind
+ * players (blue and amber differ in every common kind of colour blindness), and an outline rather
+ * than a fill, so they differ in shape too. The board's colours are the same in both themes.
+ */
+const HINT_COLOR = 'rgba(37, 99, 235, 0.85)';
+const HINT_SQUARE: CSSProperties = { boxShadow: 'inset 0 0 0 4px rgba(37, 99, 235, 0.9)' };
 
 /** Red glow under a king in check (also stays on after checkmate). */
 const CHECK_GLOW: CSSProperties = {
@@ -53,7 +63,7 @@ function kingInCheck(chess: Chess): string | null {
   return null;
 }
 
-export function GameBoard({ fen, orientation, canMoveAs, lastMove, onMove }: GameBoardProps) {
+export function GameBoard({ fen, orientation, canMoveAs, lastMove, hint, onMove }: GameBoardProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
 
@@ -126,6 +136,10 @@ export function GameBoard({ fen, orientation, canMoveAs, lastMove, onMove }: Gam
   }
   const checked = chess ? kingInCheck(chess) : null;
   if (checked) squareStyles[checked] = { ...squareStyles[checked], ...CHECK_GLOW };
+  if (hint) {
+    squareStyles[hint.from] = { ...squareStyles[hint.from], ...HINT_SQUARE };
+    squareStyles[hint.to] = { ...squareStyles[hint.to], ...HINT_SQUARE };
+  }
   if (selected) squareStyles[selected] = HIGHLIGHT_SELECTED;
   for (const target of selectedTargets) {
     squareStyles[target.to] = { ...squareStyles[target.to], ...(target.isCapture ? RING : DOT) };
@@ -138,13 +152,19 @@ export function GameBoard({ fen, orientation, canMoveAs, lastMove, onMove }: Gam
   // A square box reserved before the board draws (no layout shift); board-surface: no scroll,
   // zoom or text selection while touching it (index.css, #67).
   return (
-    <div ref={boardRef} className="board-surface relative aspect-square w-full" data-testid="board">
+    <div
+      ref={boardRef}
+      className="board-surface relative aspect-square w-full"
+      data-testid="board"
+      data-hint={hint ? `${hint.from}-${hint.to}` : undefined}
+    >
       <Chessboard
         options={{
           id: 'game-board',
           position: fen,
           boardOrientation: orientation,
           squareStyles,
+          arrows: hint ? [{ startSquare: hint.from, endSquare: hint.to, color: HINT_COLOR }] : [],
           allowDragging: canMoveAs !== null && promotion === null,
           canDragPiece: ({ piece }) =>
             canMoveAs !== null && piece.pieceType[0] === canMoveAs[0] && promotion === null,

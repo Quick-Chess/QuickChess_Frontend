@@ -13,7 +13,7 @@ export { gamesApi } from './api/gamesApi.ts';
 export { botKeys, gameKeys } from './api/queryKeys.ts';
 export { botsApi } from './api/botsApi.ts';
 export { clocksAt, positionsOf, useReplay } from './lib/replay.ts';
-export { describeMove, describeMoves } from './lib/moveText.ts';
+export { describeHint, describeMove, describeMoves } from './lib/moveText.ts';
 export {
   isCheck,
   resultHeadline,
@@ -32,4 +32,5 @@ export {
 } from './lib/clock.ts';
 export { GameBoard } from './ui/GameBoard.tsx';
 export { ComputerIcon } from './ui/ComputerIcon.tsx';
+export { AssistedBadge } from './ui/AssistedBadge.tsx';
 export { botLabel, botShortName, botStrength } from './lib/botText.ts';

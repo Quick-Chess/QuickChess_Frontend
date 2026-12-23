@@ -19,6 +19,7 @@ const CATALOG: BotCatalog = {
   ],
   custom: { eloMin: 1320, eloMax: 3190, thinkMsMin: 100, thinkMsMax: 3000, thinkMsDefault: 1000 },
   timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
+  hintsPerGame: 3,
 };
 
 function memoryStorage(initial?: unknown): Storage {

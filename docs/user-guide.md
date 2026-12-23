@@ -114,6 +114,13 @@ exact **Elo** (the range Stockfish supports, about 1320–3190) and a **think ti
 - **Take back** undoes your last move (and the computer's reply, if it has moved). You can also
   press **Backspace** with the board selected. A game with takebacks is saved but doesn't count
   in your record.
+- **Hint** shows the computer's best move for you: a blue arrow on the board, and the move in
+  words ("Hint: knight from g1 to f3"). You have **3 hints per game**; the button shows how many
+  are left. It works on your move only, and the hint disappears when you move or take back. The
+  first time, the app asks before using one, because a game with a hint doesn't count in your
+  record (tick **Don't ask again** to skip the question on this device). If the computer is busy,
+  the hint isn't used up: **Try again**.
+- **Assisted** shows next to the game's name once you've used a takeback or a hint.
 - **Offer draw:** the computer decides by itself. If it declines, you can offer again after
   5 more moves.
 - **Resign** works as in any game.
@@ -133,10 +140,10 @@ computer at a time; if you already have one, the setup offers to continue it.
 Open **Past games** in the top menu to see:
 
 - Your record, in two cards: **vs people** and **vs computer**. Aborted games and games with
-  takebacks don't count.
+  takebacks or hints don't count.
 - Every finished game, newest first, filterable by result and by opponent (**All**, **People**,
   **Computer**). Games against the computer show the level, and an **Assisted** badge when
-  takebacks were used.
+  takebacks or hints were used.
 - A move-by-move **replay** of any game, with both clocks.
 
 ## Insights

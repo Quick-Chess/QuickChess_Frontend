@@ -15,6 +15,7 @@ const CATALOG = {
   levels: [{ level: 1, name: 'Beginner', approxElo: 800, description: 'Learning the moves.' }],
   custom: null,
   timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
+  hintsPerGame: 3,
 };
 const BOT = { color: 'black', name: 'Stockfish · Level 3', level: 3, elo: 1200 } as const;
 

@@ -318,6 +318,7 @@ describe('the list', () => {
 
 const pastGame = (overrides: Partial<PastGame> = {}): PastGame => ({
   gameId: 'Past2345',
+  hintPlies: [],
   bot: null,
   takebacks: 0,
   assisted: false,

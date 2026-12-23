@@ -27,6 +27,7 @@ const CATALOG: BotCatalog = {
   ],
   custom: { eloMin: 1300, eloMax: 3200, thinkMsMin: 100, thinkMsMax: 3000, thinkMsDefault: 1000 },
   timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
+  hintsPerGame: 3,
 };
 const BOT = { color: 'black', name: 'Stockfish · Level 5', level: 5, elo: 1650 } as const;
 const STARTED = { ...sampleGame({ bot: BOT }), yourColor: 'white' };

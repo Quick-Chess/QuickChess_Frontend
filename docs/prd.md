@@ -168,11 +168,11 @@ a strength I choose, so I can play or practise any time._
 - **Time control:** 10 minutes per player, no increment, for now; bot games join the general
   time-control list later (GM-6).
 - **The record:** bot games have their own record, apart from games against people. Aborted
-  games and Assisted games (takebacks, later hints) are saved and replayable but don't count.
+  games and Assisted games (takebacks or hints) are saved and replayable but don't count.
 - **Strength:** both: 8 named levels (Beginner ≈400 → Maximum), and Advanced with an exact Elo
   and a think time.
-- **Practice help:** takebacks now; hints, named characters and post-game analysis in the same
-  release (BE #141, #142; FE #127, #128, #130).
+- **Practice help:** takebacks and hints (3 per game; BE #142, FE #128) now; named characters
+  and post-game analysis in the same release (BE #141; FE #127, #130).
 
 ### Phase 3 — Accounts and growth
 

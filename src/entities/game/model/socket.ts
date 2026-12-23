@@ -30,6 +30,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('decline_rematch') }),
   /** Bot games only (#94): on your turn, take back the bot's last move and yours. */
   z.object({ type: z.literal('takeback') }),
+  /** Bot games only (#128, backend #142): on your turn, the engine's best move for you. */
+  z.object({ type: z.literal('request_hint') }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
@@ -42,6 +44,17 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
       path: ['game', 'bot'],
     }),
   z.object({ type: z.literal('opponent_presence'), connected: z.boolean() }),
+  /**
+   * Your hint (#128), to the tab that asked only, after the game_state that counts it.
+   * hintsLeft: what is left after this one.
+   */
+  z.object({
+    type: z.literal('hint'),
+    from: squareSchema,
+    to: squareSchema,
+    promotion: promotionPieceSchema.optional(),
+    hintsLeft: z.number().int(),
+  }),
   z.object({
     type: z.literal('error'),
     code: z.string(),

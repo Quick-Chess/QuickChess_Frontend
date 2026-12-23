@@ -73,6 +73,7 @@ function setUp(options: { active?: boolean; renew?: () => Promise<unknown> } = {
     state: [],
     presence: [],
     error: [],
+    hint: [],
     authFailed: [],
   };
   for (const name of Object.keys(events) as (keyof GameSocketEvents)[]) {
@@ -125,6 +126,38 @@ describe('messages', () => {
     expect(events.state).toEqual([{ game, yourColor: 'white' }]);
     expect(events.presence).toEqual([true]);
     expect(events.error).toEqual([{ code: 'ILLEGAL_MOVE', message: 'That move is not legal.' }]);
+  });
+
+  it('a hint (#128): stamped with the position of the last game_state; none before one', () => {
+    const { events } = setUp();
+    accept();
+    // Before any game_state there is no position to put it on.
+    latest().receive({ type: 'hint', from: 'g1', to: 'f3', hintsLeft: 2 });
+    expect(events.hint).toEqual([]);
+
+    const moved = sampleGame({
+      moves: [{ color: 'white', from: 'e2', to: 'e4', san: 'e4', clockMsLeft: 1 }],
+      takebacks: 1,
+    });
+    latest().receive({ type: 'game_state', game: moved, yourColor: 'white' });
+    latest().receive({ type: 'hint', from: 'e7', to: 'e8', promotion: 'q', hintsLeft: 1 });
+    expect(events.hint).toEqual([
+      { from: 'e7', to: 'e8', promotion: 'q', hintsLeft: 1, token: '1:1' },
+    ]);
+  });
+
+  it("an error's details reach the listeners (e.g. a hint's retryable)", () => {
+    const { events } = setUp();
+    accept();
+    latest().receive({
+      type: 'error',
+      code: 'HINT_NOT_AVAILABLE',
+      message: 'busy',
+      details: { retryable: true },
+    });
+    expect(events.error).toEqual([
+      { code: 'HINT_NOT_AVAILABLE', message: 'busy', details: { retryable: true } },
+    ]);
   });
 
   it('a malformed or unknown message is ignored (and reported)', () => {
