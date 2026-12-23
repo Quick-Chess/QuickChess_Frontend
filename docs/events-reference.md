@@ -27,7 +27,7 @@ allowed origin (`403 FORBIDDEN_ORIGIN` otherwise). In development the frontend c
 | `GET /me/games`                | yes            | Lobby: Your current games                                                              | `200 [summary]` (max 10)                                |
 | `GET /me/stats`                | yes            | Past games: your record (`?opponent=human\|bot`, two cards)                            | `200 { played, wins, losses, draws }`                   |
 | `GET /me/past-games`           | yes            | Past games list (`?result=all\|win\|loss\|draw&opponent=all\|human\|bot&page=`)        | `200 { games, page, pageSize, total, totalPages }`      |
-| `GET /bots`                    | yes            | Lobby card and setup: levels, Advanced ranges, on or off                               | `200 { enabled, engine, levels, custom, timeControls }` |
+| `GET /bots`                    | no             | Lobby card and setup: levels, Advanced ranges, on or off                               | `200 { enabled, engine, levels, custom, timeControls }` |
 | `POST /games/bot`              | yes            | Start game, Play again (`{ level, color }` or `{ elo, thinkMs?, color }`, always 10+0) | `201 { ...game, yourColor }` (already active)           |
 | `GET /me/past-games/:id`       | yes            | Replay; also after a game link gives 404                                               | `200 saved game`                                        |
 | `GET /health`, `/health/ready` | no             | (platform health checks)                                                               | `200` / `503` if DB unreachable                         |
