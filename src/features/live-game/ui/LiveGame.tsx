@@ -5,13 +5,11 @@
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Confetti } from '../../components/Confetti.tsx';
-import { CreateGameForm } from '../../features/lobby/index.ts';
-import { clockMsLeft, disconnectMsLeft, firstMoveMsLeft, useNow } from '../clock.ts';
-import { GameBoard } from '../GameBoard.tsx';
-import type { SignOutReason } from '../../features/auth/index.ts';
-import { feedback } from '../../shared/lib/feedback.ts';
-import { isFinalStatus, useGameSocket, type GameSnapshot } from '../useGameSocket.ts';
+import { Confetti } from './Confetti.tsx';
+import { CreateGameForm } from '../../lobby/index.ts';
+import type { SignOutReason } from '../../auth/index.ts';
+import { feedback } from '../../../shared/lib/feedback.ts';
+import { isFinalStatus, useGameSocket, type GameSnapshot } from '../socket/useGameSocket.ts';
 import { DrawControls, RematchControls } from './GameControls.tsx';
 import {
   ConnectionBadge,
@@ -22,8 +20,8 @@ import {
 import { GameOverPanel } from './GameOverPanel.tsx';
 import { LeaveGameGuard } from './LeaveGameGuard.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
-import { useGameSounds } from './useGameSounds.ts';
-import { useOneShotActions } from './useOneShotActions.ts';
+import { useGameSounds } from '../hooks/useGameSounds.ts';
+import { useOneShotActions } from '../hooks/useOneShotActions.ts';
 import {
   type Color,
   type PromotionPiece,
@@ -32,9 +30,14 @@ import {
   MoveReplay,
   clocksAt,
   useReplay,
-} from '../../entities/game/index.ts';
-import { toUserMessage } from '../../shared/lib/errors.ts';
-import { Alert, AlertDialog, Button } from '../../shared/ui/index.ts';
+  clockMsLeft,
+  disconnectMsLeft,
+  firstMoveMsLeft,
+  useNow,
+  GameBoard,
+} from '../../../entities/game/index.ts';
+import { toUserMessage } from '../../../shared/lib/errors.ts';
+import { Alert, AlertDialog, Button } from '../../../shared/ui/index.ts';
 
 /** A move shown on the board before the server confirms it (see `displayFen`). */
 interface PendingMove {

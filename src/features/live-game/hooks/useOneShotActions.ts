@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { useGameSocket } from '../useGameSocket.ts';
+import type { useGameSocket } from '../socket/useGameSocket.ts';
 
 /** The requests whose button is disabled from the click until the server's reply. */
 type OneShotAction = 'offerDraw' | 'offerRematch';

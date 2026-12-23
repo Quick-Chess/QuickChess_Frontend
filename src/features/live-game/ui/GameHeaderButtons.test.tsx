@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const device = vi.hoisted(() => ({ canVibrate: true }));
-vi.mock('../../shared/lib/feedback.ts', async (original) => ({
-  ...(await original<typeof import('../../shared/lib/feedback.ts')>()),
+vi.mock('../../../shared/lib/feedback.ts', async (original) => ({
+  ...(await original<typeof import('../../../shared/lib/feedback.ts')>()),
   canVibrate: () => device.canVibrate,
 }));
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, type Location } from 'react-router';
-import { gamesApi } from '../../entities/game/index.ts';
-import { ApiError } from '../../shared/api/index.ts';
-import { Alert, AlertDialog } from '../../shared/ui/index.ts';
+import { gamesApi } from '../../../entities/game/index.ts';
+import { ApiError } from '../../../shared/api/index.ts';
+import { Alert, AlertDialog } from '../../../shared/ui/index.ts';
 
 type Mode = 'waiting' | 'active';
 

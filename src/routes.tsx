@@ -18,8 +18,8 @@ import { PastGameRoute, PastGamesPage } from './features/game-history/index.ts';
 import { DocsPage } from './features/docs/index.ts';
 import { DownloadPage } from './features/download/index.ts';
 import { loadInsightsPage } from './features/insights/index.ts';
+import { GameRoute } from './features/live-game/index.ts';
 import { LobbyPage } from './features/lobby/index.ts';
-import GamePage from './screens/GamePage.tsx';
 import NotFoundPage from './screens/NotFoundPage.tsx';
 
 // The charts library loads only when the page is opened.
@@ -43,7 +43,7 @@ export function AppRoutes() {
         path="/game/:gameId"
         element={
           <RequireSession>
-            <GamePage />
+            <GameRoute />
           </RequireSession>
         }
       />

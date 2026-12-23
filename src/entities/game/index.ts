@@ -1,6 +1,7 @@
 /**
  * Games: models (zod schemas and their types), id helpers, the games API and query keys, the pure
- * game logic (replay positions and clocks, move and result texts) and the move strip.
+ * game logic (replay positions and clocks, move and result texts, clock maths), the board and the
+ * move strip.
  */
 export * from './model/game.ts';
 export * from './model/pastGame.ts';
@@ -19,3 +20,12 @@ export {
   youAreInCheck,
 } from './lib/gameText.ts';
 export { MoveReplay } from './ui/MoveReplay.tsx';
+export {
+  clockMsLeft,
+  clockUrgency,
+  disconnectMsLeft,
+  firstMoveMsLeft,
+  formatClock,
+  useNow,
+} from './lib/clock.ts';
+export { GameBoard } from './ui/GameBoard.tsx';

@@ -1,8 +1,8 @@
 /** The draw and rematch buttons (offer, accept, decline) of the live game. */
 import { Link } from 'react-router';
-import type { Socket } from './useOneShotActions.ts';
-import { type Color, type GameView } from '../../entities/game/index.ts';
-import { Button, buttonClassName } from '../../shared/ui/index.ts';
+import type { Socket } from '../hooks/useOneShotActions.ts';
+import { type Color, type GameView } from '../../../entities/game/index.ts';
+import { Button, buttonClassName } from '../../../shared/ui/index.ts';
 
 /**
  * "Rematch": the same opponent again, colors swapped. Both screens move to the new game.
