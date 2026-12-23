@@ -4,8 +4,8 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { AuthCard, InviteNote } from '../components/forms.tsx';
-import { Alert, Button, Field } from '../shared/ui/index.ts';
+import { AuthCard, InviteNote } from './AuthCard.tsx';
+import { Alert, Button, Field } from '../../../shared/ui/index.ts';
 import { SessionPending } from '../session/SessionPending.tsx';
 import {
   invitedGameId,
@@ -14,7 +14,7 @@ import {
   useSession,
   type ReturnTo,
 } from '../session/session.ts';
-import { toUserMessage } from '../shared/lib/errors.ts';
+import { toUserMessage } from '../../../shared/lib/errors.ts';
 
 export default function LoginPage() {
   const { session, login } = useSession();

@@ -13,7 +13,7 @@ import {
   sampleGame,
   useFakeWebSocket,
   type SentRequest,
-} from '../test/helpers.tsx';
+} from '../../../test/helpers.tsx';
 
 /** Stands in for the browser's session cookie: set by logging in or signing up, cleared by logging out. */
 let loggedIn = false;

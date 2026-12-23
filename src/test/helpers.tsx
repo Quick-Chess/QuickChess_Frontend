@@ -10,7 +10,7 @@ import { AppProviders } from '../app/providers.tsx';
 import { createQueryClient } from '../shared/api/queryClient.ts';
 import type { ClientMessage, GameView, ServerMessage } from '../entities/game/index.ts';
 import type { User } from '../entities/player/index.ts';
-import { SessionProvider } from '../session/SessionProvider.tsx';
+import { SessionProvider } from '../features/auth/index.ts';
 
 // ── Fake backend ─────────────────────────────────────────────────────────────
 

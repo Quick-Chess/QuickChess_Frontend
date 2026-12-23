@@ -14,8 +14,8 @@ import {
   useFakeWebSocket,
   type FakeResponse,
   type SentRequest,
-} from '../test/helpers.tsx';
-import { type GameSummary } from '../entities/game/index.ts';
+} from '../../../test/helpers.tsx';
+import { type GameSummary } from '../../../entities/game/index.ts';
 
 beforeEach(() => {
   useFakeWebSocket();

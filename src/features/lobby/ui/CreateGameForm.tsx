@@ -5,11 +5,11 @@
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { gamesApi, type ColorChoice } from '../entities/game/index.ts';
-import { signOutReasonOf, type SignOutReason } from '../session/session.ts';
-import { isSessionRejected } from '../shared/api/index.ts';
-import { toUserMessage } from '../shared/lib/errors.ts';
-import { Alert, Button, Card } from '../shared/ui/index.ts';
+import { gamesApi, type ColorChoice } from '../../../entities/game/index.ts';
+import { signOutReasonOf, type SignOutReason } from '../../auth/index.ts';
+import { isSessionRejected } from '../../../shared/api/index.ts';
+import { toUserMessage } from '../../../shared/lib/errors.ts';
+import { Alert, Button, Card } from '../../../shared/ui/index.ts';
 
 const COLOR_OPTIONS: { value: ColorChoice; label: string; piece: string }[] = [
   { value: 'white', label: 'White', piece: '♔' },

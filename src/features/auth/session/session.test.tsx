@@ -1,9 +1,9 @@
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../shared/api/ApiError.ts';
-import { reportSessionRejected } from '../shared/api/sessionEvents.ts';
-import { ALICE_USER, fakeBackend, renderApp } from '../test/helpers.tsx';
+import { ApiError } from '../../../shared/api/ApiError.ts';
+import { reportSessionRejected } from '../../../shared/api/sessionEvents.ts';
+import { ALICE_USER, fakeBackend, renderApp } from '../../../test/helpers.tsx';
 import { useReturnTo } from './session.ts';
 
 function ReturnToProbe() {

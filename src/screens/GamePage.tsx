@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { LiveGame } from '../game/live/LiveGame.tsx';
 import type { GameSnapshot } from '../game/useGameSocket.ts';
-import { useSession, signOutReasonOf } from '../session/session.ts';
+import { useSession, signOutReasonOf } from '../features/auth/index.ts';
 import { gamesApi } from '../entities/game/index.ts';
 import { ApiError, isSessionRejected } from '../shared/api/index.ts';
 import { messageForCode, toUserMessage } from '../shared/lib/errors.ts';

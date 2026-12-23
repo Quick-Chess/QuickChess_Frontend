@@ -23,8 +23,12 @@
  * requests for a few minutes.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { authApi } from '../features/auth/index.ts';
-import { isSessionRejected, isSignedInElsewhere, onSessionRejected } from '../shared/api/index.ts';
+import { authApi } from '../api/authApi.ts';
+import {
+  isSessionRejected,
+  isSignedInElsewhere,
+  onSessionRejected,
+} from '../../../shared/api/index.ts';
 import {
   SessionContext,
   type Session,

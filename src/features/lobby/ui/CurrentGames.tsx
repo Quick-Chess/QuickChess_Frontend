@@ -4,8 +4,8 @@
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { gamesApi, type GameSummary } from '../entities/game/index.ts';
-import { listClassName } from '../shared/ui/index.ts';
+import { gamesApi, type GameSummary } from '../../../entities/game/index.ts';
+import { listClassName } from '../../../shared/ui/index.ts';
 
 export function CurrentGames() {
   const [games, setGames] = useState<GameSummary[]>();

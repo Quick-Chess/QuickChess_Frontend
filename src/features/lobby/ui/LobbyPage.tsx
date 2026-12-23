@@ -5,14 +5,14 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { CreateGameForm } from '../components/CreateGameForm.tsx';
-import { displayName, useSession, signOutReasonOf } from '../session/session.ts';
+import { CreateGameForm } from './CreateGameForm.tsx';
+import { displayName, useSession, signOutReasonOf } from '../../auth/index.ts';
 import { CurrentGames } from './CurrentGames.tsx';
-import { GetTheAppBanner } from '../features/download/index.ts';
-import { extractGameId, gamesApi } from '../entities/game/index.ts';
-import { isSessionRejected } from '../shared/api/index.ts';
-import { toUserMessage } from '../shared/lib/errors.ts';
-import { Alert, Button, Card, Field, PageHeader } from '../shared/ui/index.ts';
+import { GetTheAppBanner } from '../../download/index.ts';
+import { extractGameId, gamesApi } from '../../../entities/game/index.ts';
+import { isSessionRejected } from '../../../shared/api/index.ts';
+import { toUserMessage } from '../../../shared/lib/errors.ts';
+import { Alert, Button, Card, Field, PageHeader } from '../../../shared/ui/index.ts';
 
 export default function LobbyPage() {
   const { session, logout } = useSession();
