@@ -25,6 +25,7 @@ one out (and moves a game you're playing there).
 | **New game**           | Pick White, Black or Random, then **Create game**              |
 | **Join a game**        | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`) |
 | **Your current games** | Return to a game you're waiting in or still playing            |
+| **Play vs computer**   | Play Stockfish at the level you choose (see below)             |
 
 ## Inviting a friend
 
@@ -72,12 +73,70 @@ The result panel shows who won and why. From there:
 - **View board:** step through every move with the buttons or the ← → keys.
 - **New game:** back to the lobby.
 
+## Playing the computer
+
+No friend online? Play **Stockfish**, a strong free chess engine, at the strength you choose.
+You need to be logged in.
+
+> [!NOTE]
+> If **Play vs computer** isn't in the lobby, games against the computer are switched off for
+> now.
+
+### Start a game
+
+1. In the lobby, select **Choose a level** on the **Play vs computer** card.
+2. Pick a **level**, from 1 (Beginner, about 400 Elo) to 8 (Maximum, full strength):
+
+   | Level | Name         | About |
+   | ----- | ------------ | ----- |
+   | 1     | Beginner     | 400   |
+   | 2     | Novice       | 700   |
+   | 3     | Casual       | 1000  |
+   | 4     | Intermediate | 1350  |
+   | 5     | Club         | 1650  |
+   | 6     | Advanced     | 2000  |
+   | 7     | Expert       | 2400  |
+   | 8     | Maximum      | full  |
+
+3. Pick your colour: **White**, **Black** or **Random**.
+4. Select **Start game**. The game begins at once; if the computer has White, it moves first.
+
+Games against the computer are **10 minutes per player**. Your settings are remembered for next
+time.
+
+**Advanced:** open **Advanced** and tick **Use an exact strength instead of a level** to set an
+exact **Elo** (the range Stockfish supports, about 1320–3190) and a **think time per move**
+(0.2–1.5 s).
+
+### During the game
+
+- **Stockfish is thinking…** shows while it's the computer's move. Its clock runs like yours.
+- **Take back** undoes your last move (and the computer's reply, if it has moved). You can also
+  press **Backspace** with the board selected. A game with takebacks is saved but doesn't count
+  in your record.
+- **Offer draw:** the computer decides by itself. If it declines, you can offer again after
+  5 more moves.
+- **Resign** works as in any game.
+- **Away:** you have **5 minutes** to come back if you leave the page. Your clock keeps running.
+
+### After the game
+
+- **Play again:** a new game with the same settings, in one click.
+- **Change settings:** back to the setup, filled in with this game's settings.
+- **Review:** step through the moves.
+
+There's no rematch with the computer: use **Play again**. You can play one game against the
+computer at a time; if you already have one, the setup offers to continue it.
+
 ## Past games
 
 Open **Past games** in the top menu to see:
 
-- Your record: games played, won, lost and drawn.
-- Every finished game, newest first, filterable by result.
+- Your record, in two cards: **vs people** and **vs computer**. Aborted games and games with
+  takebacks don't count.
+- Every finished game, newest first, filterable by result and by opponent (**All**, **People**,
+  **Computer**). Games against the computer show the level, and an **Assisted** badge when
+  takebacks were used.
 - A move-by-move **replay** of any game, with both clocks.
 
 ## Insights
@@ -95,3 +154,10 @@ every chart has a **Table** button that shows the same numbers as a table.
 - A game in progress can end if the server restarts for an update. Finished games are always kept.
 
 Need help? See the [FAQ](faq.md).
+
+## Credits
+
+Games against the computer are played by [Stockfish](https://stockfishchess.org), free and
+open-source software under the [GNU General Public License v3](https://www.gnu.org/licenses/gpl-3.0.html).
+Its source code is at [github.com/official-stockfish/Stockfish](https://github.com/official-stockfish/Stockfish).
+QuickChess runs it on its server; it isn't modified.

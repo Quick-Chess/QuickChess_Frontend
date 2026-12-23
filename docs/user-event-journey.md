@@ -377,6 +377,27 @@ Log in screen. The next login lands in the Lobby. Other devices stay logged in.
 
 ---
 
+## Stage 13 — Playing the computer
+
+A bot game is a normal game whose other seat is the computer (`bot` in every game message). The
+server plays its moves through the same rules and clocks as a person's.
+
+| Step | Player does                         | Browser → server                  | Server → browser                                           | Player sees                                                   |
+| ---- | ----------------------------------- | --------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
+| 13.1 | Opens the lobby                     | `GET /bots`, `GET /me/games`      | the catalogue; an active bot game if any                   | **Play vs computer**: Choose a level, or Continue             |
+| 13.2 | Picks a level and colour, **Start** | `POST /games/bot`                 | `201` game, already active                                 | the game page; settings remembered                            |
+| 13.3 | (the computer has White)            | —                                 | `game_state` with its first move                           | **Stockfish is thinking…**, then its move                     |
+| 13.4 | Moves                               | `move`                            | `game_state` (your move), later `game_state` (its reply)   | thinking line until the reply                                 |
+| 13.5 | **Take back** / Backspace           | `takeback`                        | `game_state` with fewer moves, `takebacks` + 1             | the position before your move; "Takebacks: N"                 |
+| 13.6 | **Offer draw**                      | `offer_draw`                      | `game_state`: `drawOffer`, then a draw or the offer gone   | "considering…", then the result or "declined" (wait 5 moves)  |
+| 13.7 | Leaves the page                     | socket closes                     | the away countdown (5 min) starts                          | on return: a note that the clock kept running                 |
+| 13.8 | The game ends                       | —                                 | `game_state` finished (or `aborted` with `abortedBecause`) | result panel: **Play again**, **Change settings**, **Review** |
+| 13.9 | **Play again**                      | `POST /games/bot` (same settings) | `201` new game                                             | the new game                                                  |
+
+Refusals on 13.2 and 13.9: `503 BOT_BUSY` (countdown from `Retry-After`), `409 BOT_GAME_LIMIT`
+(Continue that game), `503 BOT_UNAVAILABLE`. The game is saved like any other and appears in
+Past games under **Computer**.
+
 ## Event catalogue by source
 
 A compact list of everything that can change a game, and where it comes from.

@@ -68,8 +68,38 @@ Automatic draws end the game immediately; you don't need to claim them.
 Either player can offer a rematch within **1 minute** of the end. If accepted, a new game starts
 at once with **colours swapped**. The option closes as soon as either player leaves the page.
 
+## Games against the computer
+
+Games against the computer follow the same chess rules and clocks, with these differences:
+
+| Rule                   | Against the computer                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| **Away from the game** | You lose after **5 minutes** away (not 60 seconds). Your clock keeps running meanwhile.     |
+| **First move**         | If you have White and don't move within **60 seconds**, the game is **aborted**: no result. |
+| **Takebacks**          | Allowed, one per second. The game then doesn't count in your record.                        |
+| **Draw offers**        | The computer accepts only in an endgame it isn't winning. After it declines, wait 5 moves.  |
+| **Rematch**            | None: use **Play again**.                                                                   |
+
+The computer is never "away", and it never offers a draw itself. If its clock runs out, you win
+on time.
+
+### Aborted games
+
+A game is **aborted**, with no winner, when:
+
+- you have White and don't make the opening move within 60 seconds; or
+- the computer has a problem and can't move (after one automatic retry).
+
+Aborted games are saved and can be replayed, but they don't count.
+
+### What counts in your record
+
+Games against people and against the computer have **separate records**. A game against the
+computer counts only if it finished normally and you used no takebacks. Games with takebacks are
+marked **Assisted**.
+
 ## Fair play
 
 - Only legal moves are accepted.
 - A move that arrives after your time has run out doesn't count.
-- There are no takebacks.
+- There are no takebacks in games against people.

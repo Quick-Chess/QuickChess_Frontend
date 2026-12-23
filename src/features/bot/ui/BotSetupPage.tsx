@@ -20,6 +20,7 @@ import { useBotCatalog } from '../api/botQueries.ts';
 import { ELO_STEP, THINK_STEP_MS, defaultCustom, type BotSettings } from '../model/settings.ts';
 import { useBotSetup } from '../model/useBotSetup.ts';
 import { RefusalNotice } from './RefusalNotice.tsx';
+import { StockfishCredit } from './StockfishCredit.tsx';
 
 export function BotSetupPage() {
   const catalog = useBotCatalog();
@@ -43,6 +44,7 @@ export function BotSetupPage() {
       ) : (
         <BotSetupForm catalog={catalog.data} />
       )}
+      <StockfishCredit engineName={catalog.data?.engine?.name} />
     </section>
   );
 }

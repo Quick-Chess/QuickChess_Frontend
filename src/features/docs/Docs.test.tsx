@@ -92,6 +92,51 @@ describe('docs pages', () => {
   });
 });
 
+describe('games against the computer in the docs (#62)', () => {
+  it('the user guide: playing the computer, and the Stockfish credit with its licence', async () => {
+    renderApp('/docs/user-guide');
+
+    await screen.findByRole('heading', { level: 1, name: 'User guide' });
+    expect(screen.getByRole('heading', { level: 2, name: /Playing the computer/ })).toHaveAttribute(
+      'id',
+      'playing-the-computer',
+    );
+    const credits = screen.getByRole('heading', { level: 2, name: /Credits/ });
+    expect(credits).toHaveAttribute('id', 'credits');
+    const article = screen.getByRole('article');
+    expect(within(article).getByRole('link', { name: 'Stockfish' })).toHaveAttribute(
+      'href',
+      'https://stockfishchess.org',
+    );
+    expect(
+      within(article).getByRole('link', { name: 'GNU General Public License v3' }),
+    ).toBeInTheDocument();
+  });
+
+  it('the game rules: the rules for games against the computer', async () => {
+    renderApp('/docs/game-rules');
+
+    await screen.findByRole('heading', { level: 1, name: 'Game rules' });
+    expect(
+      screen.getByRole('heading', { level: 2, name: /Games against the computer/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /Aborted games/ })).toBeInTheDocument();
+    expect(screen.getByRole('article')).toHaveTextContent(/5 minutes/);
+  });
+
+  it('the FAQ and the technical reference cover it too', async () => {
+    renderApp('/docs/faq');
+    await screen.findByRole('heading', { level: 2, name: /Playing the computer/ });
+  });
+
+  it('the technical reference: the bot endpoints and timers', async () => {
+    renderApp('/docs/events-reference');
+    const article = await screen.findByRole('article');
+    expect(article).toHaveTextContent('POST /games/bot');
+    expect(article).toHaveTextContent('BOT_ABANDON_TIMEOUT_MS');
+  });
+});
+
 describe('docs links and headings', () => {
   it('links between Markdown files become app addresses', () => {
     expect(docHref('faq.md')).toBe('/docs/faq');
