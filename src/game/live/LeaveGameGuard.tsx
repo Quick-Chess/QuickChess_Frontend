@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useBlocker } from 'react-router';
+import { useBlocker, useNavigate, type Location } from 'react-router';
 import { gamesApi } from '../../entities/game/index.ts';
 import { ApiError } from '../../shared/api/index.ts';
 import { Alert, AlertDialog } from '../../shared/ui/index.ts';
@@ -18,7 +18,9 @@ type Mode = 'waiting' | 'active';
  *   closes and the server's 1-minute away rule starts.
  *
  * If the game changes while the question is open (the opponent joined, the game ended), the
- * question no longer fits: it closes and the player stays.
+ * question no longer fits: it closes and the player stays. Not while a cancel is under way: the
+ * backend closes the game's socket (4000) while it handles the cancel, so the game "ends" just
+ * before the cancel's answer arrives (GitHub issue #142); the page then still goes on.
  *
  * Closing the tab or reloading can't show this (browsers only allow their own generic prompt).
  */
@@ -29,8 +31,15 @@ export function LeaveGameGuard(props: { gameId: string; waiting: boolean; active
     ({ currentLocation, nextLocation }) =>
       mode !== undefined && currentLocation.pathname !== nextLocation.pathname,
   );
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  // Set while "Cancel game and leave" waits for the server; the latest blocker, for after it.
+  const cancelling = useRef(false);
+  const latestBlocker = useRef(blocker);
+  useEffect(() => {
+    latestBlocker.current = blocker;
+  });
 
   // The mode the question was asked in.
   const askedIn = useRef<Mode | undefined>(undefined);
@@ -40,10 +49,13 @@ export function LeaveGameGuard(props: { gameId: string; waiting: boolean; active
       return;
     }
     askedIn.current ??= mode;
-    if (askedIn.current !== mode) blocker.reset(); // the game changed: stay
-  }, [mode, blocker]);
+    if (askedIn.current !== mode && !cancelling.current) blocker.reset(); // the game changed: stay
+    // `busy`: checked again when a cancel ends without leaving (it failed, the game ended meanwhile).
+  }, [mode, blocker, busy]);
 
-  if (blocker.state !== 'blocked' || mode === undefined) return null;
+  if (blocker.state !== 'blocked') return null;
+  // The game ended meanwhile; the dialog stays only while its cancel is under way.
+  if (mode === undefined && !busy) return null;
 
   function stay() {
     setProblem(undefined);
@@ -64,21 +76,31 @@ export function LeaveGameGuard(props: { gameId: string; waiting: boolean; active
     );
   }
 
+  /** Go where the player was heading, whether or not the blocker is still holding it. */
+  function leave(target: Location | undefined) {
+    const latest = latestBlocker.current;
+    if (latest.state === 'blocked') latest.proceed();
+    else if (target) void navigate(target);
+  }
+
   async function cancelAndLeave() {
+    const target = blocker.location;
+    cancelling.current = true;
     setBusy(true);
     setProblem(undefined);
     try {
       await gamesApi.cancel(gameId);
-      blocker.proceed?.();
+      leave(target);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') {
-        blocker.proceed?.(); // already gone: nothing to cancel
+        leave(target); // already gone: nothing to cancel
       } else if (error instanceof ApiError && error.code === 'GAME_NOT_WAITING') {
-        blocker.reset?.(); // the opponent has just joined: stay and play
+        latestBlocker.current.reset?.(); // the opponent has just joined: stay and play
       } else {
         setProblem('Could not cancel the game. Check your connection and try again.');
       }
     } finally {
+      cancelling.current = false;
       setBusy(false);
     }
   }

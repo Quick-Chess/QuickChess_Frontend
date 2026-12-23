@@ -189,6 +189,58 @@ describe('leaving a game nobody has joined', () => {
     expect(deletes(requests)).toEqual([]);
   });
 
+  it('"Cancel game and leave" when the 4000 close arrives before the answer → still leaves (#142)', async () => {
+    // The backend closes the game's socket while it handles DELETE /games/:id, so the close
+    // usually reaches the browser first.
+    const { requests, router } = await waitingGame({ status: 204 });
+    const user = userEvent.setup();
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const fetchBefore = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        if (init.method === 'DELETE') {
+          act(() => lastSocket().drop(4000, 'Game ended'));
+          await answered;
+        }
+        return fetchBefore(url, init);
+      }),
+    );
+
+    await goBack(router);
+    await user.click(screen.getByRole('button', { name: 'Cancel game and leave' }));
+    await act(async () => answer());
+
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+    expect(deletes(requests)).toHaveLength(1);
+  });
+
+  it('the 4000 close arrives, then the cancel fails → the question closes and Back works (#142)', async () => {
+    const { router } = await waitingGame({
+      status: 500,
+      body: { error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } },
+    });
+    const user = userEvent.setup();
+    const fetchBefore = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        if (init.method === 'DELETE') act(() => lastSocket().drop(4000, 'Game ended'));
+        return fetchBefore(url, init);
+      }),
+    );
+
+    await goBack(router);
+    await user.click(screen.getByRole('button', { name: 'Cancel game and leave' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+
+    await goBack(router);
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+  });
+
   it('the game was closed on the server (4000) → Back leaves without asking, nothing cancelled', async () => {
     const { requests, router } = await waitingGame();
     act(() => lastSocket().drop(4000, 'Game ended'));
