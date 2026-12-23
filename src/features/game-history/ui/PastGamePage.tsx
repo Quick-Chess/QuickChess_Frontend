@@ -7,21 +7,24 @@
  * The positions are computed here from the saved moves with chess.js (the server stores the
  * moves, not every position). The clocks show each side's time after its last move so far.
  */
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import { formatClock } from '../game/clock.ts';
-import { GameBoard } from '../game/GameBoard.tsx';
-import { resultHeadline, resultReason } from '../game/gameText.ts';
-import { MoveReplay } from '../game/MoveReplay.tsx';
-import { clocksAt, useReplay } from '../game/replay.ts';
-import { useSession } from '../features/auth/index.ts';
-import { gamesApi, type Color, type PastGame } from '../entities/game/index.ts';
-import { type Player } from '../entities/player/index.ts';
-import { ApiError, isSessionRejected } from '../shared/api/index.ts';
-import { Alert } from '../shared/ui/index.ts';
-
-type Load =
-  { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; game: PastGame };
+import { formatClock } from '../../../game/clock.ts';
+import { GameBoard } from '../../../game/GameBoard.tsx';
+import {
+  gameKeys,
+  gamesApi,
+  type Color,
+  type PastGame,
+  resultHeadline,
+  resultReason,
+  MoveReplay,
+  clocksAt,
+  useReplay,
+} from '../../../entities/game/index.ts';
+import { type Player } from '../../../entities/player/index.ts';
+import { ApiError } from '../../../shared/api/index.ts';
+import { Alert } from '../../../shared/ui/index.ts';
 
 export default function PastGameRoute() {
   const { gameId = '' } = useParams();
@@ -29,31 +32,22 @@ export default function PastGameRoute() {
 }
 
 function PastGamePage({ gameId }: { gameId: string }) {
-  const { logout } = useSession();
-  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  // A saved game never changes: once loaded, it stays (a 401 logs out, shared/api/queryClient.ts).
+  const saved = useQuery({
+    queryKey: gameKeys.past(gameId),
+    queryFn: () => gamesApi.pastGame(gameId),
+    staleTime: Infinity,
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-    gamesApi.pastGame(gameId).then(
-      (game) => {
-        if (!cancelled) setLoad({ state: 'ready', game });
-      },
-      (error: unknown) => {
-        if (cancelled) return;
-        if (isSessionRejected(error)) logout();
-        else if (error instanceof ApiError && error.status === 404)
-          setLoad({ state: 'error', message: 'This game is not in your past games.' });
-        else setLoad({ state: 'error', message: 'Could not load the game. Please try again.' });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [gameId, logout]);
-
-  if (load.state === 'loading') return <p className="text-stone-400">Opening game…</p>;
-  if (load.state === 'error') return <Message gameId={gameId} text={load.message} />;
-  return <Replay game={load.game} />;
+  if (saved.isPending) return <p className="text-stone-400">Opening game…</p>;
+  if (saved.isError) {
+    const notYours = saved.error instanceof ApiError && saved.error.status === 404;
+    const text = notYours
+      ? 'This game is not in your past games.'
+      : 'Could not load the game. Please try again.';
+    return <Message gameId={gameId} text={text} />;
+  }
+  return <Replay game={saved.data} />;
 }
 
 function Message({ gameId, text }: { gameId: string; text: string }) {

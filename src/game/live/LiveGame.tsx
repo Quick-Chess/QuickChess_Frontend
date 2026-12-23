@@ -9,9 +9,6 @@ import { Confetti } from '../../components/Confetti.tsx';
 import { CreateGameForm } from '../../features/lobby/index.ts';
 import { clockMsLeft, disconnectMsLeft, firstMoveMsLeft, useNow } from '../clock.ts';
 import { GameBoard } from '../GameBoard.tsx';
-import { statusText, youAreInCheck } from '../gameText.ts';
-import { MoveReplay } from '../MoveReplay.tsx';
-import { clocksAt, useReplay } from '../replay.ts';
 import type { SignOutReason } from '../../features/auth/index.ts';
 import { feedback } from '../../shared/lib/feedback.ts';
 import { isFinalStatus, useGameSocket, type GameSnapshot } from '../useGameSocket.ts';
@@ -27,7 +24,15 @@ import { LeaveGameGuard } from './LeaveGameGuard.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
 import { useGameSounds } from './useGameSounds.ts';
 import { useOneShotActions } from './useOneShotActions.ts';
-import { type Color, type PromotionPiece } from '../../entities/game/index.ts';
+import {
+  type Color,
+  type PromotionPiece,
+  statusText,
+  youAreInCheck,
+  MoveReplay,
+  clocksAt,
+  useReplay,
+} from '../../entities/game/index.ts';
 import { toUserMessage } from '../../shared/lib/errors.ts';
 import { Alert, AlertDialog, Button } from '../../shared/ui/index.ts';
 

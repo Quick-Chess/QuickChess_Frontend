@@ -1,4 +1,7 @@
-/** Games: models (zod schemas and their types), id helpers, the games API and query keys. */
+/**
+ * Games: models (zod schemas and their types), id helpers, the games API and query keys, the pure
+ * game logic (replay positions and clocks, move and result texts) and the move strip.
+ */
 export * from './model/game.ts';
 export * from './model/pastGame.ts';
 export * from './model/socket.ts';
@@ -6,3 +9,13 @@ export { joinedGameFrom, joinedGameState, type JoinedGameState } from './model/j
 export { GAME_ID_PATTERN, extractGameId, isGameId } from './model/gameId.ts';
 export { gamesApi } from './api/gamesApi.ts';
 export { gameKeys } from './api/queryKeys.ts';
+export { clocksAt, positionsOf, useReplay } from './lib/replay.ts';
+export { describeMove, describeMoves } from './lib/moveText.ts';
+export {
+  isCheck,
+  resultHeadline,
+  resultReason,
+  statusText,
+  youAreInCheck,
+} from './lib/gameText.ts';
+export { MoveReplay } from './ui/MoveReplay.tsx';

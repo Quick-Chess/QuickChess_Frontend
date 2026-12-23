@@ -1,7 +1,7 @@
 /** Small shared pieces (#117): query keys, result sentences, the upgrade notice, the platform. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resultReason } from '../../entities/game/index.ts';
 import { gameKeys } from '../../entities/game/api/queryKeys.ts';
-import { resultReason } from '../../game/gameText.ts';
 import {
   getUpgradeRequired,
   readUpgradeDetails,

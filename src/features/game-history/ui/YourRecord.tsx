@@ -3,25 +3,17 @@
  * (GET /me/stats).
  * Nothing is shown with no games yet (the list below already says so).
  */
-import { useEffect, useState } from 'react';
-import { gamesApi, type PlayerStats } from '../entities/game/index.ts';
-import { cardClassName } from '../shared/ui/index.ts';
+import { useQuery } from '@tanstack/react-query';
+import { gameKeys, gamesApi } from '../../../entities/game/index.ts';
+import { cardClassName } from '../../../shared/ui/index.ts';
 
 export function YourRecord() {
-  const [record, setRecord] = useState<PlayerStats>();
-
-  useEffect(() => {
-    let cancelled = false;
-    gamesApi.stats().then(
-      (result) => {
-        if (!cancelled) setRecord(result);
-      },
-      () => {}, // a convenience: without it the page works the same
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // A convenience: if it fails, nothing is shown and the page works the same.
+  const { data: record } = useQuery({
+    queryKey: gameKeys.stats(),
+    queryFn: () => gamesApi.stats(),
+    staleTime: 0, // asked again each time the page opens: a game may have just ended
+  });
 
   if (!record || record.played === 0) return null;
 

@@ -1236,3 +1236,17 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
 - **One navigation after login.** The login and sign-up screens no longer navigate themselves: the
   session becoming a user renders their `<Navigate>`. Two navigations (as before) remounted the
   lobby once the session updated synchronously.
+
+## Step F51 — Game history as a feature module (GitHub issue #50, part of #45)
+
+- **Folders:** `features/game-history` (Past games, the replay page, your record). The pure game
+  logic (replay positions and clocks, move and result texts) and the move strip move to
+  `entities/game`: the live game uses them too, and a feature can't import another's insides.
+- **Queries:** the list, one past game and the record. The list and the record are asked again
+  on each visit (`staleTime: 0`): a game may have just ended, and showing the record without it
+  would look wrong. A saved game never changes (`staleTime: Infinity`).
+- **Paging keeps the list.** The next page loads behind the current one (dimmed, `aria-busy`),
+  instead of a spinner each time (`keepPreviousData`). _Alternative:_ the old spinner (it made the
+  page jump on every page change).
+- **401s go through the query client**, which logs out (shared/api/queryClient.ts); the pages no
+  longer call `logout` themselves.

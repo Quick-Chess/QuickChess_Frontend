@@ -5,15 +5,30 @@
  * Filter: All / Won / Lost / Drawn. The filter and the page are in the address
  * (/past-games?result=win&page=2), so Back, reload and shared links keep them.
  * Clicking a game opens its replay (/past-games/:id).
+ *
+ * The list is the query `gameKeys.pastList({ result, page })`. Going to another page or filter keeps
+ * the list shown (dimmed, marked busy) until the next one arrives, instead of a spinner each time.
+ * A 401 logs out (the query client reports it, shared/api/queryClient.ts).
  */
-import { useEffect, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { resultReason } from '../game/gameText.ts';
-import { useSession } from '../features/auth/index.ts';
 import { YourRecord } from './YourRecord.tsx';
-import { gamesApi, type PastGamesPage, type ResultFilter } from '../entities/game/index.ts';
-import { isSessionRejected } from '../shared/api/index.ts';
-import { Alert, Badge, Button, listClassName, PageHeader, Spinner } from '../shared/ui/index.ts';
+import {
+  gameKeys,
+  gamesApi,
+  type PastGamesPage,
+  type ResultFilter,
+  resultReason,
+} from '../../../entities/game/index.ts';
+import { cx } from '../../../shared/ui/index.ts';
+import {
+  Alert,
+  Badge,
+  Button,
+  listClassName,
+  PageHeader,
+  Spinner,
+} from '../../../shared/ui/index.ts';
 
 const FILTERS: { value: ResultFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -25,16 +40,7 @@ const FILTERS: { value: ResultFilter; label: string }[] = [
 const isFilter = (value: string | null): value is ResultFilter =>
   FILTERS.some((f) => f.value === value);
 
-type Load =
-  | { state: 'loading' }
-  | { state: 'error'; message: string }
-  | { state: 'ready'; data: PastGamesPage };
-
-/** A finished request, with the filter and page it was for. */
-type Loaded = { query: string; load: Load };
-
 export default function PastGamesPage() {
-  const { logout } = useSession();
   const [params, setParams] = useSearchParams();
 
   const resultParam = params.get('result');
@@ -42,34 +48,13 @@ export default function PastGamesPage() {
   const pageParam = Number(params.get('page'));
   const page = Number.isInteger(pageParam) && pageParam >= 1 ? pageParam : 1;
 
-  const query = `${result}:${page}`;
-  const [loaded, setLoaded] = useState<Loaded>();
-  // Until the answer for THIS filter and page arrives, it's loading (not the previous list).
-  const load: Load = loaded?.query === query ? loaded.load : { state: 'loading' };
-
-  useEffect(() => {
-    let cancelled = false;
-    gamesApi.pastGames({ result, page }).then(
-      (data) => {
-        if (!cancelled) setLoaded({ query, load: { state: 'ready', data } });
-      },
-      (error: unknown) => {
-        if (cancelled) return;
-        if (isSessionRejected(error)) logout();
-        else
-          setLoaded({
-            query,
-            load: {
-              state: 'error',
-              message: 'Could not load your past games. Try again.',
-            },
-          });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [result, page, query, logout]);
+  const list = useQuery({
+    queryKey: gameKeys.pastList({ result, page }),
+    queryFn: () => gamesApi.pastGames({ result, page }),
+    placeholderData: keepPreviousData,
+    // Asked again each time the page opens: a game may have just ended.
+    staleTime: 0,
+  });
 
   /** Change the filter and/or page in the address (a new filter starts at page 1). */
   function show(next: { result?: ResultFilter; page?: number }) {
@@ -102,14 +87,24 @@ export default function PastGamesPage() {
         ))}
       </div>
 
-      {load.state === 'loading' && <Spinner label="Loading…" />}
-      {load.state === 'error' && (
+      {list.isPending && <Spinner label="Loading…" />}
+      {list.isError && !list.data && (
         <Alert tone="error" small={false}>
-          {load.message}
+          Could not load your past games. Try again.
         </Alert>
       )}
-      {load.state === 'ready' && (
-        <GameList data={load.data} filtered={result !== 'all'} onPage={(p) => show({ page: p })} />
+      {list.data && (
+        // The previous page while the next one loads: dimmed and marked busy.
+        <div
+          aria-busy={list.isPlaceholderData}
+          className={cx(list.isPlaceholderData && 'opacity-60 transition-opacity')}
+        >
+          <GameList
+            data={list.data}
+            filtered={result !== 'all'}
+            onPage={(p) => show({ page: p })}
+          />
+        </div>
       )}
     </section>
   );

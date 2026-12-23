@@ -14,14 +14,13 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { LoginPage, RequireSession, SignupPage } from './features/auth/index.ts';
+import { PastGameRoute, PastGamesPage } from './features/game-history/index.ts';
 import { DocsPage } from './features/docs/index.ts';
 import { DownloadPage } from './features/download/index.ts';
 import { loadInsightsPage } from './features/insights/index.ts';
 import { LobbyPage } from './features/lobby/index.ts';
 import GamePage from './screens/GamePage.tsx';
 import NotFoundPage from './screens/NotFoundPage.tsx';
-import PastGamePage from './screens/PastGamePage.tsx';
-import PastGamesPage from './screens/PastGamesPage.tsx';
 
 // The charts library loads only when the page is opened.
 const InsightsPage = lazy(loadInsightsPage);
@@ -60,7 +59,7 @@ export function AppRoutes() {
         path="/past-games/:gameId"
         element={
           <RequireSession>
-            <PastGamePage />
+            <PastGameRoute />
           </RequireSession>
         }
       />
