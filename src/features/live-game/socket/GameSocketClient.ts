@@ -1,0 +1,301 @@
+/**
+ * The connection to one game, without React (GitHub issue #51): useGameSocket.ts turns its events
+ * into React state.
+ *
+ * One connection = your seat in one game (backend issue #86), at /ws/games/<gameId>. The browser
+ * sends the session cookie with the connection request; nothing needs to be sent to start:
+ *
+ *   connect → 'authenticated' → 'game_state' now and on every change → 'opponent_presence'
+ *
+ * The rules:
+ * - **Every message is checked** with zod (entities/game/model/socket.ts); one that doesn't match
+ *   (a bug, or a newer server) is reported and ignored.
+ * - **Reconnects** after 1 s, 2 s, 4 s … up to 10 s when the connection drops (server restart,
+ *   network); 'authenticated' resets the delay. The server sends the full state again.
+ * - **Close codes** (entities/game CLOSE_CODES):
+ *   - 4401 (no session): `authFailed`, no retry;
+ *   - 4409 (the session ended: signed out, or it ran out): renew the session, then reconnect;
+ *     renewing fails when it really ended → `authFailed`;
+ *   - 4409 "Signed in on another device" (one device per account, backend #163): `authFailed`
+ *     with that reason at once, no renewal, never again;
+ *   - final codes (FINAL_STATUSES: 4000, 4404, 4403, 4429, 4426): that status, never again;
+ *   - anything else: reconnect.
+ * - **Hidden page during an active game** (another tab or app; on phones the app in the
+ *   background, GitHub issue #74): the connection is closed on purpose, so the server's 1-minute
+ *   away rule starts and the opponent sees it; shown again → reconnect at once. Not while waiting
+ *   (you may need another app to share the link) or after the game (the rematch offer stays open).
+ */
+import {
+  CLOSE_CODES,
+  serverMessageSchema,
+  type ClientMessage,
+  type Color,
+  type GameView,
+} from '../../../entities/game/index.ts';
+import {
+  isSessionRejected,
+  isSignedInElsewhere,
+  SIGNED_IN_ELSEWHERE_CLOSE_REASON,
+} from '../../../shared/api/index.ts';
+import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
+
+/**
+ * Why the connection ended for good (no more retries):
+ *   ended      the game left server memory (rematch started, rematch window over, removed)
+ *   not-found  no such game (e.g. the server restarted and live games were lost)
+ *   forbidden  you don't play in this game
+ *   limited    too many messages or connections
+ *   outdated   this app version is too old for the server (backend #100)
+ */
+export type FinalStatus = 'ended' | 'not-found' | 'forbidden' | 'limited' | 'outdated';
+
+export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | FinalStatus;
+
+const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
+  [CLOSE_CODES.GAME_ENDED]: 'ended',
+  [CLOSE_CODES.GAME_NOT_FOUND]: 'not-found',
+  [CLOSE_CODES.NOT_A_PLAYER]: 'forbidden',
+  [CLOSE_CODES.TOO_MANY_REQUESTS]: 'limited',
+  [CLOSE_CODES.UPGRADE_REQUIRED]: 'outdated',
+};
+
+/** True once the connection has ended for good: nothing can be sent to this game any more. */
+export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
+  return (
+    status === 'ended' ||
+    status === 'not-found' ||
+    status === 'forbidden' ||
+    status === 'limited' ||
+    status === 'outdated'
+  );
+}
+
+/** Why the session is gone: undefined (log in again) or another device took over. */
+export type AuthFailure = 'signed-in-elsewhere' | undefined;
+
+/** What the client reports, by event name. */
+export interface GameSocketEvents {
+  /** The connection's state changed. */
+  status: ConnectionStatus;
+  /** The game's full state (on connect and on every change). */
+  state: { game: GameView; yourColor: Color };
+  /** Whether the opponent has the game open; undefined: unknown (this side is disconnected). */
+  presence: boolean | undefined;
+  /** The server refused an action (illegal move, not your turn, …). */
+  error: { code: string; message: string };
+  /** The session is gone: log in again. */
+  authFailed: AuthFailure;
+}
+
+type Listener<K extends keyof GameSocketEvents> = (value: GameSocketEvents[K]) => void;
+
+/** What `send` did: sent, not connected right now (it reconnects), or ended for good. */
+export type SendResult = 'sent' | 'not-connected' | 'ended';
+
+export interface GameSocketClientOptions {
+  /** The game's WebSocket address (shared/api socketUrl). */
+  url: string;
+  /** Get new session cookies (ApiClient.renewSession); rejects with 401 when that's impossible. */
+  renewSession(): Promise<unknown>;
+  /** Whether the game is being played now (the hidden-page rule applies only then). */
+  isActive(): boolean;
+  /**
+   * Call `listener(visible)` when the page or app is hidden or shown again (shared/native
+   * onAppActiveChange). Returns the function that stops watching.
+   */
+  watchVisibility(listener: (visible: boolean) => void): () => void;
+  /** The WebSocket class (tests pass a fake). Default: the browser's. */
+  WebSocketClass?: typeof WebSocket;
+}
+
+const FIRST_RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 10_000;
+
+export class GameSocketClient {
+  readonly #options: GameSocketClientOptions;
+  readonly #listeners: { [K in keyof GameSocketEvents]: Set<Listener<K>> } = {
+    status: new Set(),
+    state: new Set(),
+    presence: new Set(),
+    error: new Set(),
+    authFailed: new Set(),
+  };
+  #socket: WebSocket | null = null;
+  #status: ConnectionStatus = 'connecting';
+  #retryDelayMs = FIRST_RETRY_DELAY_MS;
+  #retryTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Closed by `close()`: nothing more happens. */
+  #disposed = false;
+  /** Ended for good (a final code, or another device took over): never connect again. */
+  #stopped = false;
+  /** The page is hidden during an active game and the connection was closed on purpose. */
+  #away = false;
+  #stopWatching: (() => void) | undefined;
+
+  constructor(options: GameSocketClientOptions) {
+    this.#options = options;
+  }
+
+  get status(): ConnectionStatus {
+    return this.#status;
+  }
+
+  /** Listen to one kind of event. Returns the function that stops listening. */
+  on<K extends keyof GameSocketEvents>(event: K, listener: Listener<K>): () => void {
+    const listeners = this.#listeners[event];
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+
+  /** Connect, and watch the page's visibility. Call once. */
+  start(): void {
+    this.#stopWatching = this.#options.watchVisibility((visible) => this.#onVisibility(visible));
+    this.#connect();
+  }
+
+  /** Disconnect for good (the page is left). No events after this. */
+  close(): void {
+    this.#disposed = true;
+    this.#stopWatching?.();
+    clearTimeout(this.#retryTimer);
+    this.#socket?.close();
+    this.#socket = null;
+  }
+
+  /** Send an action to the game, if connected. */
+  send(message: ClientMessage): SendResult {
+    const socket = this.#socket;
+    const WebSocketClass = this.#options.WebSocketClass ?? WebSocket;
+    if (socket?.readyState === WebSocketClass.OPEN) {
+      socket.send(JSON.stringify(message));
+      return 'sent';
+    }
+    return this.#stopped ? 'ended' : 'not-connected';
+  }
+
+  #emit<K extends keyof GameSocketEvents>(event: K, value: GameSocketEvents[K]): void {
+    if (this.#disposed) return;
+    for (const listener of this.#listeners[event]) listener(value);
+  }
+
+  #setStatus(status: ConnectionStatus): void {
+    this.#status = status;
+    this.#emit('status', status);
+  }
+
+  #connect(): void {
+    const WebSocketClass = this.#options.WebSocketClass ?? WebSocket;
+    const socket = new WebSocketClass(this.#options.url);
+    this.#socket = socket;
+    socket.addEventListener('message', (event) => this.#onMessage(event.data));
+    socket.addEventListener('close', (event) => this.#onClose(socket, event));
+  }
+
+  #onMessage(data: unknown): void {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(String(data));
+    } catch (err) {
+      console.warn('Ignoring malformed socket message', err);
+      return;
+    }
+    const checked = serverMessageSchema.safeParse(parsed);
+    if (!checked.success) {
+      console.warn('Ignoring an unexpected socket message', checked.error.issues);
+      return;
+    }
+    const message = checked.data;
+    switch (message.type) {
+      case 'authenticated':
+        this.#retryDelayMs = FIRST_RETRY_DELAY_MS;
+        this.#setStatus('open');
+        break;
+      case 'game_state':
+        this.#emit('state', { game: message.game, yourColor: message.yourColor });
+        break;
+      case 'opponent_presence':
+        this.#emit('presence', message.connected);
+        break;
+      case 'error':
+        this.#emit('error', { code: message.code, message: message.message });
+        break;
+      default:
+        break;
+    }
+  }
+
+  #onClose(socket: WebSocket, event: CloseEvent): void {
+    if (this.#socket === socket) this.#socket = null;
+    if (this.#disposed) return;
+    if (event.code === CLOSE_CODES.AUTH_FAILED) {
+      this.#emit('authFailed', undefined);
+      return;
+    }
+    if (event.code === CLOSE_CODES.UPGRADE_REQUIRED) {
+      // The app is too old for the server: the "Update required" screen takes over (#76).
+      reportUpgradeRequired({ minVersion: event.reason || 'a newer version' });
+    }
+    const finalStatus = FINAL_STATUSES[event.code];
+    if (finalStatus) {
+      this.#stop();
+      this.#setStatus(finalStatus);
+      this.#emit('presence', undefined);
+      return;
+    }
+    if (
+      event.code === CLOSE_CODES.TOKEN_EXPIRED &&
+      event.reason === SIGNED_IN_ELSEWHERE_CLOSE_REASON
+    ) {
+      // Another device took over this account (and this game): nothing to renew or retry.
+      this.#stop();
+      this.#emit('authFailed', 'signed-in-elsewhere');
+      return;
+    }
+    this.#setStatus('reconnecting');
+    if (event.code === CLOSE_CODES.TOKEN_EXPIRED) {
+      this.#options.renewSession().then(
+        () => this.#reconnectLater(),
+        (error: unknown) => {
+          if (this.#disposed) return;
+          if (isSignedInElsewhere(error)) this.#emit('authFailed', 'signed-in-elsewhere');
+          else if (isSessionRejected(error)) this.#emit('authFailed', undefined);
+          else this.#reconnectLater(); // e.g. the server can't be reached
+        },
+      );
+      return;
+    }
+    this.#emit('presence', undefined);
+    if (this.#away) return; // closed on purpose; reconnects when the page is shown again
+    this.#reconnectLater();
+  }
+
+  #stop(): void {
+    this.#stopped = true;
+    clearTimeout(this.#retryTimer);
+  }
+
+  #reconnectLater(): void {
+    // Left, ended for good, away, or already connecting again.
+    if (this.#disposed || this.#stopped || this.#away || this.#socket) return;
+    clearTimeout(this.#retryTimer);
+    this.#retryTimer = setTimeout(() => this.#connect(), this.#retryDelayMs);
+    this.#retryDelayMs = Math.min(this.#retryDelayMs * 2, MAX_RETRY_DELAY_MS);
+  }
+
+  #onVisibility(visible: boolean): void {
+    if (this.#stopped || this.#disposed) return;
+    if (!visible) {
+      if (!this.#options.isActive() || this.#away) return;
+      this.#away = true;
+      clearTimeout(this.#retryTimer);
+      this.#socket?.close(1000, 'page hidden');
+    } else if (this.#away) {
+      this.#away = false;
+      this.#retryDelayMs = FIRST_RETRY_DELAY_MS;
+      clearTimeout(this.#retryTimer);
+      this.#connect();
+    }
+  }
+}

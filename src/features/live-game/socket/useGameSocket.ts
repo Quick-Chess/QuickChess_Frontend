@@ -1,84 +1,25 @@
 /**
- * The live connection to one game, over the backend's WebSocket (see api/backendUrl.ts).
+ * The live connection to one game, as React state: a GameSocketClient (GameSocketClient.ts, where
+ * the connection's rules live: reconnects, close codes, the hidden-page rule, message checks)
+ * whose events become `status`, `snapshot`, `opponentConnected`, `error` and `lostAt`.
  *
- * One connection = your seat in one game (backend issue #86): it is opened at
- * /ws/games/<gameId>, and every action goes to that game. Each browser tab opens its OWN
- * connection. Nothing needs to be sent to start:
- *
- *   connect (the browser sends the session cookie) → 'authenticated'
- *        → 'game_state' now, and again on every change (opponent joined, moves, the end)
- *        → 'opponent_presence' now, and when the opponent connects or disconnects
- *
- * If the connection drops (server restart, network), it reconnects after 1 s, 2 s, 4 s … up to
- * 10 s; the server sends the full current state again.
- * Close code 4401 (no session, or it was rejected) stops retrying and calls onAuthFailed.
- *
- * The Android app connects exactly like the website: its page runs on https://chess.quadtekk.in,
- * the API's site, so the WebView sends the cookie too (GitHub issue #136).
- * Close code 4409 (the session ended: signed out, or it ran out) renews the session, then
- * reconnects; renewing fails when it really ended, and onAuthFailed is called. With the reason
- * "Signed in on another device" (one device per account, backend #163: the account signed in
- * elsewhere) it stops at once and calls onAuthFailed('signed-in-elsewhere'), without renewing or
- * retrying; the new device plays the game on.
- * Close codes that end the connection for good, without retrying (see FINAL_STATUSES): 4000
- * (the game left server memory, after its last state), 4404 (no such game), 4403 (not your
- * game), 4429 (too many messages or connections). `status` then says which.
- *
- * During an active game, hiding the page (another tab or app) closes the connection on purpose
- * and showing it again reconnects at once: being away for 1 minute loses (see onActiveChange).
- * In the Android app "hidden" is the app going to the background (a call, another app, the
- * screen locked) and "shown" is it coming back (GitHub issue #74); on the website, the page's
- * visibility (shared/native onAppActiveChange).
+ * Each browser tab opens its OWN connection. The Android app connects exactly like the website:
+ * its page runs on https://chess.quadtekk.in, the API's site, so the WebView sends the cookie too
+ * (GitHub issue #136).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CLOSE_CODES,
   type ClientMessage,
   type Color,
   type GameView,
   type PromotionPiece,
-  serverMessageSchema,
 } from '../../../entities/game/index.ts';
-import {
-  apiClient,
-  isSessionRejected,
-  isSignedInElsewhere,
-  SIGNED_IN_ELSEWHERE_CLOSE_REASON,
-  socketUrl,
-} from '../../../shared/api/index.ts';
-import type { SignOutReason } from '../../auth/index.ts';
-import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
+import { apiClient, socketUrl } from '../../../shared/api/index.ts';
 import { onAppActiveChange } from '../../../shared/native/index.ts';
+import type { SignOutReason } from '../../auth/index.ts';
+import { GameSocketClient, type ConnectionStatus } from './GameSocketClient.ts';
 
-/**
- * Why the connection ended for good (no more retries):
- *   ended      the game left server memory (rematch started, rematch window over, removed)
- *   not-found  no such game (e.g. the server restarted and live games were lost)
- *   forbidden  you don't play in this game
- *   limited    too many messages or connections
- */
-export type FinalStatus = 'ended' | 'not-found' | 'forbidden' | 'limited' | 'outdated';
-
-export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | FinalStatus;
-
-const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
-  [CLOSE_CODES.GAME_ENDED]: 'ended',
-  [CLOSE_CODES.GAME_NOT_FOUND]: 'not-found',
-  [CLOSE_CODES.NOT_A_PLAYER]: 'forbidden',
-  [CLOSE_CODES.TOO_MANY_REQUESTS]: 'limited',
-  [CLOSE_CODES.UPGRADE_REQUIRED]: 'outdated',
-};
-
-/** True once the connection has ended for good: nothing can be sent to this game any more. */
-export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
-  return (
-    status === 'ended' ||
-    status === 'not-found' ||
-    status === 'forbidden' ||
-    status === 'limited' ||
-    status === 'outdated'
-  );
-}
+export { isFinalStatus, type ConnectionStatus, type FinalStatus } from './GameSocketClient.ts';
 
 export interface GameSnapshot {
   game: GameView;
@@ -116,8 +57,6 @@ export interface GameSocket {
   declineRematch(): void;
 }
 
-const MAX_RETRY_DELAY_MS = 10_000;
-
 export function useGameSocket(options: {
   gameId: string;
   /** The state from the HTTP join, shown until the first message arrives. */
@@ -131,10 +70,7 @@ export function useGameSocket(options: {
   const [opponentConnected, setOpponentConnected] = useState<boolean>();
   const [error, setError] = useState<SocketError>();
   const [lostAt, setLostAt] = useState<number>();
-  const socketRef = useRef<WebSocket | null>(null);
-  // True once the server closed with a final code: never connect again for this game, and
-  // actions say the connection has ended (not "Reconnecting…"). A ref so `send` can read it.
-  const stoppedRef = useRef(false);
+  const clientRef = useRef<GameSocketClient | null>(null);
 
   // Kept in a ref so a new callback identity doesn't reconnect.
   const onAuthFailedRef = useRef(onAuthFailed);
@@ -142,171 +78,49 @@ export function useGameSocket(options: {
     onAuthFailedRef.current = onAuthFailed;
   });
 
-  // Whether the game is being played (the hidden-page rule below applies only then).
+  // Whether the game is being played (the hidden-page rule applies only then).
   const activeRef = useRef(options.initial.game.status === 'active');
   useEffect(() => {
     activeRef.current = snapshot.game.status === 'active';
   });
 
   useEffect(() => {
-    let disposed = false;
-    let retryDelayMs = 1_000;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    // True while the page is hidden during an active game and the connection is closed on
-    // purpose (see onActiveChange).
-    let away = false;
-    stoppedRef.current = false; // a new game id starts fresh
-
-    // The cookie goes along with the connection request: nothing to fetch first.
-    function connect() {
-      const url = socketUrl(gameId);
-      const socket = new WebSocket(url);
-      socketRef.current = socket;
-
-      // The browser sends the session cookie with the connection request; the server checks
-      // it and the seat, then answers 'authenticated' and the state (below), or closes.
-      socket.addEventListener('message', (event) => {
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(String(event.data));
-        } catch (err) {
-          console.warn('Ignoring malformed socket message', err);
-          return;
-        }
-        // Check the shape (entities/game/model/socket.ts): a message the app doesn't know, or one
-        // that doesn't match, is a bug or a newer server; report it and ignore it.
-        const checked = serverMessageSchema.safeParse(parsed);
-        if (!checked.success) {
-          console.warn('Ignoring an unexpected socket message', checked.error.issues);
-          return;
-        }
-        const message = checked.data;
-        switch (message.type) {
-          case 'authenticated':
-            retryDelayMs = 1_000;
-            setLostAt(undefined);
-            setStatus('open');
-            break;
-          case 'game_state':
-            setSnapshot({
-              game: message.game,
-              yourColor: message.yourColor,
-              receivedAt: performance.now(),
-            });
-            break;
-          case 'opponent_presence':
-            setOpponentConnected(message.connected);
-            break;
-          case 'error':
-            setError({ code: message.code, message: message.message, at: performance.now() });
-            break;
-          default:
-            break;
-        }
-      });
-
-      socket.addEventListener('close', (event) => {
-        if (socketRef.current === socket) socketRef.current = null;
-        if (disposed) return;
-        if (event.code === CLOSE_CODES.AUTH_FAILED) {
-          onAuthFailedRef.current();
-          return;
-        }
-        if (event.code === CLOSE_CODES.UPGRADE_REQUIRED) {
-          // The app is too old for the server: the "Update required" screen takes over (#76).
-          reportUpgradeRequired({ minVersion: event.reason || 'a newer version' });
-        }
-        const finalStatus = FINAL_STATUSES[event.code];
-        if (finalStatus) {
-          stoppedRef.current = true;
-          clearTimeout(retryTimer);
-          setStatus(finalStatus);
-          setOpponentConnected(undefined);
-          return;
-        }
-        if (
-          event.code === CLOSE_CODES.TOKEN_EXPIRED &&
-          event.reason === SIGNED_IN_ELSEWHERE_CLOSE_REASON
-        ) {
-          // Another device took over this account (and this game): nothing to renew or retry.
-          stoppedRef.current = true;
-          clearTimeout(retryTimer);
-          onAuthFailedRef.current('signed-in-elsewhere');
-          return;
-        }
-        setStatus('reconnecting');
-        setLostAt((before) => before ?? performance.now()); // the first drop of this outage
-        if (event.code === CLOSE_CODES.TOKEN_EXPIRED) {
-          apiClient.renewSession().then(reconnectLater, (error: unknown) => {
-            if (disposed) return;
-            if (isSignedInElsewhere(error)) onAuthFailedRef.current('signed-in-elsewhere');
-            else if (isSessionRejected(error)) onAuthFailedRef.current();
-            else reconnectLater(); // e.g. the server can't be reached
-          });
-          return;
-        }
-        if (away) {
-          setOpponentConnected(undefined);
-          return; // closed on purpose; reconnects when the page is visible again
-        }
-        setOpponentConnected(undefined);
-        reconnectLater();
-      });
-    }
-
-    function reconnectLater() {
-      // Left, ended for good, or already connecting again.
-      if (disposed || stoppedRef.current || away || socketRef.current) return;
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(connect, retryDelayMs);
-      retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_DELAY_MS);
-    }
-
-    /**
-     * Leaving the game for another tab or app (the page becomes hidden; on phones also when the
-     * app is minimised) during an active game counts as being away: the connection is closed,
-     * so the server starts the 1-minute reconnect countdown and the opponent sees it. Coming
-     * back (visible again) reconnects at once. Not before or after the game: while waiting you
-     * may need another app to share the link, and after it the rematch offer must stay open.
-     */
-    function onActiveChange(visible: boolean) {
-      if (stoppedRef.current) return;
-      if (!visible) {
-        if (!activeRef.current || away) return;
-        away = true;
-        clearTimeout(retryTimer);
-        socketRef.current?.close(1000, 'page hidden');
-      } else if (away) {
-        away = false;
-        retryDelayMs = 1_000;
-        clearTimeout(retryTimer);
-        connect();
-      }
-    }
-    const stopWatchingActive = onAppActiveChange(onActiveChange);
-
-    connect();
+    const client = new GameSocketClient({
+      url: socketUrl(gameId),
+      renewSession: () => apiClient.renewSession(),
+      isActive: () => activeRef.current,
+      watchVisibility: onAppActiveChange,
+    });
+    clientRef.current = client;
+    client.on('status', (next) => {
+      setStatus(next);
+      if (next === 'open') setLostAt(undefined);
+      // The first drop of this outage: the server's away countdown runs from about then.
+      if (next === 'reconnecting') setLostAt((before) => before ?? performance.now());
+    });
+    client.on('state', ({ game, yourColor }) =>
+      setSnapshot({ game, yourColor, receivedAt: performance.now() }),
+    );
+    client.on('presence', setOpponentConnected);
+    client.on('error', (refused) => setError({ ...refused, at: performance.now() }));
+    client.on('authFailed', (reason) => onAuthFailedRef.current(reason));
+    client.start();
     return () => {
-      disposed = true;
-      stopWatchingActive();
-      clearTimeout(retryTimer);
-      socketRef.current?.close();
-      socketRef.current = null;
+      client.close();
+      if (clientRef.current === client) clientRef.current = null;
     };
   }, [gameId]);
 
   const send = useCallback((message: ClientMessage) => {
-    const socket = socketRef.current;
-    if (socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(message));
-    } else if (stoppedRef.current) {
+    const result = clientRef.current?.send(message) ?? 'not-connected';
+    if (result === 'ended') {
       // Ended for good (e.g. 4429): nothing will reconnect, so don't say it will.
       setError({
         code: 'CONNECTION_ENDED',
         message: 'The connection to this game has ended. Reload the page.',
         at: performance.now(),
       });
-    } else {
+    } else if (result === 'not-connected') {
       setError({
         code: 'NOT_CONNECTED',
         message: 'Not connected to the server. Reconnecting…',
