@@ -6,7 +6,7 @@
  * dropped (the defaults are used instead): the server's levels and ranges may change.
  */
 import { z } from 'zod';
-import type { BotCatalog, BotGameRequest } from '../../../entities/game/index.ts';
+import type { BotCatalog, BotGameRequest, BotView, Color } from '../../../entities/game/index.ts';
 
 export const BOT_SETTINGS_KEY = 'quickchess.botSettings';
 
@@ -58,21 +58,50 @@ export function fitsCatalog(strength: BotStrengthChoice, catalog: BotCatalog): b
 /** The remembered settings if they are valid and still fit the catalogue; else the defaults. */
 export function loadBotSettings(catalog: BotCatalog, storage = safeStorage()): BotSettings {
   const fallback = defaultSettings(catalog);
-  let stored: unknown;
+  const stored = readBotSettings(storage);
+  if (!stored) return fallback;
+  // A stale strength is dropped; the colour is kept.
+  return fitsCatalog(stored.strength, catalog) ? stored : { ...fallback, color: stored.color };
+}
+
+/** The remembered settings, zod-checked (not against a catalogue); undefined if none or invalid. */
+export function readBotSettings(storage = safeStorage()): BotSettings | undefined {
   try {
     const raw = storage?.getItem(BOT_SETTINGS_KEY);
-    if (!raw) return fallback;
-    stored = JSON.parse(raw);
+    if (!raw) return undefined;
+    const parsed = settingsSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : undefined;
   } catch {
-    return fallback;
+    return undefined;
   }
-  const parsed = settingsSchema.safeParse(stored);
-  if (!parsed.success) return fallback;
-  // A stale strength is dropped; the colour is kept.
-  return fitsCatalog(parsed.data.strength, catalog)
-    ? parsed.data
-    : { ...fallback, color: parsed.data.color };
 }
+
+/**
+ * The settings of a finished bot game, for Play again and Change settings (#60). The remembered
+ * ones when they are this game's strength (they keep a "Random" colour and the think time);
+ * otherwise rebuilt from the game: its level, or its Elo (the default think time), and the colour
+ * you played.
+ */
+export function settingsOfGame(
+  bot: BotView,
+  yourColor: Color,
+  remembered = readBotSettings(),
+): BotSettings {
+  const strength = remembered?.strength;
+  const same =
+    strength &&
+    (strength.kind === 'level' ? strength.level === bot.level : strength.elo === bot.elo);
+  if (remembered && same) return remembered;
+  if (bot.level !== null)
+    return { strength: { kind: 'level', level: bot.level }, color: yourColor };
+  return {
+    strength: { kind: 'custom', elo: bot.elo ?? 0, thinkMs: DEFAULT_THINK_MS },
+    color: yourColor,
+  };
+}
+
+/** A custom strength's think time when the game doesn't say it (the backend's default). */
+const DEFAULT_THINK_MS = 1000;
 
 export function saveBotSettings(settings: BotSettings, storage = safeStorage()): void {
   try {

@@ -1317,3 +1317,29 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   Retry, enabled at zero. `BOT_UNAVAILABLE` asks for the catalogue again, so the setup and the
   lobby card close. `VALIDATION_ERROR` goes next to its field. `429` says too many games were
   started. A rejected session logs out (the query client, as everywhere).
+
+## Step F55 — The game against the computer (GitHub issue #60, part of #9)
+
+- **The live game, not a second screen:** a bot game is `LiveGame` with `game.bot` set. The bot
+  parts are in `ui/BotGameParts.tsx` and the logic in `useLiveGame`, so clocks, moves, resign and
+  the leave guard stay the same code.
+- **Thinking** = the computer's turn, or your move on its way (its reply follows). A polite live
+  region that is always there in a bot game, so screen readers read it when it changes.
+- **Draw offers:** the computer answers itself. A decline is seen as your offer going away while
+  the game goes on; Offer draw then waits 10 plies (the server's `DRAW_REPEAT_PLIES`: it would
+  decline at once), with the reason as the button's title. Kept in the page: after a reload the
+  block is gone, and the server still declines at once.
+- **Take back** sends one request per click (like Offer draw), works while the computer thinks,
+  and `Backspace` does it when the board has focus (the board is focusable in bot games only).
+- **Away:** 5 minutes in a bot game (`BOT_AWAY_LIMIT_MS`: the backend's `BOT_ABANDON_TIMEOUT_MS`
+  default; the catalogue doesn't give it), in the connection notice, the leave question and the
+  note after coming back (shown until the next move). The computer is never shown as away.
+- **Result panel:** Play again (the same settings: the remembered ones when they are this game's,
+  so "Random" stays random; else rebuilt from the game), Change settings (the setup, filled in
+  with this game), Review (the board and move strip). No rematch. Play again handles refusals
+  like the setup (`useStartBotGame`, shared). Aborted: the reason and "Sorry!"; takebacks: "not
+  counted in your record".
+- **Not shown in a bot game:** the presence dot, the disconnect countdown, the copy-link button
+  (the link is of no use to anyone else) and "or you lose" for the opening move (a missed opening
+  move aborts a bot game).
+- **Later, with #127 and #128:** the character in the opponent bar, and Hint next to Take back.

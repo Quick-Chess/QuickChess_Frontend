@@ -57,8 +57,9 @@ src/features/auth/ who is logged in: Session = loading | unreachable | none | us
                    (authKeys.me); SessionProvider, RequireSession, the login and sign-up screens, the Header; authApi
 src/features/lobby/ the lobby: CreateGameForm, JoinGameForm (joins once: hands the answer to the game page), CurrentGames
 src/features/game-history/  Past games (filter, pages, your record) and the replay, on TanStack Query
-src/features/bot/  games against the computer (#9): the lobby card, the setup at /play/computer, the bot
-                   queries; the bot game screen follows (#60)
+src/features/bot/  games against the computer (#9): the lobby card, the setup at /play/computer, starting a
+                   game (useStartBotGame), the bot queries. The game itself is the live game (its bot
+                   parts: live-game/ui/BotGameParts.tsx)
 src/features/live-game/  the game page: GameSocketClient (the connection, no React), useGameSocket, useLiveGame
                    (the logic), the views, the leave guard
 src/screens/       the routes not yet in a feature module (not found). Not `pages/`:

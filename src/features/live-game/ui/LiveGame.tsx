@@ -3,6 +3,7 @@
  * game's connection. Opened by GamePage.tsx after the HTTP join. The logic is in useLiveGame
  * (hooks/useLiveGame.ts); this file only lays it out.
  */
+import type { KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import { GameBoard, MoveReplay, statusText, youAreInCheck } from '../../../entities/game/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
@@ -21,6 +22,15 @@ import { GameOverPanel } from './GameOverPanel.tsx';
 import { LeaveGameGuard } from './LeaveGameGuard.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
 import { ResignControl } from './ResignControl.tsx';
+import { botShortName } from '../lib/botName.ts';
+import {
+  BackFromAwayNotice,
+  BotChangeSettings,
+  BotPlayAgain,
+  BotResultNotes,
+  BotThinking,
+  TakebackControl,
+} from './BotGameParts.tsx';
 
 export function LiveGame(props: LiveGameOptions) {
   const live = useLiveGame(props);
@@ -46,7 +56,22 @@ export function LiveGame(props: LiveGameOptions) {
     answeringDraw,
     error,
     showActions,
+    bot,
+    botThinking,
+    awayLimitMs,
+    backFromAway,
+    drawBlockedPlies,
+    drawDeclinedNow,
+    canTakeBack,
   } = live;
+  const botName = bot ? botShortName(bot) : undefined;
+  // Backspace on the board takes back, in a bot game (#60).
+  function onBoardKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Backspace' && canTakeBack) {
+      event.preventDefault();
+      socket.takeback();
+    }
+  }
 
   return (
     // Phones: the board fills the width, the actions sit in a bar at the bottom (thumb reach);
@@ -62,6 +87,7 @@ export function LiveGame(props: LiveGameOptions) {
         gameId={props.gameId}
         waiting={game.status === 'waiting' && !closedWhileWaiting}
         active={game.status === 'active' && !connectionEnded}
+        awayLimit={awayText(awayLimitMs)}
       />
       {/* ── Board ─────────────────────────────────────────────────────── */}
       {/* Sideways phones: the board column as wide as the height allows (bars included). */}
@@ -72,9 +98,21 @@ export function LiveGame(props: LiveGameOptions) {
           ms={clockOf(opponentColor)}
           running={game.clock.running === opponentColor}
           connected={socket.opponentConnected}
-          showPresence
+          showPresence={!bot}
+          bot={bot ?? undefined}
         />
-        <div className="relative">
+        {bot && <BotThinking bot={bot} thinking={botThinking} />}
+        <div
+          className="relative"
+          // A bot game: the board takes focus, so Backspace there takes back.
+          {...(bot && {
+            tabIndex: 0,
+            role: 'group',
+            'aria-label': 'Board',
+            'aria-keyshortcuts': 'Backspace',
+            onKeyDown: onBoardKey,
+          })}
+        >
           <GameBoard
             fen={reviewing ? replay.fen : displayFen}
             orientation={yourColor}
@@ -82,16 +120,30 @@ export function LiveGame(props: LiveGameOptions) {
             lastMove={reviewing ? replay.lastMove : lastMove}
             onMove={onMove}
           />
-          {game.status === 'finished' && game.result && !resultClosed && (
-            <GameOverPanel result={game.result} yourColor={yourColor} onClose={closeResult}>
-              <RematchControls
-                game={game}
+          {game.status === 'finished' &&
+            game.result &&
+            !resultClosed &&
+            (bot ? (
+              <GameOverPanel
+                result={game.result}
                 yourColor={yourColor}
-                socket={socket}
-                connectionEnded={connectionEnded}
-              />
-            </GameOverPanel>
-          )}
+                onClose={closeResult}
+                closeLabel="Review"
+                footer={<BotChangeSettings bot={bot} yourColor={yourColor} primary />}
+              >
+                <BotResultNotes game={game} />
+                <BotPlayAgain bot={bot} yourColor={yourColor} />
+              </GameOverPanel>
+            ) : (
+              <GameOverPanel result={game.result} yourColor={yourColor} onClose={closeResult}>
+                <RematchControls
+                  game={game}
+                  yourColor={yourColor}
+                  socket={socket}
+                  connectionEnded={connectionEnded}
+                />
+              </GameOverPanel>
+            ))}
         </div>
         <PlayerBar
           player={game[yourColor]}
@@ -121,7 +173,8 @@ export function LiveGame(props: LiveGameOptions) {
             Game <span className="font-mono">{game.gameId}</span>
           </h1>
           {/* The link of a closed game no longer works. */}
-          {!closedWhileWaiting && <CopyLinkButton />}
+          {/* A bot game's link is of no use to anyone else. */}
+          {!closedWhileWaiting && !bot && <CopyLinkButton />}
           <SoundToggle />
           <VibrationToggle />
           <ConnectionBadge status={socket.status} />
@@ -148,7 +201,13 @@ export function LiveGame(props: LiveGameOptions) {
 
         {/* After "View board": under the result, Rematch and the New game form (the lobby's),
             so the next game starts from here without going through the lobby. */}
-        {reviewing && (
+        {reviewing && bot && (
+          <div className="flex flex-wrap items-center gap-2">
+            <BotPlayAgain bot={bot} yourColor={yourColor} />
+            <BotChangeSettings bot={bot} yourColor={yourColor} />
+          </div>
+        )}
+        {reviewing && !bot && (
           <>
             <div className="flex flex-wrap items-center gap-2">
               <RematchControls
@@ -162,7 +221,7 @@ export function LiveGame(props: LiveGameOptions) {
           </>
         )}
 
-        {firstMoveLeft !== undefined && (
+        {firstMoveLeft !== undefined && !bot && (
           <p className="text-sm text-amber-300">
             {game.turn === yourColor
               ? 'Make your first move'
@@ -171,6 +230,14 @@ export function LiveGame(props: LiveGameOptions) {
             {game.turn === yourColor ? 'you lose' : 'they lose'}.
           </p>
         )}
+        {/* Against the computer a missed opening move aborts the game (no loss, #61). */}
+        {firstMoveLeft !== undefined && bot && game.turn === yourColor && (
+          <p className="text-sm text-amber-300">
+            Make your first move within {Math.ceil(firstMoveLeft / 1000)} s, or the game is called
+            off.
+          </p>
+        )}
+        {backFromAway && <BackFromAwayNotice awayLimitMs={awayLimitMs} />}
 
         {error && <Alert tone="error">{toUserMessage(error, { context: 'action' })}</Alert>}
 
@@ -180,7 +247,21 @@ export function LiveGame(props: LiveGameOptions) {
             aria-label="Game actions"
             className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-center gap-2 border-t border-line bg-canvas/95 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:static md:z-auto md:block md:space-y-2 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none short-landscape:static short-landscape:block short-landscape:space-y-2 short-landscape:border-0 short-landscape:bg-transparent short-landscape:p-0"
           >
-            <DrawControls game={game} yourColor={yourColor} socket={socket} />
+            <DrawControls
+              game={game}
+              yourColor={yourColor}
+              socket={socket}
+              botName={botName}
+              blockedPlies={drawBlockedPlies}
+              declinedNow={drawDeclinedNow}
+            />
+            {bot && (
+              <TakebackControl
+                enabled={canTakeBack}
+                takebacks={game.takebacks}
+                onTakeBack={socket.takeback}
+              />
+            )}
             {/* While answering the opponent's draw offer, only Accept / Decline are shown;
                 Resign comes back once the offer is answered (or a move ends it). */}
             {!answeringDraw && <ResignControl onResign={socket.resign} />}
@@ -201,7 +282,9 @@ function ConnectionNotices({ live }: { live: LiveGameState }) {
     youAwayLeft,
     status,
     closedWhileWaiting,
+    awayLimitMs,
   } = live;
+  const limit = awayText(awayLimitMs);
   return (
     <>
       {opponentAwayLeft !== undefined && (
@@ -213,7 +296,7 @@ function ConnectionNotices({ live }: { live: LiveGameState }) {
       )}
       {youAreAway && (
         <Alert tone="danger">
-          Connection lost. Reconnecting… If you're not back within 1 minute, you lose.
+          Connection lost. Reconnecting… If you're not back within {limit}, you lose.
           {youAwayLeft !== undefined && ` (${Math.ceil(youAwayLeft / 1000)} s left)`}
         </Alert>
       )}
@@ -222,7 +305,7 @@ function ConnectionNotices({ live }: { live: LiveGameState }) {
           Too many actions or open tabs. Wait a moment and reload the page.
           {/* The server's 1-minute away rule runs once no tab of yours has the game open. */}
           {game.status === 'active' &&
-            " If no other tab has this game open, you lose unless you're back within 1 minute."}
+            ` If no other tab has this game open, you lose unless you're back within ${limit}.`}
         </Alert>
       )}
       {status === 'outdated' && (
@@ -242,3 +325,9 @@ function ConnectionNotices({ live }: { live: LiveGameState }) {
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "1 minute", "5 minutes". */
+const awayText = (ms: number) => {
+  const minutes = Math.round(ms / 60_000);
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+};

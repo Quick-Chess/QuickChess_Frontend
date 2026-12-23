@@ -19,6 +19,7 @@ import { Alert, Button, Card, PageHeader, cx } from '../../../shared/ui/index.ts
 import { useBotCatalog } from '../api/botQueries.ts';
 import { ELO_STEP, THINK_STEP_MS, defaultCustom, type BotSettings } from '../model/settings.ts';
 import { useBotSetup } from '../model/useBotSetup.ts';
+import { RefusalNotice } from './RefusalNotice.tsx';
 
 export function BotSetupPage() {
   const catalog = useBotCatalog();
@@ -108,7 +109,7 @@ function BotSetupForm({ catalog }: { catalog: BotCatalog }) {
         variant="primary"
         fullWidth
         busy={setup.starting}
-        disabled={refusal?.kind === 'busy' && setup.busySecondsLeft > 0}
+        disabled={setup.mustWait}
       >
         {setup.starting ? 'Starting…' : refusal?.kind === 'busy' ? 'Retry' : 'Start game'}
       </Button>
@@ -288,35 +289,6 @@ function Slider(props: {
       <FieldError message={props.error} />
     </div>
   );
-}
-
-function RefusalNotice(props: {
-  refusal: ReturnType<typeof useBotSetup>['refusal'];
-  busySecondsLeft: number;
-}) {
-  const { refusal, busySecondsLeft } = props;
-  if (!refusal) return null;
-  if (refusal.kind === 'busy') {
-    return (
-      <Alert tone="warning">
-        The computer is busy with other games.{' '}
-        {busySecondsLeft > 0 ? `Try again in ${busySecondsLeft} s.` : 'You can try again now.'}
-      </Alert>
-    );
-  }
-  if (refusal.kind === 'in-progress') {
-    return (
-      <Alert tone="warning">
-        {refusal.message}{' '}
-        {refusal.gameId && (
-          <Link to={`/game/${refusal.gameId}`} className="text-accent-strong underline">
-            Continue that game
-          </Link>
-        )}
-      </Alert>
-    );
-  }
-  return <Alert tone="error">{refusal.message}</Alert>;
 }
 
 function FieldError({ message }: { message?: string }) {

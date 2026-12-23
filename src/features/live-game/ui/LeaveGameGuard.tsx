@@ -24,8 +24,14 @@ type Mode = 'waiting' | 'active';
  *
  * Closing the tab or reloading can't show this (browsers only allow their own generic prompt).
  */
-export function LeaveGameGuard(props: { gameId: string; waiting: boolean; active: boolean }) {
-  const { gameId, waiting, active } = props;
+export function LeaveGameGuard(props: {
+  gameId: string;
+  waiting: boolean;
+  active: boolean;
+  /** How long you may be away: "1 minute" (default), "5 minutes" against the computer. */
+  awayLimit?: string;
+}) {
+  const { gameId, waiting, active, awayLimit = '1 minute' } = props;
   const mode: Mode | undefined = waiting ? 'waiting' : active ? 'active' : undefined;
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -67,7 +73,7 @@ export function LeaveGameGuard(props: { gameId: string; waiting: boolean; active
       <AlertDialog
         open
         title="Leave the game?"
-        description="If you're not back within 1 minute, you lose."
+        description={`If you're not back within ${awayLimit}, you lose.`}
         cancelLabel="Stay"
         confirmLabel="Leave"
         onClose={stay}

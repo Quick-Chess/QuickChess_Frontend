@@ -13,10 +13,14 @@ export function GameOverPanel(props: {
   result: GameResult;
   yourColor: Color;
   onClose(): void;
-  /** The rematch controls. */
+  /** The rematch controls (a bot game: Play again, the notes). */
   children: ReactNode;
+  /** The close button's label: "View board" (default), or "Review" in a bot game. */
+  closeLabel?: string;
+  /** Next to it: "New game" (the lobby) by default; a bot game puts Change settings there. */
+  footer?: ReactNode;
 }) {
-  const { result, yourColor, onClose, children } = props;
+  const { result, yourColor, onClose, children, closeLabel = 'View board', footer } = props;
   const won = result.winner === yourColor;
   const lost = result.winner !== null && !won;
   return (
@@ -41,11 +45,16 @@ export function GameOverPanel(props: {
         <div className="flex flex-col items-center gap-2 pt-1">{children}</div>
         <div className="flex justify-center gap-2 pt-1">
           <Button onClick={onClose} className="px-3">
-            View board
+            {closeLabel}
           </Button>
-          <Link to="/lobby" className={buttonClassName({ variant: 'primary', className: 'px-3' })}>
-            New game
-          </Link>
+          {footer ?? (
+            <Link
+              to="/lobby"
+              className={buttonClassName({ variant: 'primary', className: 'px-3' })}
+            >
+              New game
+            </Link>
+          )}
         </div>
       </div>
     </div>

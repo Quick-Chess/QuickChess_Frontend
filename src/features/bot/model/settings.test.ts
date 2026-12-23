@@ -6,6 +6,7 @@ import {
   defaultCustom,
   loadBotSettings,
   saveBotSettings,
+  settingsOfGame,
   toRequest,
 } from './settings.ts';
 
@@ -118,5 +119,32 @@ describe('toRequest and defaultCustom', () => {
 
   it('the sliders start in the middle of the Elo range (on a step), at the default think time', () => {
     expect(defaultCustom(CATALOG.custom!)).toEqual({ kind: 'custom', elo: 2250, thinkMs: 1000 });
+  });
+});
+
+describe('settingsOfGame (Play again, Change settings: #60)', () => {
+  const level5 = { color: 'black', name: 'Stockfish · Level 5', level: 5, elo: 1650 } as const;
+  const custom = { color: 'black', name: 'Stockfish · 2000', level: null, elo: 2000 } as const;
+
+  it('the remembered settings when they are this game (they keep "Random" and the think time)', () => {
+    const remembered = { strength: { kind: 'level', level: 5 }, color: 'random' } as const;
+    expect(settingsOfGame(level5, 'white', remembered)).toEqual(remembered);
+    const exact = {
+      strength: { kind: 'custom', elo: 2000, thinkMs: 400 },
+      color: 'random',
+    } as const;
+    expect(settingsOfGame(custom, 'white', exact)).toEqual(exact);
+  });
+
+  it('otherwise rebuilt from the game: its level or Elo, the colour you played', () => {
+    const other = { strength: { kind: 'level', level: 1 }, color: 'random' } as const;
+    expect(settingsOfGame(level5, 'white', other)).toEqual({
+      strength: { kind: 'level', level: 5 },
+      color: 'white',
+    });
+    expect(settingsOfGame(custom, 'white', undefined)).toEqual({
+      strength: { kind: 'custom', elo: 2000, thinkMs: 1000 },
+      color: 'white',
+    });
   });
 });
