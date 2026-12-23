@@ -9,12 +9,13 @@
 
 This repository is the **web app** (React + TypeScript, built with Next.js as static files). It talks to the game server in [QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend) over HTTP and a WebSocket.
 
-|                       | URL                                                                                                                                   |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 🎮 **Play**           | https://chess.quadtekk.in                                                                                                             |
-| 📖 **In-app docs**    | https://chess.quadtekk.in/docs                                                                                                        |
-| 🔌 **Backend API**    | https://chess-api.quadtekk.in                                                                                                         |
-| 🗂️ **Issues & board** | [Issues](https://github.com/Quick-Chess/QuickChess_Frontend/issues) · [Project board](https://github.com/orgs/Quick-Chess/projects/3) |
+|                       | URL                                                                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🎮 **Play**           | https://chess.quadtekk.in                                                                                                                                                                   |
+| 📖 **In-app docs**    | https://chess.quadtekk.in/docs                                                                                                                                                              |
+| 🔌 **Backend API**    | https://chess-api.quadtekk.in                                                                                                                                                               |
+| 🧪 **Test reports**   | [Backend](https://quick-chess.github.io/QuickChess_Backend/) · [Frontend](https://quick-chess.github.io/QuickChess_Frontend/) · [End-to-end](https://quick-chess.github.io/QuickChess_E2E/) |
+| 🗂️ **Issues & board** | [Issues](https://github.com/Quick-Chess/QuickChess_Frontend/issues) · [Project board](https://github.com/orgs/Quick-Chess/projects/3)                                                       |
 
 ---
 
