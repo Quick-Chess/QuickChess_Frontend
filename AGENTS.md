@@ -19,16 +19,16 @@ React 19, Next.js 16.5.2 (static export, Turbopack; pinned exactly: 16.5.3's nat
 
 ## Commands
 
-| Command                                    | What it does                                                                              |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `npm ci`                                   | Install                                                                                   |
-| `npm run dev`                              | Next.js dev server on http://localhost:5173; proxies `/api` to `localhost:3000`           |
-| `npm test` / `npm test -- src/screens/Lob` | Vitest once; a path or `-t "name"` narrows it (`npm run test:watch` to watch)             |
-| `npm run test:coverage`                    | Tests with coverage; `reports/index.html` (also on every PR and on GitHub Pages for main) |
-| `npm run typecheck`                        | `next typegen && tsc --noEmit`                                                            |
-| `npm run lint`                             | oxlint                                                                                    |
-| `npm run format` / `format:check`          | Prettier                                                                                  |
-| `npm run build` / `npm start`              | Type-check + static export to `dist/` / serve `dist/` locally on port 5173                |
+| Command                                     | What it does                                                                              |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `npm ci`                                    | Install                                                                                   |
+| `npm run dev`                               | Next.js dev server on http://localhost:5173; proxies `/api` to `localhost:3000`           |
+| `npm test` / `npm test -- src/features/lob` | Vitest once; a path or `-t "name"` narrows it (`npm run test:watch` to watch)             |
+| `npm run test:coverage`                     | Tests with coverage; `reports/index.html` (also on every PR and on GitHub Pages for main) |
+| `npm run typecheck`                         | `next typegen && tsc --noEmit`                                                            |
+| `npm run lint`                              | oxlint                                                                                    |
+| `npm run format` / `format:check`           | Prettier                                                                                  |
+| `npm run build` / `npm start`               | Type-check + static export to `dist/` / serve `dist/` locally on port 5173                |
 
 There is no single `check` script: CI runs typecheck, lint, format check, tests and build separately.
 
@@ -44,20 +44,22 @@ src/ClientRoot.tsx createBrowserRouter with ONE catch-all route → <SessionProv
 src/shared/config/ env.ts: build-time settings, checked with zod
 src/shared/ui/     the UI kit: Button (+ buttonClassName for links), Dialog/AlertDialog, Alert, Card, Field/Input,
                    Badge, Spinner, PageHeader, cx (tailwind-merge); colours etc. are tokens in index.css @theme
-src/App.tsx        Header (Back button, QuickChess link, name, logout) + <Routes>, each page in <RequireSession>
+src/App.tsx        the platform shells + Header (features/auth) + <AppRoutes>
+src/routes.tsx     every screen by address (React Router <Routes>), each logged-in page in <RequireSession>
 src/app/providers.tsx  TanStack Query provider (+ devtools in dev), wrapped around the router in ClientRoot
 src/shared/api/    ALL backend HTTP access: ApiClient class (fetch, cookies, renewal, zod check), ApiError,
                    the app's instance (instance.ts), URLs (urls.ts), query client, session-rejected events
 src/shared/lib/    errors.ts: toUserMessage(error), the ONE error → sentence mapping
 src/entities/      game/ and player/: zod schemas (types via z.infer) for every API and socket shape;
                    gamesApi + gameKeys (query keys); game id helpers
-src/features/auth/ authApi (me, login, signup, logout, refresh) + authKeys
-src/session/       who is logged in: Session = loading | unreachable | none | user (from GET /me); RequireSession
-src/screens/       one file per route, plus lobby sections (CurrentGames, YourRecord). Not `pages/`:
+src/features/auth/ who is logged in: Session = loading | unreachable | none | user, from the GET /me query
+                   (authKeys.me); SessionProvider, RequireSession, the login and sign-up screens, the Header; authApi
+src/features/lobby/ the lobby: CreateGameForm, JoinGameForm (joins once: hands the answer to the game page), CurrentGames
+src/screens/       the routes not yet in a feature module (game, past games, not found), plus YourRecord. Not `pages/`:
                    Next.js would treat that folder as its Pages Router.
 src/game/          useGameSocket (the live connection), GameBoard, clocks, texts, replay, sounds
 src/game/live/     the live game screen (LiveGame) and its parts
-src/components/    shared parts: forms, CreateGameForm, Confetti
+src/components/    shared parts: Confetti
 src/features/docs/ in-app documentation at /docs, rendered from the Markdown files in docs/. Import only its
                    index.ts (DocsPage, lazy): anything else would pull the docs into the main bundle
 src/shared/lib/platform.ts  isNativeApp / isAndroid / isStandalonePwa / isAndroidBrowser: branch on these
@@ -84,7 +86,7 @@ src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 - **Server data through TanStack Query** for new code (query keys in the API module's `queryKeys.ts`). A 401 from any query or mutation logs the player out (`shared/api/sessionEvents.ts`).
 - **The server decides.** Never apply results, clocks or game rules locally; chess.js is used only for move hints, the promotion chooser, the instant move preview and texts.
 - **Errors:** the app rewrites a few backend `code`s as its own sentence, all in `toUserMessage` (`shared/lib/errors.ts`; `context: 'action'` for game actions), and otherwise shows the server's `message` (written for players). Branch on `code`, never on message text.
-- **Components:** function components and hooks; screens in `src/screens/`, the live game in `src/game/`, shared parts in `src/components/`. Build screens from the UI kit (`src/shared/ui`): no hand-styled buttons, dialogs, alerts or inputs in screens; use the design tokens (`bg-panel`, `text-accent-strong`, `rounded-control`, …) rather than raw stone/amber colours in new code; confirmations are an `AlertDialog`, never `window.confirm`. Usable on phones; accessible (labels, roles, keyboard, contrast).
+- **Components:** function components and hooks; new screens in a feature module (`src/features/<name>/`, imported only through its `index.ts`; #45), the live game in `src/game/`, shared parts in `src/components/`. Build screens from the UI kit (`src/shared/ui`): no hand-styled buttons, dialogs, alerts or inputs in screens; use the design tokens (`bg-panel`, `text-accent-strong`, `rounded-control`, …) rather than raw stone/amber colours in new code; confirmations are an `AlertDialog`, never `window.confirm`. Usable on phones; accessible (labels, roles, keyboard, contrast).
 - **TypeScript strict** (TypeScript 7 default): no `any`; avoid `as` where a real type works; imports keep the `.ts`/`.tsx` extension; `erasableSyntaxOnly` (no `enum`, no parameter properties).
 - **Comments and docs:** plain English, explaining _why_. Update the README, `docs/` (player docs, shown at `/docs`) and `.env.example` in the same PR. Record design choices in [DECISIONS.md](DECISIONS.md) as the next `Step F<n>` (check the highest number: the file isn't in number order).
 - **Android app:** don't import `@capacitor/*` outside `shared/native/` and `shared/lib/platform.ts`; every adapter must be a no-op on the website. **Never return or `await` a Capacitor plugin object** (e.g. from an `async` helper): plugins answer every property, `then` included, so the promise calls a native method that never answers and the app hangs (#93). Destructure it from the import and call its method at once; give native calls a time limit (`shared/lib/timeout.ts`). The web build runs inside the app on `https://chess.quadtekk.in` (Capacitor `server.hostname`, files from the APK; #136): the API's site, so the app signs in with the same cookies as the website (no tokens). Never fetch from `chess.quadtekk.in` in app code (Capacitor serves that address from the APK), and changing the hostname or scheme needs a new APK. The app's version reaches the server in the User-Agent (`QuickChessAndroid/<versionName>`). Native changes go in `android/` (committed); after a web change run `npm run android:sync`. **Live updates (#77)** ship web code to installed apps without an APK: when web code starts relying on a native change (a plugin added or updated, a permission, a native method), raise `android/native-level` by 1 in the same pull request, or apps with the old APK get code they can't run (`docs/dev/android-release.md`).

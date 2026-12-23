@@ -2,28 +2,20 @@
  * "Your current games" in the lobby: games waiting for an opponent or in progress, to get back
  * to them (e.g. after closing the tab). Finished games are on the Past games page.
  */
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { gamesApi, type GameSummary } from '../../../entities/game/index.ts';
+import { gameKeys, gamesApi } from '../../../entities/game/index.ts';
 import { listClassName } from '../../../shared/ui/index.ts';
 
 export function CurrentGames() {
-  const [games, setGames] = useState<GameSummary[]>();
-
-  useEffect(() => {
-    let cancelled = false;
-    gamesApi.currentGames().then(
-      (list) => {
-        if (!cancelled) setGames(list);
-      },
-      () => {
-        if (!cancelled) setGames([]); // the list is a convenience; the lobby works without it
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Asked again each time the lobby opens: a game may have started or ended meanwhile. If it
+  // fails, there is no list; the lobby works without it.
+  const { data: games } = useQuery({
+    queryKey: gameKeys.current(),
+    queryFn: () => gamesApi.currentGames(),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
 
   if (!games || games.length === 0) return null;
 

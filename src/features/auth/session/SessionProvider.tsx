@@ -6,7 +6,7 @@
  * sends them with every backend call. All tabs share them, so the whole browser is one player:
  * a login lasts until 7 days without use.
  *
- * When the page opens, GET /me says who the cookies belong to. A 401 (no cookies, or an
+ * When the page opens, GET /me (the TanStack Query `authKeys.me` query) says who the cookies belong to. A 401 (no cookies, or an
  * expired/unknown one) means "nobody"; no answer at all (server down) means "unreachable",
  * and the page offers to try again rather than showing the login screen.
  *
@@ -22,8 +22,10 @@
  * cookies are removed too: the backend's 5-minute cache cookie would otherwise still pass some
  * requests for a few minutes.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { authApi } from '../api/authApi.ts';
+import { authKeys } from '../api/queryKeys.ts';
 import {
   isSessionRejected,
   isSignedInElsewhere,
@@ -36,7 +38,14 @@ import {
   type SignOutReason,
 } from './session.ts';
 
-async function restoreSession(): Promise<Session> {
+/** What the `me` query holds: the answer to "who is logged in", once known. */
+type KnownSession = Extract<Session, { kind: 'none' } | { kind: 'user' }>;
+
+/**
+ * GET /me as a session. A 401 is an answer ("nobody"), not an error; only no answer at all (the
+ * server down) is an error, shown as "unreachable".
+ */
+async function fetchSession(): Promise<KnownSession> {
   try {
     const { user } = await authApi.me();
     return { kind: 'user', user };
@@ -45,60 +54,86 @@ async function restoreSession(): Promise<Session> {
       authApi.logout().catch(() => undefined); // the leftover cache cookie
       return { kind: 'none', signedInElsewhere: true };
     }
-    return isSessionRejected(error) ? { kind: 'none' } : { kind: 'unreachable' };
+    if (isSessionRejected(error)) return { kind: 'none' };
+    throw error;
   }
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session>({ kind: 'loading' });
-  // Changing it asks GET /me again (see retry).
-  const [attempt, setAttempt] = useState(0);
+  const queryClient = useQueryClient();
+  const me = useQuery({
+    queryKey: authKeys.me,
+    queryFn: fetchSession,
+    // Asked once per page load; afterwards the session changes only by the actions below (or a
+    // 401 anywhere). "Try again" after "unreachable" asks again (retry).
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-    restoreSession().then((restored) => {
-      if (!cancelled) setSession(restored);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
+  const { isPending, isError, data } = me;
+  const session = useMemo<Session>(
+    () => (isPending ? { kind: 'loading' } : isError ? { kind: 'unreachable' } : data),
+    [isPending, isError, data],
+  );
 
-  const logout = useCallback((reason?: SignOutReason) => {
-    setSession(
-      reason === 'signed-in-elsewhere'
-        ? { kind: 'none', signedInElsewhere: true }
-        : { kind: 'none' },
-    );
-    // Only the backend can remove an httpOnly cookie. If this call fails (server down), the
-    // page still shows "nobody"; the old cookie is replaced by the next login.
-    authApi.logout().catch(() => undefined);
-  }, []);
+  /**
+   * The session is now `next`. Another player's server data (games, record) must not show:
+   * everything else the query cache holds is dropped.
+   */
+  const become = useCallback(
+    (next: KnownSession) => {
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authKeys.me[0] });
+      queryClient.setQueryData(authKeys.me, next);
+    },
+    [queryClient],
+  );
+
+  const logout = useCallback(
+    (reason?: SignOutReason) => {
+      become(
+        reason === 'signed-in-elsewhere'
+          ? { kind: 'none', signedInElsewhere: true }
+          : { kind: 'none' },
+      );
+      // Only the backend can remove an httpOnly cookie. If this call fails (server down), the
+      // page still shows "nobody"; the old cookie is replaced by the next login.
+      authApi.logout().catch(() => undefined);
+    },
+    [become],
+  );
 
   // Any query or mutation that the backend answers with 401: back to "nobody".
   useEffect(
     () =>
       onSessionRejected(({ signedInElsewhere }) => {
         if (signedInElsewhere) logout('signed-in-elsewhere');
-        else setSession({ kind: 'none' });
+        else become({ kind: 'none' });
       }),
-    [logout],
+    [logout, become],
   );
 
-  const login = useCallback(async (login: string, password: string) => {
-    const { user } = await authApi.login(login, password);
-    setSession({ kind: 'user', user });
-  }, []);
+  const login = useCallback(
+    async (login: string, password: string) => {
+      const { user } = await authApi.login(login, password);
+      become({ kind: 'user', user });
+    },
+    [become],
+  );
 
-  const signup = useCallback(async (username: string, email: string, password: string) => {
-    const { user } = await authApi.signup(username, email, password);
-    setSession({ kind: 'user', user });
-  }, []);
+  const signup = useCallback(
+    async (username: string, email: string, password: string) => {
+      const { user } = await authApi.signup(username, email, password);
+      become({ kind: 'user', user });
+    },
+    [become],
+  );
 
+  // Back to "loading" and ask again.
   const retry = useCallback(() => {
-    setSession({ kind: 'loading' });
-    setAttempt((n) => n + 1);
-  }, []);
+    void queryClient.resetQueries({ queryKey: authKeys.me });
+  }, [queryClient]);
 
   const value = useMemo<SessionActions>(
     () => ({ session, login, signup, logout, retry }),

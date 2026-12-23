@@ -87,6 +87,34 @@ describe('join a game', () => {
     expect(requests.some((r) => r.path === '/games/AbCd2345/join')).toBe(true);
   });
 
+  it("the game is joined once: the game page uses the lobby's answer (#49)", async () => {
+    const requests = backend();
+    const user = userEvent.setup();
+    renderApp('/lobby');
+
+    await user.type(await screen.findByLabelText('Game ID or link'), 'AbCd2345');
+    await user.click(screen.getByRole('button', { name: 'Join game' }));
+
+    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+    expect(requests.filter((r) => r.path === '/games/AbCd2345/join')).toHaveLength(1);
+  });
+
+  it('a join refused (game full) → shown in the lobby, the game page not opened', async () => {
+    backend((request) =>
+      request.path.endsWith('/join')
+        ? { status: 409, body: errorBody('GAME_FULL', 'This game already has two players.') }
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/lobby');
+
+    await user.type(await screen.findByLabelText('Game ID or link'), 'AbCd2345');
+    await user.click(screen.getByRole('button', { name: 'Join game' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/two players|full/i);
+    expect(screen.getByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+  });
+
   it('not an ID → explained, nothing sent', async () => {
     const requests = backend();
     const user = userEvent.setup();

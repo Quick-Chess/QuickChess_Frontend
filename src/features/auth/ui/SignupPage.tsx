@@ -3,7 +3,7 @@
  * shown next to the fields; the browser only checks that the two passwords match.
  */
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { AuthCard, InviteNote } from './AuthCard.tsx';
 import { Alert, Button, Field } from '../../../shared/ui/index.ts';
 import { SessionPending } from '../session/SessionPending.tsx';
@@ -21,7 +21,6 @@ type FieldName = 'username' | 'email' | 'password' | 'confirm';
 
 export default function SignupPage() {
   const { session, signup } = useSession();
-  const navigate = useNavigate();
   const returnTo = useReturnTo();
 
   const [username, setUsername] = useState('');
@@ -48,7 +47,7 @@ export default function SignupPage() {
     setBusy(true);
     try {
       await signup(username, email, password);
-      navigate(returnTo, { replace: true });
+      // The session is now a user: the <Navigate> above takes the player on (once).
     } catch (e) {
       setBusy(false);
       if (!(e instanceof ApiError)) {
