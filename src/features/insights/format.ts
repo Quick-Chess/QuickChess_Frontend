@@ -102,6 +102,7 @@ const END_REASON_NAMES: Record<string, string> = {
   threefold_repetition: 'Threefold repetition',
   fifty_move_rule: 'Fifty-move rule',
   draw_agreed: 'Draw agreed',
+  aborted: 'Aborted (no result)',
 };
 
 export function endReasonName(reason: string): string {

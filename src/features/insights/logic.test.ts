@@ -3,6 +3,7 @@ import { busiestHours, heatGrid } from './charts/heat.ts';
 import { playersBelow, activityPoints } from './derive.ts';
 import {
   change,
+  endReasonName,
   formatAgo,
   formatCount,
   formatDuration,
@@ -122,5 +123,32 @@ describe('schemas', () => {
   it('accept the sample answers', () => {
     expect(summarySchema.safeParse(sampleSummary()).success).toBe(true);
     expect(trendsSchema.safeParse(sampleTrends()).success).toBe(true);
+  });
+
+  it('accept the aborted ending of games against the computer (backend #61)', () => {
+    const summary = sampleSummary();
+    summary.games.endReasons30d = { checkmate: 3, aborted: 2 };
+
+    const parsed = summarySchema.parse(summary);
+
+    expect(parsed.games.endReasons30d).toEqual({ checkmate: 3, aborted: 2 });
+    expect(endReasonName('aborted')).toBe('Aborted (no result)');
+  });
+
+  it('leave out an ending they do not know yet, instead of failing the whole summary', () => {
+    const summary = sampleSummary();
+    (summary.games.endReasons30d as Record<string, number>) = { checkmate: 3, coin_toss: 1 };
+
+    const parsed = summarySchema.safeParse(summary);
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.games.endReasons30d).toEqual({ checkmate: 3 });
+  });
+
+  it('still refuse a count that is not a whole number of games', () => {
+    const summary = sampleSummary();
+    (summary.games.endReasons30d as Record<string, number>) = { checkmate: -1 };
+
+    expect(summarySchema.safeParse(summary).success).toBe(false);
   });
 });

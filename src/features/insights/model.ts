@@ -24,8 +24,23 @@ export const END_REASONS = [
   'threefold_repetition',
   'fifty_move_rule',
   'draw_agreed',
+  /** A game against the computer that ended without a result (backend #61). */
+  'aborted',
 ] as const;
 export type EndReason = (typeof END_REASONS)[number];
+
+const isEndReason = (reason: string): reason is EndReason =>
+  (END_REASONS as readonly string[]).includes(reason);
+
+/**
+ * How the games of the last 30 days ended. An ending this page doesn't know yet (the backend
+ * added one) is left out, instead of failing the whole page.
+ */
+const endReasonCounts = z
+  .record(z.string(), count)
+  .transform((counts): Partial<Record<EndReason, number>> =>
+    Object.fromEntries(Object.entries(counts).filter(([reason]) => isEndReason(reason))),
+  );
 
 const periodCounts = z.object({ last24h: count, last7d: count, last30d: count });
 
@@ -48,7 +63,7 @@ export const summarySchema = z.object({
     finishedSinceServerStart: count,
     started: periodCounts,
     results30d: z.object({ white: count, black: count, draw: count }),
-    endReasons30d: z.partialRecord(z.enum(END_REASONS), count),
+    endReasons30d: endReasonCounts,
     length30d: z
       .object({ averageMoves: ms, medianMoves: ms, averageMinutes: ms, medianMinutes: ms })
       .nullable(),
