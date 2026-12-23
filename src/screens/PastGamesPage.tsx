@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { resultReason } from '../game/gameText.ts';
-import { useSession } from '../session/session.ts';
+import { useSession } from '../features/auth/index.ts';
 import { YourRecord } from './YourRecord.tsx';
 import { gamesApi, type PastGamesPage, type ResultFilter } from '../entities/game/index.ts';
 import { isSessionRejected } from '../shared/api/index.ts';

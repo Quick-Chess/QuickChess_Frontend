@@ -10,7 +10,7 @@ import {
   fakeBackend,
   renderApp,
   useFakeWebSocket,
-} from './test/helpers.tsx';
+} from '../../../test/helpers.tsx';
 
 beforeEach(() => {
   useFakeWebSocket();

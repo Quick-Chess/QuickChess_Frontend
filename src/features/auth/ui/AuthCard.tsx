@@ -1,6 +1,6 @@
 /** The login and sign-up screens' frame, built from the UI kit (src/shared/ui). */
 import type { ReactNode } from 'react';
-import { Alert, Card } from '../shared/ui/index.ts';
+import { Alert, Card } from '../../../shared/ui/index.ts';
 
 /** Shown above the login / sign-up form when the visitor opened a shared game link. */
 export function InviteNote({ gameId, children }: { gameId: string; children: ReactNode }) {

@@ -3,18 +3,20 @@
  *
  * 1. Join over HTTP (POST /games/:id/join). That seats a new opponent, and is harmless for
  *    someone already in the game (the creator, a refresh), so a shared link works the same for
- *    both players. Errors (no such game, game full) are shown here.
+ *    both players. Errors (no such game, game full) are shown here. Opened from the lobby's
+ *    "Join a game", the lobby has joined already and hands its answer over (router state): the
+ *    game is joined only once (entities/game joinedGame.ts, #49).
  * 2. Then the live part (<LiveGame>): a WebSocket connection to this game (/ws/games/<id>).
  *    Every change (opponent joined, moves, clocks, the end) arrives by itself; no reloading.
  *    If the connection says the game isn't live (4404) or isn't yours (4403), this page shows
  *    that instead (onGone).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { LiveGame } from '../game/live/LiveGame.tsx';
 import type { GameSnapshot } from '../game/useGameSocket.ts';
-import { useSession, signOutReasonOf } from '../session/session.ts';
-import { gamesApi } from '../entities/game/index.ts';
+import { useSession, signOutReasonOf } from '../features/auth/index.ts';
+import { gamesApi, joinedGameFrom, type GameWithColor } from '../entities/game/index.ts';
 import { ApiError, isSessionRejected } from '../shared/api/index.ts';
 import { messageForCode, toUserMessage } from '../shared/lib/errors.ts';
 import { Alert, Spinner } from '../shared/ui/index.ts';
@@ -33,9 +35,17 @@ export default function GameRoute() {
   return <GamePage key={gameId} gameId={gameId} />;
 }
 
+/** The join answer as the page's state. */
+function ready({ yourColor, ...game }: GameWithColor): Load {
+  return { state: 'ready', snapshot: { game, yourColor, receivedAt: performance.now() } };
+}
+
 function GamePage({ gameId }: { gameId: string }) {
   const { logout } = useSession();
-  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  // Joined already by the lobby? Then that answer, read once when the page opens.
+  const location = useLocation();
+  const [handed] = useState(() => joinedGameFrom(location.state, gameId));
+  const [load, setLoad] = useState<Load>(() => (handed ? ready(handed) : { state: 'loading' }));
 
   const navigate = useNavigate();
 
@@ -69,15 +79,11 @@ function GamePage({ gameId }: { gameId: string }) {
   );
 
   useEffect(() => {
+    if (handed) return; // joined in the lobby
     let cancelled = false;
     gamesApi.join(gameId).then(
-      ({ yourColor, ...game }) => {
-        if (!cancelled) {
-          setLoad({
-            state: 'ready',
-            snapshot: { game, yourColor, receivedAt: performance.now() },
-          });
-        }
+      (joined) => {
+        if (!cancelled) setLoad(ready(joined));
       },
       async (error: unknown) => {
         if (cancelled) return;
@@ -96,7 +102,7 @@ function GamePage({ gameId }: { gameId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [gameId, logout, showNotLive]);
+  }, [gameId, handed, logout, showNotLive]);
 
   if (load.state === 'loading') return <Spinner label="Opening game…" />;
 

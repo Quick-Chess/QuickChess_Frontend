@@ -46,7 +46,7 @@ import {
   SIGNED_IN_ELSEWHERE_CLOSE_REASON,
   socketUrl,
 } from '../shared/api/index.ts';
-import type { SignOutReason } from '../session/session.ts';
+import type { SignOutReason } from '../features/auth/index.ts';
 import { reportUpgradeRequired } from '../shared/lib/upgradeRequired.ts';
 import { onAppActiveChange } from '../shared/native/index.ts';
 

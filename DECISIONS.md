@@ -1216,3 +1216,23 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   backend's documented close reason (its `CLOSE_REASONS`), the only place the socket says why.
 - **Cookies removed too** (`POST /auth/logout`): the backend's 5-minute session cache cookie
   could otherwise still pass a few requests.
+
+## Step F50 — Auth and lobby as feature modules; the session is a query (GitHub issue #49, part of #45)
+
+- **Folders:** `features/auth` (session, login, sign-up, header) and `features/lobby` (forms, current
+  games), imported only through their `index.ts`. The routes move out of `App.tsx` into
+  `routes.tsx`. Game, past games and the live game follow in #50 and #51.
+- **The session is the `authKeys.me` query.** A 401 is an answer ("nobody"), not an error; only no
+  answer is an error ("unreachable"). No retries and never stale: it changes only by logging in or
+  out, or a 401 anywhere. _Alternative:_ keep the hand-written state (it worked, but it was the last
+  server data outside TanStack Query).
+- **Switching player drops the cache.** Logging in, out, or a rejected session removes every other
+  cached query, so the next player never sees the last one's games, even for a moment.
+- **A game is joined once.** The lobby still joins over HTTP (so "game full" shows in the lobby),
+  then hands the answer to the game page in the router state; the game page uses it instead of
+  joining again. The state is checked with zod, used only for its own game id and only for 30 s,
+  because the router state survives a reload. _Alternative:_ the lobby only checks the id format
+  and the game page joins (one request, but errors would show on the game page, not the lobby).
+- **One navigation after login.** The login and sign-up screens no longer navigate themselves: the
+  session becoming a user renders their `<Navigate>`. Two navigations (as before) remounted the
+  lobby once the session updated synchronously.

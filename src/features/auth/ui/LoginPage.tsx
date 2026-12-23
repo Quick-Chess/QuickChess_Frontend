@@ -3,9 +3,9 @@
  * Already logged in → straight on to the lobby.
  */
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
-import { AuthCard, InviteNote } from '../components/forms.tsx';
-import { Alert, Button, Field } from '../shared/ui/index.ts';
+import { Link, Navigate } from 'react-router';
+import { AuthCard, InviteNote } from './AuthCard.tsx';
+import { Alert, Button, Field } from '../../../shared/ui/index.ts';
 import { SessionPending } from '../session/SessionPending.tsx';
 import {
   invitedGameId,
@@ -14,11 +14,10 @@ import {
   useSession,
   type ReturnTo,
 } from '../session/session.ts';
-import { toUserMessage } from '../shared/lib/errors.ts';
+import { toUserMessage } from '../../../shared/lib/errors.ts';
 
 export default function LoginPage() {
   const { session, login } = useSession();
-  const navigate = useNavigate();
   const returnTo = useReturnTo();
 
   const [loginName, setLoginName] = useState('');
@@ -35,7 +34,7 @@ export default function LoginPage() {
     setError(undefined);
     try {
       await login(loginName, password);
-      navigate(returnTo, { replace: true });
+      // The session is now a user: the <Navigate> above takes the player on (once).
     } catch (e) {
       // A field problem (e.g. "Enter a valid username or email") says more than the message.
       setError(toUserMessage(e, { preferFieldError: true }));

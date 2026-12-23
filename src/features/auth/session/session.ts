@@ -5,9 +5,9 @@
  */
 import { createContext, useContext } from 'react';
 import { useLocation } from 'react-router';
-import { GAME_ID_PATTERN } from '../entities/game/index.ts';
-import type { User } from '../entities/player/index.ts';
-import { isSignedInElsewhere } from '../shared/api/index.ts';
+import { GAME_ID_PATTERN } from '../../../entities/game/index.ts';
+import type { User } from '../../../entities/player/index.ts';
+import { isSignedInElsewhere } from '../../../shared/api/index.ts';
 
 export type Session =
   /** Asking the server who the session cookie belongs to (first moments after the page opens). */

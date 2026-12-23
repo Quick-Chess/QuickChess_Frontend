@@ -14,7 +14,7 @@ import { GameBoard } from '../game/GameBoard.tsx';
 import { resultHeadline, resultReason } from '../game/gameText.ts';
 import { MoveReplay } from '../game/MoveReplay.tsx';
 import { clocksAt, useReplay } from '../game/replay.ts';
-import { useSession } from '../session/session.ts';
+import { useSession } from '../features/auth/index.ts';
 import { gamesApi, type Color, type PastGame } from '../entities/game/index.ts';
 import { type Player } from '../entities/player/index.ts';
 import { ApiError, isSessionRejected } from '../shared/api/index.ts';

@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useSession } from './session.ts';
-import { Alert, Button, Spinner } from '../shared/ui/index.ts';
+import { Alert, Button, Spinner } from '../../../shared/ui/index.ts';
 
 /** Waits between automatic attempts, in seconds; the last one repeats. */
 const RETRY_DELAYS_S = [5, 10, 20, 30];

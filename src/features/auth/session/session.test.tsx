@@ -1,9 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
-import { ApiError } from '../shared/api/ApiError.ts';
-import { reportSessionRejected } from '../shared/api/sessionEvents.ts';
-import { ALICE_USER, fakeBackend, renderApp } from '../test/helpers.tsx';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../../shared/api/ApiError.ts';
+import { reportSessionRejected } from '../../../shared/api/sessionEvents.ts';
+import { ALICE_USER, BOB, fakeBackend, renderApp } from '../../../test/helpers.tsx';
 import { useReturnTo } from './session.ts';
 
 function ReturnToProbe() {
@@ -88,5 +89,70 @@ describe('signed in on another device (one device per account, backend #163)', (
 
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument();
     expect(screen.queryByText(/You signed in on another device/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the session as a query (#49)', () => {
+  it("logging out drops the previous player's data: the next player sees only theirs", async () => {
+    let who: 'alice' | 'bob' | undefined = 'alice';
+    const users = {
+      alice: ALICE_USER,
+      bob: { username: 'bob', email: 'bob@example.com', createdAt: ALICE_USER.createdAt },
+    };
+    const opponent = (name: string) => ({
+      gameId: name === 'alice' ? 'AbCd2345' : 'BbBb2345',
+      status: 'active',
+      yourColor: 'white',
+      opponent: { ...BOB, name: name === 'alice' ? 'carol' : 'dave' },
+      movesPlayed: 0,
+      createdAt: '2026-12-01T09:50:00.000Z',
+    });
+    fakeBackend(({ method, path, body }) => {
+      if (path === '/me')
+        return who
+          ? { status: 200, body: { user: users[who] } }
+          : { status: 401, body: { error: { code: 'INVALID_TOKEN', message: 'Log in' } } };
+      if (method === 'POST' && path === '/auth/logout') {
+        who = undefined;
+        return { status: 204 };
+      }
+      if (method === 'POST' && path === '/auth/login') {
+        who = (body as { login: 'alice' | 'bob' }).login;
+        return { status: 200, body: { user: users[who] } };
+      }
+      if (path === '/me/games') {
+        return who
+          ? { status: 200, body: [opponent(who)] }
+          : { status: 401, body: { error: { code: 'INVALID_TOKEN', message: 'Log in' } } };
+      }
+      return undefined;
+    });
+    let answerBob!: () => void;
+    const bobAnswered = new Promise<void>((resolve) => {
+      answerBob = resolve;
+    });
+    const fetchBefore = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url).endsWith('/me/games') && who === 'bob') await bobAnswered;
+        return fetchBefore(url, init);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/lobby');
+    expect(await screen.findByText(/carol/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    await user.type(await screen.findByLabelText('Username or email'), 'bob');
+    await user.type(screen.getByLabelText('Password'), 'correct horse');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+    // bob's list is slow to come: alice's (cached) must not stand in for it meanwhile.
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+    expect(screen.queryByText(/carol/)).not.toBeInTheDocument();
+    await act(async () => answerBob());
+    expect(await screen.findByText(/dave/)).toBeInTheDocument();
+    expect(screen.queryByText(/carol/)).not.toBeInTheDocument();
   });
 });
