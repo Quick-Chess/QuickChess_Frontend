@@ -529,6 +529,22 @@ describe('resign and draw', () => {
     expect(screen.getByRole('button', { name: 'Offer draw' })).toBeEnabled();
   });
 
+  it('a draw offer arriving while "Resign this game?" is open closes it; it doesn\'t come back by itself (#51)', async () => {
+    const socket = await openGame();
+    const user = userEvent.setup();
+    const opened = { moves: [E4, E5], firstMoveMsLeft: null };
+    stateIs(sampleGame(opened));
+    await user.click(screen.getByRole('button', { name: 'Resign' }));
+    expect(screen.getByRole('alertdialog', { name: 'Resign this game?' })).toBeInTheDocument();
+
+    stateIs(sampleGame({ ...opened, drawOffer: 'black' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    stateIs(sampleGame({ ...opened, drawOffer: null }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(socket.sentTypes()).not.toContain('resign');
+  });
+
   it('your own offer waiting for an answer → Resign stays', async () => {
     await openGame();
 

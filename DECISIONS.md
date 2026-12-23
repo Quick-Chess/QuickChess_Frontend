@@ -1250,3 +1250,25 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   page jump on every page change).
 - **401s go through the query client**, which logs out (shared/api/queryClient.ts); the pages no
   longer call `logout` themselves.
+
+## Step F52 — The live game as a feature module; the connection without React (GitHub issue #51, part of #45)
+
+- **Folders:** `features/live-game` (the game page, its views, the leave guard, sounds). The board,
+  piece labels and clock maths move to `entities/game`, shared with the replay. `src/game/`,
+  `src/game/live/` and `src/components/` are gone.
+- **`GameSocketClient`:** the connection's rules (reconnects, close codes, renewal, the hidden-page
+  rule, message checks) in a class with typed events and no React; `useGameSocket` only turns
+  the events into state. It takes its dependencies (WebSocket class, renewal, visibility, "is the
+  game active") as options, so its 22 unit tests run on a fake socket with fake timers.
+  _Alternative:_ keep it all in the hook (it worked, but every rule could only be tested
+  through React).
+- **`useLiveGame`:** the screen's logic (shown-before-confirmed move, refused actions, clocks and
+  countdowns, review, sounds, the rematch's navigation) out of `LiveGame.tsx`, which now only
+  lays it out (`ConnectionNotices`, `ResignControl`).
+- **Resign while a draw offer arrives:** the open "Resign this game?" closes, and no longer opens
+  again by itself once the offer is answered: a question the player didn't ask again shouldn't
+  reappear.
+- **Not done here:** the join stays a plain call (a TanStack mutation adds nothing to one request
+  on page open). The browser's own "Leave site?" prompt on reload or closing the tab is left out
+  for now: it would also ask on every reload during a game (a normal way to reconnect), and
+  Playwright dismisses it, which would cancel the end-to-end reload test. To decide separately.
