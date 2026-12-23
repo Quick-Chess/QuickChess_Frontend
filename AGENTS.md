@@ -55,9 +55,11 @@ src/entities/      game/ and player/: zod schemas (types via z.infer) for every 
 src/features/auth/ who is logged in: Session = loading | unreachable | none | user, from the GET /me query
                    (authKeys.me); SessionProvider, RequireSession, the login and sign-up screens, the Header; authApi
 src/features/lobby/ the lobby: CreateGameForm, JoinGameForm (joins once: hands the answer to the game page), CurrentGames
-src/screens/       the routes not yet in a feature module (game, past games, not found), plus YourRecord. Not `pages/`:
+src/features/game-history/  Past games (filter, pages, your record) and the replay, on TanStack Query
+src/screens/       the routes not yet in a feature module (the game page, not found). Not `pages/`:
                    Next.js would treat that folder as its Pages Router.
-src/game/          useGameSocket (the live connection), GameBoard, clocks, texts, replay, sounds
+src/game/          useGameSocket (the live connection), GameBoard, clocks, sounds (the replay, move and result
+                   texts and the move strip are in entities/game, shared with the history)
 src/game/live/     the live game screen (LiveGame) and its parts
 src/components/    shared parts: Confetti
 src/features/docs/ in-app documentation at /docs, rendered from the Markdown files in docs/. Import only its

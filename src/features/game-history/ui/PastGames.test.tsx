@@ -187,6 +187,69 @@ describe('the list', () => {
     expect(historyQueries(requests)).toEqual(['all:5', 'all:6', 'all:10']);
   });
 
+  it('the next page loading → the current one stays shown, dimmed and marked busy (#50)', async () => {
+    backend((r) => {
+      if (!r.path.startsWith('/me/past-games?')) return undefined;
+      const page = Number(new URLSearchParams(r.path.split('?')[1]).get('page'));
+      const games = Array.from({ length: 20 }, (_, i) => summary({ gameId: `G${page}x${i}` }));
+      return { status: 200, body: pageOf(games, { page, total: 40, totalPages: 2 }) };
+    });
+    let answerPage2!: () => void;
+    const page2 = new Promise<void>((resolve) => {
+      answerPage2 = resolve;
+    });
+    const fetchBefore = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url).includes('page=2')) await page2;
+        return fetchBefore(url, init);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/past-games');
+    await screen.findByText('Showing 1–20 of 40');
+
+    await user.click(screen.getByRole('button', { name: 'Next →' }));
+
+    // Page 1 still there (no spinner), busy until page 2 arrives.
+    const shown = screen.getByText('Showing 1–20 of 40');
+    expect(shown.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    answerPage2();
+    expect(await screen.findByText('Showing 21–40 of 40')).toBeInTheDocument();
+    expect(screen.getByText('Showing 21–40 of 40').closest('[aria-busy]')).toHaveAttribute(
+      'aria-busy',
+      'false',
+    );
+  });
+
+  it('coming back to Past games asks again: a game that just ended shows', async () => {
+    let finished = [summary({ gameId: 'Old12345' })];
+    const requests = backend((r) =>
+      r.path.startsWith('/me/past-games?')
+        ? { status: 200, body: pageOf(finished) }
+        : r.path === '/me/stats'
+          ? {
+              status: 200,
+              body: { played: finished.length, wins: finished.length, losses: 0, draws: 0 },
+            }
+          : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/past-games');
+    await screen.findByRole('link', { name: /bob/ });
+
+    await user.click(screen.getByRole('link', { name: 'Lobby' }));
+    await screen.findByRole('heading', { name: 'Lobby' });
+    finished = [summary({ gameId: 'New12345', opponent: { name: 'carol' } }), ...finished];
+    await user.click(screen.getByRole('link', { name: 'Past games' }));
+
+    expect(await screen.findByRole('link', { name: /carol/ })).toBeInTheDocument();
+    expect(historyQueries(requests)).toEqual(['all:1', 'all:1']);
+    expect(requests.filter((r) => r.path === '/me/stats')).toHaveLength(2);
+  });
+
   it.each([
     ['/past-games', 'No finished games yet.'],
     ['/past-games?result=draw', 'No games with this result yet.'],
