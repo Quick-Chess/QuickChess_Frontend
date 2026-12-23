@@ -12,6 +12,7 @@ import { GameBoard } from '../GameBoard.tsx';
 import { statusText, youAreInCheck } from '../gameText.ts';
 import { MoveReplay } from '../MoveReplay.tsx';
 import { clocksAt, useReplay } from '../replay.ts';
+import type { SignOutReason } from '../../session/session.ts';
 import { feedback } from '../../shared/lib/feedback.ts';
 import { isFinalStatus, useGameSocket, type GameSnapshot } from '../useGameSocket.ts';
 import { DrawControls, RematchControls } from './GameControls.tsx';
@@ -45,7 +46,7 @@ const AWAY_LIMIT_MS = 60_000;
 export function LiveGame(props: {
   gameId: string;
   initial: GameSnapshot;
-  onAuthFailed(): void;
+  onAuthFailed(reason?: SignOutReason): void;
   /** The connection says the game isn't live (4404) or isn't yours (4403): the page takes over. */
   onGone(reason: 'not-found' | 'forbidden'): void;
 }) {

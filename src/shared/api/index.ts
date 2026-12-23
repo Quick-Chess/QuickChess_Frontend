@@ -3,5 +3,10 @@ export { ApiClient, type ApiClientOptions, type RequestOptions } from './ApiClie
 export { apiClient } from './instance.ts';
 export { ApiError, isSessionRejected } from './ApiError.ts';
 export { createQueryClient, shouldRetry } from './queryClient.ts';
-export { onSessionRejected, reportSessionRejected } from './sessionEvents.ts';
+export {
+  isSignedInElsewhere,
+  onSessionRejected,
+  reportSessionRejected,
+  SIGNED_IN_ELSEWHERE_CLOSE_REASON,
+} from './sessionEvents.ts';
 export { apiUrl, socketUrl } from './urls.ts';

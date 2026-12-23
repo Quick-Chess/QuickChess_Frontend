@@ -11,7 +11,8 @@ Everything you can do in QuickChess, screen by screen.
 - **Password:** 8–72 characters.
 
 **Log in** with your username _or_ email. You stay logged in on that browser until you log out
-or haven't visited for **7 days**.
+or haven't visited for **7 days**. One device at a time: logging in on another device logs this
+one out (and moves a game you're playing there).
 
 > [!NOTE]
 > All tabs in one browser share the same login. To play two accounts on one computer, use a

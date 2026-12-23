@@ -1200,3 +1200,19 @@ WebSocket; tests check what the user sees and what is sent.
 - One account = one player: to test both sides alone, use two accounts in two browsers (or a
   normal and a private window).
 - Guest play is shelved (F23): to be redesigned and rebuilt from `_shelved/guest-module/`.
+
+## Step F49 — "You signed in on another device" (GitHub issue #143, backend #163)
+
+The backend keeps one device per account: signing in ends the account's other sessions. The old
+device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` with the reason
+"Signed in on another device".
+
+- **Told, not just logged out.** The session's "nobody" state carries `signedInElsewhere`, and
+  the login screen says so. Otherwise a player mid-game sees an unexplained login screen and
+  thinks the app broke. _Alternatives:_ a toast (gone before it is read); a dialog over the game
+  (the game is already gone from this device).
+- **No renewal on that close.** A `4409` normally means "renew, then reconnect"; with this reason
+  renewing can only fail, and trying would show "Reconnecting…" first. The reason text is the
+  backend's documented close reason (its `CLOSE_REASONS`), the only place the socket says why.
+- **Cookies removed too** (`POST /auth/logout`): the backend's 5-minute session cache cookie
+  could otherwise still pass a few requests.

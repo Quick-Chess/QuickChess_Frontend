@@ -20,7 +20,7 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
 }
 
 function onError(error: unknown) {
-  if (isSessionRejected(error)) reportSessionRejected();
+  if (isSessionRejected(error)) reportSessionRejected(error);
 }
 
 export function createQueryClient(): QueryClient {

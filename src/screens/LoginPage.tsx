@@ -49,6 +49,12 @@ export default function LoginPage() {
 
   return (
     <AuthCard title="Log in">
+      {session.signedInElsewhere && (
+        <Alert tone="warning">
+          You signed in on another device, so you were signed out here. A game in progress goes on
+          there. Log in again to play on this device.
+        </Alert>
+      )}
       {gameId && <InviteNote gameId={gameId}>Log in or sign up to join it.</InviteNote>}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field

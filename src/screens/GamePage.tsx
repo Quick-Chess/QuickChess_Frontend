@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { LiveGame } from '../game/live/LiveGame.tsx';
 import type { GameSnapshot } from '../game/useGameSocket.ts';
-import { useSession } from '../session/session.ts';
+import { useSession, signOutReasonOf } from '../session/session.ts';
 import { gamesApi } from '../entities/game/index.ts';
 import { ApiError, isSessionRejected } from '../shared/api/index.ts';
 import { messageForCode, toUserMessage } from '../shared/lib/errors.ts';
@@ -82,7 +82,7 @@ function GamePage({ gameId }: { gameId: string }) {
       async (error: unknown) => {
         if (cancelled) return;
         if (isSessionRejected(error)) {
-          logout(); // session rejected: back to the login screen, then here again
+          logout(signOutReasonOf(error)); // back to the login screen, then here again
           return;
         }
         // Not live any more (e.g. the rematch time is over).

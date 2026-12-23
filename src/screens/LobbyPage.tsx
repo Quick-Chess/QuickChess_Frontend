@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { CreateGameForm } from '../components/CreateGameForm.tsx';
-import { displayName, useSession } from '../session/session.ts';
+import { displayName, useSession, signOutReasonOf } from '../session/session.ts';
 import { CurrentGames } from './CurrentGames.tsx';
 import { GetTheAppBanner } from '../features/download/index.ts';
 import { extractGameId, gamesApi } from '../entities/game/index.ts';
@@ -25,7 +25,7 @@ export default function LobbyPage() {
   /** A rejected session (expired login): log in again. */
   function handleError(error: unknown, show: (message: string) => void) {
     if (isSessionRejected(error)) {
-      logout(); // RequireSession then shows the login screen
+      logout(signOutReasonOf(error)); // RequireSession then shows the login screen
       return;
     }
     show(toUserMessage(error));
