@@ -17,6 +17,8 @@ import { SessionProvider } from '../features/auth/index.ts';
 export interface FakeResponse {
   status: number;
   body?: unknown;
+  /** Extra response headers, e.g. { 'Retry-After': '30' }. */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -53,13 +55,13 @@ export function fakeBackend(handler: Handler): SentRequest[] {
         client: (init.headers as Record<string, string> | undefined)?.['x-quickchess-client'],
       };
       requests.push(request);
-      const { status, body } = handler(request) ?? {
+      const { status, body, headers } = handler(request) ?? {
         status: 404,
         body: { error: { code: 'NOT_FOUND', message: 'Not found' } },
       };
       return new Response(body === undefined ? null : JSON.stringify(body), {
         status,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...headers },
       });
     }),
   );
@@ -153,6 +155,9 @@ export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0
 export function sampleGame(overrides: Partial<GameView> = {}): GameView {
   return {
     gameId: 'AbCd2345',
+    bot: null,
+    takebacks: 0,
+    assisted: false,
     status: 'active',
     white: ALICE,
     black: BOB,

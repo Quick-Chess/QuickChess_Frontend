@@ -4,26 +4,53 @@
  */
 import { z } from 'zod';
 import { isoDateSchema, playerSchema } from '../../player/model/player.ts';
-import { colorSchema, gameResultSchema, playedMoveSchema, timeControlSchema } from './game.ts';
+import {
+  botFields,
+  colorSchema,
+  gameResultSchema,
+  playedMoveSchema,
+  timeControlSchema,
+  hasOneRealPlayer,
+  ONE_REAL_PLAYER,
+} from './game.ts';
 
-/** A game's result from your side. */
-export const outcomeSchema = z.enum(['win', 'loss', 'draw']);
+/** A game's result from your side. 'aborted': a bot game with no result (#61). */
+export const outcomeSchema = z.enum(['win', 'loss', 'draw', 'aborted']);
 export type Outcome = z.infer<typeof outcomeSchema>;
 
 /** The Past games filter. */
 export const resultFilterSchema = z.enum(['all', 'win', 'loss', 'draw']);
 export type ResultFilter = z.infer<typeof resultFilterSchema>;
 
+/** Past games by opponent: everyone, people, or the computer (#58). */
+export const opponentFilterSchema = z.enum(['all', 'human', 'bot']);
+export type OpponentFilter = z.infer<typeof opponentFilterSchema>;
+
+/** Your record against people or against the computer (kept apart, #58). */
+export const statsOpponentSchema = z.enum(['human', 'bot']);
+export type StatsOpponent = z.infer<typeof statsOpponentSchema>;
+
+/** On saved games: the bot, takebacks, whether help was used, and hints (#58). */
+const savedBotFields = {
+  ...botFields,
+  /** Takebacks or hints were used: shown with a badge, not counted in the record. */
+  assisted: z.boolean().default(false),
+  hintsUsed: z.number().int().default(0),
+};
+
 /** GET /me/past-games: one finished game, from your side. */
-export const pastGameSummarySchema = z.object({
-  gameId: z.string(),
-  yourColor: colorSchema,
-  opponent: playerSchema,
-  result: gameResultSchema,
-  outcome: outcomeSchema,
-  movesPlayed: z.number().int(),
-  endedAt: isoDateSchema,
-});
+export const pastGameSummarySchema = z
+  .object({
+    gameId: z.string(),
+    yourColor: colorSchema,
+    opponent: playerSchema,
+    result: gameResultSchema,
+    outcome: outcomeSchema,
+    movesPlayed: z.number().int(),
+    ...savedBotFields,
+    endedAt: isoDateSchema,
+  })
+  .refine(hasOneRealPlayer, ONE_REAL_PLAYER);
 export type PastGameSummary = z.infer<typeof pastGameSummarySchema>;
 
 /** GET /me/past-games: one page (20 games), newest first. */
@@ -38,24 +65,27 @@ export const pastGamesPageSchema = z.object({
 export type PastGamesPage = z.infer<typeof pastGamesPageSchema>;
 
 /** GET /me/past-games/:id: a saved game with its moves, for the replay. */
-export const pastGameSchema = z.object({
-  gameId: z.string(),
-  white: playerSchema,
-  black: playerSchema,
-  yourColor: colorSchema,
-  result: gameResultSchema,
-  outcome: outcomeSchema,
-  timeControl: timeControlSchema,
-  /** The clocks when the game ended. */
-  finalClock: z.object({ whiteMs: z.number(), blackMs: z.number() }),
-  finalFen: z.string(),
-  movesPlayed: z.number().int(),
-  moves: z.array(playedMoveSchema),
-  rematchOf: z.string().nullable(),
-  createdAt: isoDateSchema,
-  startedAt: isoDateSchema,
-  endedAt: isoDateSchema,
-});
+export const pastGameSchema = z
+  .object({
+    gameId: z.string(),
+    white: playerSchema,
+    black: playerSchema,
+    yourColor: colorSchema,
+    result: gameResultSchema,
+    outcome: outcomeSchema,
+    timeControl: timeControlSchema,
+    /** The clocks when the game ended. */
+    finalClock: z.object({ whiteMs: z.number(), blackMs: z.number() }),
+    finalFen: z.string(),
+    movesPlayed: z.number().int(),
+    moves: z.array(playedMoveSchema),
+    rematchOf: z.string().nullable(),
+    ...savedBotFields,
+    createdAt: isoDateSchema,
+    startedAt: isoDateSchema,
+    endedAt: isoDateSchema,
+  })
+  .refine(hasOneRealPlayer, ONE_REAL_PLAYER);
 export type PastGame = z.infer<typeof pastGameSchema>;
 
 /** GET /me/stats: an account's results over its saved games. */

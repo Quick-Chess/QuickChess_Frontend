@@ -150,6 +150,8 @@ describe('join a game', () => {
 describe('your current games', () => {
   const summary = (overrides: Partial<GameSummary>): GameSummary => ({
     gameId: 'AbCd2345',
+    bot: null,
+    takebacks: 0,
     status: 'active',
     yourColor: 'white',
     opponent: BOB,

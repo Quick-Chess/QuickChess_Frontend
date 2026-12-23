@@ -37,6 +37,10 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined) {
 
 const summary = (overrides: Partial<PastGameSummary> = {}): PastGameSummary => ({
   gameId: 'Past2345',
+  bot: null,
+  takebacks: 0,
+  assisted: false,
+  hintsUsed: 0,
   yourColor: 'white',
   opponent: { name: 'bob' },
   result: { winner: 'white', reason: 'checkmate' },
@@ -105,7 +109,7 @@ describe('the list', () => {
 
   it('your record above the list: games, won, lost, drawn', async () => {
     backend((r) => {
-      if (r.path === '/me/stats') {
+      if (r.path === '/me/stats?opponent=human') {
         return { status: 200, body: { played: 7, wins: 4, losses: 2, draws: 1 } };
       }
       return r.path.startsWith('/me/past-games?')
@@ -123,7 +127,7 @@ describe('the list', () => {
 
   it('no games yet → no record boxes, just "No finished games yet."', async () => {
     backend((r) => {
-      if (r.path === '/me/stats') {
+      if (r.path === '/me/stats?opponent=human') {
         return { status: 200, body: { played: 0, wins: 0, losses: 0, draws: 0 } };
       }
       return r.path.startsWith('/me/past-games?') ? { status: 200, body: pageOf([]) } : undefined;
@@ -132,6 +136,30 @@ describe('the list', () => {
 
     expect(await screen.findByText('No finished games yet.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Your record')).not.toBeInTheDocument();
+  });
+
+  it('an aborted bot game (#58): "Aborted", and why', async () => {
+    backend((r) =>
+      r.path.startsWith('/me/past-games?')
+        ? {
+            status: 200,
+            body: pageOf([
+              summary({
+                opponent: { name: 'Stockfish · Level 5' },
+                result: { winner: null, reason: 'aborted' },
+                outcome: 'aborted',
+                movesPlayed: 0,
+                bot: { color: 'black', name: 'Stockfish · Level 5', level: 5, elo: 1650 },
+              }),
+            ]),
+          }
+        : undefined,
+    );
+    renderApp('/past-games');
+
+    const [row] = within(await screen.findByRole('list')).getAllByRole('link');
+    expect(row).toHaveTextContent('Aborted');
+    expect(row).toHaveTextContent("This game won't count.");
   });
 
   it('a filter → asks for those games from page 1; the chosen filter is marked', async () => {
@@ -229,7 +257,7 @@ describe('the list', () => {
     const requests = backend((r) =>
       r.path.startsWith('/me/past-games?')
         ? { status: 200, body: pageOf(finished) }
-        : r.path === '/me/stats'
+        : r.path === '/me/stats?opponent=human'
           ? {
               status: 200,
               body: { played: finished.length, wins: finished.length, losses: 0, draws: 0 },
@@ -247,7 +275,7 @@ describe('the list', () => {
 
     expect(await screen.findByRole('link', { name: /carol/ })).toBeInTheDocument();
     expect(historyQueries(requests)).toEqual(['all:1', 'all:1']);
-    expect(requests.filter((r) => r.path === '/me/stats')).toHaveLength(2);
+    expect(requests.filter((r) => r.path === '/me/stats?opponent=human')).toHaveLength(2);
   });
 
   it.each([
@@ -290,6 +318,10 @@ describe('the list', () => {
 
 const pastGame = (overrides: Partial<PastGame> = {}): PastGame => ({
   gameId: 'Past2345',
+  bot: null,
+  takebacks: 0,
+  assisted: false,
+  hintsUsed: 0,
   white: { name: 'alice' },
   black: { name: 'bob' },
   yourColor: 'white',

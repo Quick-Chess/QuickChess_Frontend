@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { errorBody, fakeBackend } from '../../test/helpers.tsx';
 import { ApiClient } from './ApiClient.ts';
-import { ApiError } from './ApiError.ts';
+import { ApiError, parseRetryAfter } from './ApiError.ts';
 
 const url = (path: string) => `/api${path}`;
 const okSchema = z.object({ ok: z.boolean() });
@@ -44,6 +44,29 @@ describe('ApiClient', () => {
       code: 'GAME_FULL',
       message: 'Full',
     });
+  });
+
+  it("keeps the error's details and the Retry-After header (in seconds) (#58)", async () => {
+    fakeBackend(() => ({
+      status: 503,
+      body: errorBody('BOT_BUSY', 'The computer is busy', { reason: 'capacity' }),
+      headers: { 'Retry-After': '30' },
+    }));
+    await expect(client().api.post('/games/bot')).rejects.toMatchObject({
+      code: 'BOT_BUSY',
+      details: { reason: 'capacity' },
+      retryAfterSeconds: 30,
+    });
+  });
+
+  it('no Retry-After header → retryAfterSeconds undefined', async () => {
+    fakeBackend(() => ({ status: 409, body: errorBody('GAME_FULL', 'Full') }));
+    const error = await client()
+      .api.get('/x')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).retryAfterSeconds).toBeUndefined();
+    expect((error as ApiError).details).toBeUndefined();
   });
 
   it('validation errors → the first message per field', async () => {
@@ -196,5 +219,22 @@ describe('ApiClient', () => {
 
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(init.headers).toMatchObject({ 'x-quickchess-surface': 'home-screen' });
+  });
+});
+
+describe('parseRetryAfter', () => {
+  const now = Date.parse('2026-12-23T10:00:00Z');
+  it.each([
+    ['30', 30],
+    [' 5 ', 5],
+    ['0', 0],
+    ['Wed, 23 Dec 2026 10:00:45 GMT', 45],
+    ['Wed, 23 Dec 2026 09:59:00 GMT', 0],
+  ])('%j → %j', (value, seconds) => {
+    expect(parseRetryAfter(value, now)).toBe(seconds);
+  });
+
+  it.each([[null], [''], ['-5'], ['1.5'], ['soon']])('%j → undefined', (value) => {
+    expect(parseRetryAfter(value, now)).toBeUndefined();
   });
 });

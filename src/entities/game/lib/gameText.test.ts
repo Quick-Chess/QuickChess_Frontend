@@ -82,3 +82,22 @@ describe('game-over panel texts', () => {
     expect(resultHeadline({ winner: null, reason: 'stalemate' }, 'black')).toBe('Draw');
   });
 });
+
+describe('an aborted bot game (#58, backend #61): no result, not counted', () => {
+  const aborted = (abortedBecause?: 'engine_failure' | 'no_first_move') =>
+    ({ winner: null, reason: 'aborted', ...(abortedBecause && { abortedBecause }) }) as const;
+
+  it('the headline is not "Draw"', () => {
+    expect(resultHeadline(aborted('engine_failure'), 'white')).toBe('Game aborted');
+  });
+
+  it('live games say why; saved games keep the reason alone', () => {
+    expect(resultReason(aborted('engine_failure'), 'white')).toBe(
+      "The computer had a problem, so this game won't count.",
+    );
+    expect(resultReason(aborted('no_first_move'), 'black')).toBe(
+      "The opening move wasn't played in time, so this game won't count.",
+    );
+    expect(resultReason(aborted(), 'white')).toBe("This game won't count.");
+  });
+});

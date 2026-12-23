@@ -1,11 +1,26 @@
 /** TanStack Query keys for game data, in one place (so invalidating is never guesswork). */
-import type { ResultFilter } from '../model/pastGame.ts';
+import type { OpponentFilter, ResultFilter, StatsOpponent } from '../model/pastGame.ts';
 
 export const gameKeys = {
   all: ['games'] as const,
   current: () => [...gameKeys.all, 'current'] as const,
-  pastList: (filter: { result: ResultFilter; page: number }) =>
-    [...gameKeys.all, 'past', 'list', filter] as const,
+  pastList: (filter: { result: ResultFilter; page: number; opponent?: OpponentFilter }) =>
+    [
+      ...gameKeys.all,
+      'past',
+      'list',
+      { result: filter.result, opponent: filter.opponent ?? 'all', page: filter.page },
+    ] as const,
   past: (gameId: string) => [...gameKeys.all, 'past', gameId] as const,
-  stats: () => [...gameKeys.all, 'stats'] as const,
+  /** Every record (people and computer): `stats()` as a prefix matches both. */
+  stats: (opponent?: StatsOpponent) =>
+    opponent
+      ? ([...gameKeys.all, 'stats', opponent] as const)
+      : ([...gameKeys.all, 'stats'] as const),
+};
+
+/** TanStack Query keys for the computer opponent (#58). */
+export const botKeys = {
+  all: ['bots'] as const,
+  catalog: () => [...botKeys.all, 'catalog'] as const,
 };

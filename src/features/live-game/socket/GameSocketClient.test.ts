@@ -289,7 +289,8 @@ describe('sending and closing', () => {
     expect(client.send({ type: 'offer_draw' })).toBe('not-connected');
     accept();
     expect(client.send({ type: 'move', from: 'e2', to: 'e4' })).toBe('sent');
-    expect(latest().sent).toEqual([{ type: 'move', from: 'e2', to: 'e4' }]);
+    expect(client.send({ type: 'takeback' })).toBe('sent');
+    expect(latest().sent).toEqual([{ type: 'move', from: 'e2', to: 'e4' }, { type: 'takeback' }]);
   });
 
   it('close(): the connection closes, visibility is no longer watched, nothing more happens', async () => {
