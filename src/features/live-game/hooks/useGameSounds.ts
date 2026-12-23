@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { feedback } from '../../shared/lib/feedback.ts';
-import { type Color, type GameView } from '../../entities/game/index.ts';
+import { feedback } from '../../../shared/lib/feedback.ts';
+import { type Color, type GameView } from '../../../entities/game/index.ts';
 
 /**
  * Sound and vibration (feedback.ts, #73) for each change from the server: a move, a capture, a check, the opponent

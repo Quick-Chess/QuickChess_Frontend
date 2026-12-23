@@ -6,9 +6,9 @@
 import { act, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient } from '../shared/api/index.ts';
-import { ApiError } from '../shared/api/ApiError.ts';
-import { getUpgradeRequired, resetUpgradeRequired } from '../shared/lib/upgradeRequired.ts';
+import { apiClient } from '../../../shared/api/index.ts';
+import { ApiError } from '../../../shared/api/ApiError.ts';
+import { getUpgradeRequired, resetUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
 import { useGameSocket } from './useGameSocket.ts';
 
 class FakeWebSocket {

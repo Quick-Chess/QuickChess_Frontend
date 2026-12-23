@@ -13,13 +13,13 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { LiveGame } from '../game/live/LiveGame.tsx';
-import type { GameSnapshot } from '../game/useGameSocket.ts';
-import { useSession, signOutReasonOf } from '../features/auth/index.ts';
-import { gamesApi, joinedGameFrom, type GameWithColor } from '../entities/game/index.ts';
-import { ApiError, isSessionRejected } from '../shared/api/index.ts';
-import { messageForCode, toUserMessage } from '../shared/lib/errors.ts';
-import { Alert, Spinner } from '../shared/ui/index.ts';
+import { LiveGame } from './LiveGame.tsx';
+import type { GameSnapshot } from '../socket/useGameSocket.ts';
+import { useSession, signOutReasonOf } from '../../auth/index.ts';
+import { gamesApi, joinedGameFrom, type GameWithColor } from '../../../entities/game/index.ts';
+import { ApiError, isSessionRejected } from '../../../shared/api/index.ts';
+import { messageForCode, toUserMessage } from '../../../shared/lib/errors.ts';
+import { Alert, Spinner } from '../../../shared/ui/index.ts';
 
 type Load =
   | { state: 'loading' }

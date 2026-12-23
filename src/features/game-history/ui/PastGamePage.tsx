@@ -9,8 +9,6 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import { formatClock } from '../../../game/clock.ts';
-import { GameBoard } from '../../../game/GameBoard.tsx';
 import {
   gameKeys,
   gamesApi,
@@ -21,6 +19,8 @@ import {
   MoveReplay,
   clocksAt,
   useReplay,
+  formatClock,
+  GameBoard,
 } from '../../../entities/game/index.ts';
 import { type Player } from '../../../entities/player/index.ts';
 import { ApiError } from '../../../shared/api/index.ts';

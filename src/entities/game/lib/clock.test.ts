@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sampleGame } from '../test/helpers.tsx';
+import { sampleGame } from '../../../test/helpers.tsx';
 import {
   clockMsLeft,
   clockUrgency,

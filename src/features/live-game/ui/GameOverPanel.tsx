@@ -5,8 +5,8 @@ import {
   type GameResult,
   resultHeadline,
   resultReason,
-} from '../../entities/game/index.ts';
-import { Button, buttonClassName } from '../../shared/ui/index.ts';
+} from '../../../entities/game/index.ts';
+import { Button, buttonClassName } from '../../../shared/ui/index.ts';
 
 /** Shown over the board when the game ends; "View board" closes it to see the final position. */
 export function GameOverPanel(props: {

@@ -131,7 +131,7 @@ describe('useGameSocket', () => {
 
   it('4426 (app too old, #76): stops for good and reports the minimum version', async () => {
     const { getUpgradeRequired, resetUpgradeRequired } =
-      await import('../shared/lib/upgradeRequired.ts');
+      await import('../../../shared/lib/upgradeRequired.ts');
     resetUpgradeRequired();
     vi.stubGlobal('WebSocket', FakeWebSocket);
     render(<ActionProbe />);

@@ -1,6 +1,5 @@
-import { clockUrgency, formatClock } from '../clock.ts';
-import { type Color } from '../../entities/game/index.ts';
-import { type Player } from '../../entities/player/index.ts';
+import { type Color, clockUrgency, formatClock } from '../../../entities/game/index.ts';
+import { type Player } from '../../../entities/player/index.ts';
 
 /** One player's name, presence dot and clock, above or below the board. */
 

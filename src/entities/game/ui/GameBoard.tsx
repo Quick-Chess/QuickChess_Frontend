@@ -7,8 +7,8 @@
 import { Chess, type Square as ChessSquare } from 'chess.js';
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Chessboard, type PieceDropHandlerArgs, type SquareHandlerArgs } from 'react-chessboard';
-import { type Color, type PromotionPiece } from '../entities/game/index.ts';
-import { Button } from '../shared/ui/index.ts';
+import { type Color, type PromotionPiece } from '../model/game.ts';
+import { Button } from '../../../shared/ui/index.ts';
 import { usePieceLabels } from './pieceLabels.ts';
 
 interface GameBoardProps {

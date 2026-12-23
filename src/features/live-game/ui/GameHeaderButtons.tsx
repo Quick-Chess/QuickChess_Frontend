@@ -1,9 +1,9 @@
 /** The small controls next to the game's title: copy link, sound on/off, connection state. */
 import { useState } from 'react';
-import { canVibrate, vibrationSetting } from '../../shared/lib/feedback.ts';
-import { setMuted, useMuted } from '../../shared/lib/sounds.ts';
-import type { ConnectionStatus } from '../useGameSocket.ts';
-import { Badge, Button, Input, Spinner } from '../../shared/ui/index.ts';
+import { canVibrate, vibrationSetting } from '../../../shared/lib/feedback.ts';
+import { setMuted, useMuted } from '../../../shared/lib/sounds.ts';
+import type { ConnectionStatus } from '../socket/useGameSocket.ts';
+import { Badge, Button, Input, Spinner } from '../../../shared/ui/index.ts';
 
 export function SoundToggle() {
   const muted = useMuted();
