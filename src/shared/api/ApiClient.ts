@@ -18,7 +18,7 @@
  * Framework-agnostic: no React. One instance for the app: shared/api/instance.ts.
  */
 import { z } from 'zod';
-import { ApiError, NETWORK_ERROR_MESSAGE } from './ApiError.ts';
+import { ApiError, NETWORK_ERROR_MESSAGE, parseRetryAfter } from './ApiError.ts';
 import { readUpgradeDetails, type UpgradeRequired } from '../lib/upgradeRequired.ts';
 
 type Method = 'GET' | 'POST' | 'DELETE';
@@ -187,7 +187,10 @@ export class ApiClient {
         }
       }
     }
-    throw new ApiError(res.status, error.code, error.message, fieldErrors);
+    throw new ApiError(res.status, error.code, error.message, fieldErrors, {
+      details: error.details,
+      retryAfterSeconds: parseRetryAfter(res.headers.get('Retry-After')),
+    });
   }
 }
 

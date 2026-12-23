@@ -1,7 +1,7 @@
 /** Small shared pieces (#117): query keys, result sentences, the upgrade notice, the platform. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resultReason } from '../../entities/game/index.ts';
-import { gameKeys } from '../../entities/game/api/queryKeys.ts';
+import { botKeys, gameKeys } from '../../entities/game/api/queryKeys.ts';
 import {
   getUpgradeRequired,
   readUpgradeDetails,
@@ -29,10 +29,23 @@ describe('query keys', () => {
       'games',
       'past',
       'list',
-      { result: 'win', page: 2 },
+      { result: 'win', opponent: 'all', page: 2 },
+    ]);
+    expect(gameKeys.pastList({ result: 'all', page: 1, opponent: 'bot' })).toEqual([
+      'games',
+      'past',
+      'list',
+      { result: 'all', opponent: 'bot', page: 1 },
     ]);
     expect(gameKeys.past('AbCd2345')).toEqual(['games', 'past', 'AbCd2345']);
     expect(gameKeys.stats()).toEqual(['games', 'stats']);
+    // Two records (#58); stats() is their common prefix.
+    expect(gameKeys.stats('human')).toEqual(['games', 'stats', 'human']);
+    expect(gameKeys.stats('bot')).toEqual(['games', 'stats', 'bot']);
+  });
+
+  it('the bot catalogue has its own key (not invalidated with games)', () => {
+    expect(botKeys.catalog()).toEqual(['bots', 'catalog']);
   });
 });
 

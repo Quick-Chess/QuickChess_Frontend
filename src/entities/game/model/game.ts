@@ -28,13 +28,20 @@ export const gameEndReasonSchema = z.enum([
   'threefold_repetition',
   'fifty_move_rule',
   'draw_agreed',
+  /**
+   * Bot games only (#61): no result, not counted. The computer failed twice in a row, or the
+   * opening move wasn't played within 60 s.
+   */
+  'aborted',
 ]);
 export type GameEndReason = z.infer<typeof gameEndReasonSchema>;
 
 export const gameResultSchema = z.object({
-  /** null = a draw (see `reason`). */
+  /** null = a draw (see `reason`), or no result ('aborted'). */
   winner: colorSchema.nullable(),
   reason: gameEndReasonSchema,
+  /** Only with 'aborted', in live games: why (past games keep the reason alone). */
+  abortedBecause: z.enum(['engine_failure', 'no_first_move']).optional(),
 });
 export type GameResult = z.infer<typeof gameResultSchema>;
 
@@ -86,6 +93,42 @@ export const rematchStateSchema = z.object({
 });
 export type RematchState = z.infer<typeof rematchStateSchema>;
 
+/** The bot in a game: its side, display name and strength. Never engine output. */
+export const botViewSchema = z.object({
+  color: colorSchema,
+  /** A display label, e.g. "Stockfish · Level 5" (also the bot side's player name). */
+  name: z.string(),
+  /** 1–8, or null for a custom Elo. */
+  level: z.number().int().nullable(),
+  /** The approximate Elo; null for full strength. */
+  elo: z.number().int().nullable(),
+});
+export type BotView = z.infer<typeof botViewSchema>;
+
+/**
+ * Every game has a real player: you. The bot (at most one, `bot`) plays the other side, never
+ * yours, so a game can't be computer against computer. Checked on every answer that says your
+ * side; one that breaks it is reported like any other wrong answer, never shown.
+ */
+export function hasOneRealPlayer(value: { bot: BotView | null; yourColor: Color }): boolean {
+  return value.bot === null || value.bot.color !== value.yourColor;
+}
+
+/** The issue a broken rule reports. */
+export const ONE_REAL_PLAYER = {
+  message: 'The computer plays your side: a game needs one real player',
+  path: ['bot'],
+};
+
+/**
+ * On every game (#58): the bot (null in a game between two people) and the takebacks used.
+ * Defaults keep the app working against a server from before bot games.
+ */
+export const botFields = {
+  bot: botViewSchema.nullable().default(null),
+  takebacks: z.number().int().default(0),
+};
+
 export const gameViewSchema = z.object({
   gameId: z.string(),
   status: gameStatusSchema,
@@ -108,6 +151,9 @@ export const gameViewSchema = z.object({
   rematch: rematchStateSchema,
   /** The game this one is a rematch of; null if it isn't one. */
   rematchOf: z.string().nullable(),
+  ...botFields,
+  /** Takebacks (or hints) were used: this game won't count in the record (#94). */
+  assisted: z.boolean().default(false),
   createdAt: isoDateSchema,
   startedAt: isoDateSchema.nullable(),
   endedAt: isoDateSchema.nullable(),
@@ -115,17 +161,22 @@ export const gameViewSchema = z.object({
 export type GameView = z.infer<typeof gameViewSchema>;
 
 /** POST /games and POST /games/:id/join also say which side the caller plays. */
-export const gameWithColorSchema = gameViewSchema.extend({ yourColor: colorSchema });
+export const gameWithColorSchema = gameViewSchema
+  .extend({ yourColor: colorSchema })
+  .refine(hasOneRealPlayer, ONE_REAL_PLAYER);
 export type GameWithColor = z.infer<typeof gameWithColorSchema>;
 
 /** GET /me/games: your games waiting for an opponent or in progress, newest first. */
-export const gameSummarySchema = z.object({
-  gameId: z.string(),
-  status: gameStatusSchema,
-  yourColor: colorSchema,
-  /** null while nobody has joined. */
-  opponent: playerSchema.nullable(),
-  movesPlayed: z.number().int(),
-  createdAt: isoDateSchema,
-});
+export const gameSummarySchema = z
+  .object({
+    gameId: z.string(),
+    status: gameStatusSchema,
+    yourColor: colorSchema,
+    /** null while nobody has joined. */
+    opponent: playerSchema.nullable(),
+    movesPlayed: z.number().int(),
+    ...botFields,
+    createdAt: isoDateSchema,
+  })
+  .refine(hasOneRealPlayer, ONE_REAL_PLAYER);
 export type GameSummary = z.infer<typeof gameSummarySchema>;

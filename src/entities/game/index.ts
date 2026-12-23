@@ -6,10 +6,12 @@
 export * from './model/game.ts';
 export * from './model/pastGame.ts';
 export * from './model/socket.ts';
+export * from './model/bot.ts';
 export { joinedGameFrom, joinedGameState, type JoinedGameState } from './model/joinedGame.ts';
 export { GAME_ID_PATTERN, extractGameId, isGameId } from './model/gameId.ts';
 export { gamesApi } from './api/gamesApi.ts';
-export { gameKeys } from './api/queryKeys.ts';
+export { botKeys, gameKeys } from './api/queryKeys.ts';
+export { botsApi } from './api/botsApi.ts';
 export { clocksAt, positionsOf, useReplay } from './lib/replay.ts';
 export { describeMove, describeMoves } from './lib/moveText.ts';
 export {

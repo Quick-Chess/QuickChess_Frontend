@@ -4,7 +4,14 @@
  */
 import { z } from 'zod';
 import { playerSchema } from '../../player/model/player.ts';
-import { colorSchema, gameViewSchema, promotionPieceSchema, squareSchema } from './game.ts';
+import {
+  colorSchema,
+  gameViewSchema,
+  hasOneRealPlayer,
+  ONE_REAL_PLAYER,
+  promotionPieceSchema,
+  squareSchema,
+} from './game.ts';
 
 /** Every action is on the connection's game (the id is in the URL), so none carries a game id. */
 export const clientMessageSchema = z.discriminatedUnion('type', [
@@ -21,12 +28,19 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('offer_rematch') }),
   z.object({ type: z.literal('accept_rematch') }),
   z.object({ type: z.literal('decline_rematch') }),
+  /** Bot games only (#94): on your turn, take back the bot's last move and yours. */
+  z.object({ type: z.literal('takeback') }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('authenticated'), player: playerSchema }),
-  z.object({ type: z.literal('game_state'), game: gameViewSchema, yourColor: colorSchema }),
+  z
+    .object({ type: z.literal('game_state'), game: gameViewSchema, yourColor: colorSchema })
+    .refine((m) => hasOneRealPlayer({ bot: m.game.bot, yourColor: m.yourColor }), {
+      ...ONE_REAL_PLAYER,
+      path: ['game', 'bot'],
+    }),
   z.object({ type: z.literal('opponent_presence'), connected: z.boolean() }),
   z.object({
     type: z.literal('error'),

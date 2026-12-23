@@ -36,6 +36,13 @@ export function resultReason(result: GameResult | null, yourColor: Color): strin
       return '50 moves without a capture or a pawn move.';
     case 'draw_agreed':
       return 'Both players agreed.';
+    case 'aborted':
+      // A bot game with no result (#61). Live games say why; saved ones keep the reason alone.
+      if (result.abortedBecause === 'engine_failure')
+        return "The computer had a problem, so this game won't count.";
+      if (result.abortedBecause === 'no_first_move')
+        return "The opening move wasn't played in time, so this game won't count.";
+      return "This game won't count.";
   }
 }
 
@@ -62,6 +69,7 @@ export function statusText(game: GameView, yourColor: Color): string {
 
 /** Headline of the game-over panel: "You won", "You lost", "Draw", … */
 export function resultHeadline(result: GameResult, yourColor: Color): string {
+  if (result.reason === 'aborted') return 'Game aborted';
   if (result.winner === null) return 'Draw';
   return result.winner === yourColor ? 'You won' : 'You lost';
 }

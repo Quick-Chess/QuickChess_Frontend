@@ -204,6 +204,7 @@ describe('messages and actions', () => {
       probe.socket!.offerRematch();
       probe.socket!.acceptRematch();
       probe.socket!.declineRematch();
+      probe.socket!.takeback();
     });
     expect(latest().sent).toEqual([
       { type: 'move', from: 'e2', to: 'e4' },
@@ -215,6 +216,7 @@ describe('messages and actions', () => {
       { type: 'offer_rematch' },
       { type: 'accept_rematch' },
       { type: 'decline_rematch' },
+      { type: 'takeback' },
     ]);
   });
 

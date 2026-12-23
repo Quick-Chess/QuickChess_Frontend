@@ -1272,3 +1272,25 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   on page open). The browser's own "Leave site?" prompt on reload or closing the tab is left out
   for now: it would also ask on every reload during a game (a normal way to reconnect), and
   Playwright dismisses it, which would cancel the end-to-end reload test. To decide separately.
+
+## Step F53 — Bot games: models, calls, queries and messages (GitHub issue #58, part of #9)
+
+- **Built against what the backend has now** (backend #62, #94): the catalogue, starting a game,
+  takebacks, the `bot`, `takebacks`, `assisted` and `hintsUsed` fields, `aborted`, and the
+  opponent filters. Characters (backend #141) and hints (backend #142) are not in the API yet, so
+  their models wait for those issues.
+- **Every bot game is 10+0 for now** (`BOT_TIME_CONTROL`): the app sends it on every start and
+  offers no choice. The server accepts only 10+0 too.
+- **One real player:** a game can't be computer against computer. Every answer that says your
+  side (join, start, `game_state`, lobby lines, past games) is refused when the bot plays your
+  side, and reported like any other wrong answer (`INVALID_RESPONSE`). The server enforces the
+  same rule on its side.
+- **New fields have defaults** (`bot: null`, `takebacks: 0`, `assisted: false`, `hintsUsed: 0`):
+  the app keeps working against a server from before bot games, and a game between two people
+  looks the same as before. _Alternative:_ required fields (stricter, but an older server would
+  break every game screen).
+- **`ApiError` keeps `details` and `Retry-After`:** `BOT_GAME_LIMIT` needs the game to continue,
+  and `BOT_BUSY` the wait. `details` stays unchecked in `ApiError` and is read with a schema
+  where it's used (`botGameInProgress`).
+- **The record** on Past games is against people (`stats('human')`, as before); the record
+  against the computer comes with the history screens.

@@ -22,12 +22,21 @@ const TEXTS: Record<ErrorContext, Record<string, string>> = {
     GAME_NOT_FOUND: 'No live game with this ID.',
     GAME_FULL: 'This game already has two players.',
     INVALID_RESPONSE: GENERIC_ERROR,
+    // Games against the computer (#58). BOT_BUSY adds the wait when the server gives one.
+    BOT_BUSY: 'The computer is busy with other games. Try again in a moment.',
+    BOT_UNAVAILABLE: "Games against the computer aren't available right now.",
+    BOT_GAME_LIMIT: "You're already playing the computer. Finish that game first.",
   },
   action: {
     NOT_YOUR_TURN: "It's your opponent's turn.",
     GAME_OVER: 'The game is over.',
     GAME_NOT_ACTIVE: 'The game has not started yet: waiting for an opponent.',
     GAME_NOT_FOUND: 'This game is no longer live (the rematch time is over).',
+    // Bot games (#58, backend #94).
+    TAKEBACK_NOT_AVAILABLE: 'There is no move of yours to take back.',
+    TAKEBACK_TOO_SOON: 'One takeback per second. Try again.',
+    NOT_A_BOT_GAME: 'Takebacks are only for games against the computer.',
+    NOT_ALLOWED_IN_BOT_GAME: 'Not in a game against the computer: use Play again instead.',
   },
 };
 
@@ -68,6 +77,9 @@ export function toUserMessage(error: unknown, options: ToUserMessageOptions = {}
   if (preferFieldError && error instanceof ApiError) {
     const firstField = Object.values(error.fieldErrors)[0];
     if (firstField) return firstField;
+  }
+  if (error instanceof ApiError && error.code === 'BOT_BUSY' && error.retryAfterSeconds) {
+    return `The computer is busy with other games. Try again in ${error.retryAfterSeconds} s.`;
   }
   return TEXTS[context][error.code] ?? error.message;
 }

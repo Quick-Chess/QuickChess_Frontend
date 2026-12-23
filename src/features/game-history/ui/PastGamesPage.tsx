@@ -143,7 +143,7 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
               to={`/past-games/${game.gameId}`}
               className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-stone-800"
             >
-              <Badge tone={OUTCOME_TONE[game.outcome]} className="w-12 text-center uppercase">
+              <Badge tone={OUTCOME_TONE[game.outcome]} className="min-w-12 text-center uppercase">
                 {OUTCOME_LABEL[game.outcome]}
               </Badge>
               <span className="text-xl leading-none">{game.yourColor === 'white' ? '♔' : '♚'}</span>
@@ -169,8 +169,14 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
   );
 }
 
-const OUTCOME_LABEL = { win: 'Won', loss: 'Lost', draw: 'Draw' } as const;
-const OUTCOME_TONE = { win: 'success', loss: 'danger', draw: 'neutral' } as const;
+// 'aborted': a bot game with no result (#61); it doesn't count.
+const OUTCOME_LABEL = { win: 'Won', loss: 'Lost', draw: 'Draw', aborted: 'Aborted' } as const;
+const OUTCOME_TONE = {
+  win: 'success',
+  loss: 'danger',
+  draw: 'neutral',
+  aborted: 'neutral',
+} as const;
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {

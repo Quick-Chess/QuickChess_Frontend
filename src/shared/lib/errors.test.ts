@@ -49,3 +49,27 @@ describe('messageForCode', () => {
     expect(messageForCode('SOMETHING_ELSE', 'request', 'x')).toBe('x');
   });
 });
+
+describe('games against the computer (#58)', () => {
+  it.each([
+    ['BOT_UNAVAILABLE', "Games against the computer aren't available right now."],
+    ['BOT_GAME_LIMIT', "You're already playing the computer. Finish that game first."],
+    ['BOT_BUSY', 'The computer is busy with other games. Try again in a moment.'],
+  ])('starting one: %s', (code, text) => {
+    expect(toUserMessage(new ApiError(503, code, 'server text'))).toBe(text);
+  });
+
+  it('BOT_BUSY says how long to wait when the server sends Retry-After', () => {
+    const busy = new ApiError(503, 'BOT_BUSY', 'server text', {}, { retryAfterSeconds: 30 });
+    expect(toUserMessage(busy)).toBe('The computer is busy with other games. Try again in 30 s.');
+  });
+
+  it.each([
+    ['TAKEBACK_NOT_AVAILABLE', 'There is no move of yours to take back.'],
+    ['TAKEBACK_TOO_SOON', 'One takeback per second. Try again.'],
+    ['NOT_A_BOT_GAME', 'Takebacks are only for games against the computer.'],
+    ['NOT_ALLOWED_IN_BOT_GAME', 'Not in a game against the computer: use Play again instead.'],
+  ])('in the game: %s', (code, text) => {
+    expect(toUserMessage({ code, message: 'server text' }, { context: 'action' })).toBe(text);
+  });
+});

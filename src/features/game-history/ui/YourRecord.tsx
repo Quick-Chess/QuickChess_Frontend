@@ -10,8 +10,8 @@ import { cardClassName } from '../../../shared/ui/index.ts';
 export function YourRecord() {
   // A convenience: if it fails, nothing is shown and the page works the same.
   const { data: record } = useQuery({
-    queryKey: gameKeys.stats(),
-    queryFn: () => gamesApi.stats(),
+    queryKey: gameKeys.stats('human'),
+    queryFn: () => gamesApi.stats('human'),
     staleTime: 0, // asked again each time the page opens: a game may have just ended
   });
 

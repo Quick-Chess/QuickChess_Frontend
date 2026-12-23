@@ -55,6 +55,8 @@ export interface GameSocket {
   offerRematch(): void;
   acceptRematch(): void;
   declineRematch(): void;
+  /** Bot games only (#94): on your turn, take back the bot's last move and yours. */
+  takeback(): void;
 }
 
 export function useGameSocket(options: {
@@ -144,5 +146,6 @@ export function useGameSocket(options: {
     offerRematch: () => send({ type: 'offer_rematch' }),
     acceptRematch: () => send({ type: 'accept_rematch' }),
     declineRematch: () => send({ type: 'decline_rematch' }),
+    takeback: () => send({ type: 'takeback' }),
   };
 }

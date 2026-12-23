@@ -17,8 +17,10 @@ import {
   playerStatsSchema,
   type PastGame,
   type PastGamesPage,
+  type OpponentFilter,
   type PlayerStats,
   type ResultFilter,
+  type StatsOpponent,
 } from '../model/pastGame.ts';
 
 const id = (gameId: string) => encodeURIComponent(gameId);
@@ -50,9 +52,20 @@ export const gamesApi = {
     return apiClient.get('/me/games', { schema: z.array(gameSummarySchema) });
   },
 
-  /** One page of your finished games (accounts only), newest first. */
-  pastGames(options: { result: ResultFilter; page: number }): Promise<PastGamesPage> {
-    const query = new URLSearchParams({ result: options.result, page: String(options.page) });
+  /**
+   * One page of your finished games (accounts only), newest first. `opponent`: everyone
+   * (default), people, or the computer.
+   */
+  pastGames(options: {
+    result: ResultFilter;
+    page: number;
+    opponent?: OpponentFilter;
+  }): Promise<PastGamesPage> {
+    const query = new URLSearchParams({
+      result: options.result,
+      opponent: options.opponent ?? 'all',
+      page: String(options.page),
+    });
     return apiClient.get(`/me/past-games?${query.toString()}`, { schema: pastGamesPageSchema });
   },
 
@@ -61,8 +74,11 @@ export const gamesApi = {
     return apiClient.get(`/me/past-games/${id(gameId)}`, { schema: pastGameSchema });
   },
 
-  /** Your wins / losses / draws over your saved games. */
-  stats(): Promise<PlayerStats> {
-    return apiClient.get('/me/stats', { schema: playerStatsSchema });
+  /**
+   * Your wins / losses / draws over your saved games, against people (default) or the computer.
+   * Aborted and assisted games don't count.
+   */
+  stats(opponent: StatsOpponent = 'human'): Promise<PlayerStats> {
+    return apiClient.get(`/me/stats?opponent=${opponent}`, { schema: playerStatsSchema });
   },
 };
