@@ -1,17 +1,15 @@
 /**
  * Keeps track of who is using the app.
  *
- * The login tokens live in httpOnly cookies that the backend sets on login and signup, and
- * the ApiClient (shared/api) renews. Page code never sees them (so an XSS bug cannot steal them); the browser
- * sends them with every backend call. All tabs share them, so the whole browser is one player:
- * a login lasts until 7 days without use.
+ * The session is better-auth's httpOnly cookie, set by sign-in and sign-up
+ * (Quick-Chess/QuickChess_Backend#131). Page code never sees it (so an XSS bug cannot steal it);
+ * the browser sends it with every backend call. All tabs share it, so the whole browser is one
+ * player: a session lasts until 7 days without use (the backend renews it as it is used). The
+ * Android app uses the same cookies (#136).
  *
- * When the page opens, GET /me (the TanStack Query `authKeys.me` query) says who the cookies belong to. A 401 (no cookies, or an
- * expired/unknown one) means "nobody"; no answer at all (server down) means "unreachable",
- * and the page offers to try again rather than showing the login screen.
- *
- * The Android app has no cookies (GitHub issue #72): the ApiClient keeps tokens instead, and
- * GET /me at start renews from the refresh token in secure storage. Nothing here changes.
+ * When the page opens, GET /me (the TanStack Query `authKeys.me` query) says who the cookie
+ * belongs to. A 401 (no cookie, or an ended one) means "nobody"; no answer at all (server down)
+ * means "unreachable", and the page offers to try again rather than showing the login screen.
  *
  * A 401 from any later query or mutation is reported through shared/api/sessionEvents.ts and
  * also means "nobody" (RequireSession then shows the login screen).

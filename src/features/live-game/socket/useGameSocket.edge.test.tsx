@@ -1,13 +1,12 @@
 /**
- * The game connection's rarer paths (#117): an expired session renewed (or refused, or offline),
+ * The game connection's rarer paths (#117): the session ended (4409, with or without "signed in
+ * on another device"),
  * the app too old without a version, opponent presence and server errors, every action's
  * message, and actions while reconnecting.
  */
 import { act, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient } from '../../../shared/api/index.ts';
-import { ApiError } from '../../../shared/api/ApiError.ts';
 import { getUpgradeRequired, resetUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
 import { useGameSocket } from './useGameSocket.ts';
 
@@ -84,76 +83,30 @@ afterEach(() => {
 const text = (id: string) => screen.getByTestId(id).textContent;
 const settle = () => act(async () => {});
 
-describe('an expired session (4409)', () => {
-  it('renews the session, then reconnects', async () => {
-    vi.useFakeTimers();
-    const renew = vi.spyOn(apiClient, 'renewSession').mockResolvedValue(undefined as never);
-    render(<Probe />);
-    act(() => latest().drop(4409));
-    expect(text('status')).toBe('reconnecting');
-    await settle();
-    expect(renew).toHaveBeenCalledTimes(1);
-    await act(async () => vi.advanceTimersByTimeAsync(30_000));
-    expect(FakeWebSocket.all).toHaveLength(2);
-  });
+describe('the session ended (4409): back to the login screen, no reconnect', () => {
+  it.each([['Signed out'], ['Session ended'], ['Account suspended']])(
+    '4409 "%s" → onAuthFailed() without a reason',
+    async (why) => {
+      vi.useFakeTimers();
+      render(<Probe />);
+      act(() => latest().drop(4409, why));
+      await settle();
 
-  it('the renewal refused (logged out elsewhere) → onAuthFailed', async () => {
-    vi.spyOn(apiClient, 'renewSession').mockRejectedValue(
-      new ApiError(401, 'INVALID_TOKEN', 'Log in'),
-    );
-    render(<Probe />);
-    act(() => latest().drop(4409));
-    await settle();
-    expect(onAuthFailed).toHaveBeenCalledTimes(1);
-  });
+      expect(onAuthFailed).toHaveBeenCalledExactlyOnceWith(undefined);
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      expect(FakeWebSocket.all).toHaveLength(1);
+    },
+  );
 
-  it('the server unreachable during renewal → keeps trying', async () => {
+  it('4409 "Signed in on another device" (backend #163) → onAuthFailed(\'signed-in-elsewhere\')', async () => {
     vi.useFakeTimers();
-    vi.spyOn(apiClient, 'renewSession').mockRejectedValue(
-      new ApiError(0, 'NETWORK_ERROR', 'offline'),
-    );
-    render(<Probe />);
-    act(() => latest().drop(4409));
-    await settle();
-    expect(onAuthFailed).not.toHaveBeenCalled();
-    await act(async () => vi.advanceTimersByTimeAsync(30_000));
-    expect(FakeWebSocket.all.length).toBeGreaterThan(1);
-  });
-});
-
-describe('signed in on another device (one device per account, backend #163)', () => {
-  it('4409 "Signed in on another device" → onAuthFailed(\'signed-in-elsewhere\'), no renewal, no retry', async () => {
-    vi.useFakeTimers();
-    const renew = vi.spyOn(apiClient, 'renewSession');
     render(<Probe />);
     act(() => latest().drop(4409, 'Signed in on another device'));
     await settle();
 
-    expect(onAuthFailed).toHaveBeenCalledWith('signed-in-elsewhere');
-    expect(renew).not.toHaveBeenCalled();
+    expect(onAuthFailed).toHaveBeenCalledExactlyOnceWith('signed-in-elsewhere');
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
     expect(FakeWebSocket.all).toHaveLength(1);
-  });
-
-  it('a renewal refused with SIGNED_IN_ELSEWHERE says so too', async () => {
-    vi.spyOn(apiClient, 'renewSession').mockRejectedValue(
-      new ApiError(401, 'SIGNED_IN_ELSEWHERE', 'Signed in on another device'),
-    );
-    render(<Probe />);
-    act(() => latest().drop(4409, 'Signed out'));
-    await settle();
-
-    expect(onAuthFailed).toHaveBeenCalledWith('signed-in-elsewhere');
-  });
-
-  it('other 4409 reasons (signed out, expired) still renew first', async () => {
-    const renew = vi.spyOn(apiClient, 'renewSession').mockResolvedValue(undefined as never);
-    render(<Probe />);
-    act(() => latest().drop(4409, 'Session expired'));
-    await settle();
-
-    expect(renew).toHaveBeenCalledTimes(1);
-    expect(onAuthFailed).not.toHaveBeenCalled();
   });
 });
 

@@ -69,17 +69,17 @@ Priority: **P0** must have for launch quality, **P1** should have, **P2** nice t
 
 ### 6.1 Accounts and sessions
 
-| ID   | Requirement                                                                   | Priority | Status |
-| ---- | ----------------------------------------------------------------------------- | -------- | ------ |
-| AC-1 | Sign up with unique username and email; password 8–72 characters              | P0       | ✅     |
-| AC-2 | Log in with username or email; same error for unknown user and wrong password | P0       | ✅     |
-| AC-3 | Sessions in httpOnly cookies; silent renewal; 7 days idle logout              | P0       | ✅     |
-| AC-4 | Limit login and sign-up attempts (brute force)                                | P0       | ⬜     |
-| AC-5 | Ending a session also ends its live game connection                           | P0       | ⬜     |
-| AC-6 | Password reset by email                                                       | P1       | ⬜     |
-| AC-7 | Email verification                                                            | P1       | ⬜     |
-| AC-8 | Change password / email; log out everywhere                                   | P1       | ⬜     |
-| AC-9 | Delete account and export my data                                             | P1       | ⬜     |
+| ID   | Requirement                                                                     | Priority | Status |
+| ---- | ------------------------------------------------------------------------------- | -------- | ------ |
+| AC-1 | Sign up with unique username and email; password 8–72 characters                | P0       | ✅     |
+| AC-2 | Log in with username or email; same error for unknown user and wrong password   | P0       | ✅     |
+| AC-3 | Sessions in httpOnly cookies, renewed by the server as used; 7 days idle logout | P0       | ✅     |
+| AC-4 | Limit login and sign-up attempts (brute force)                                  | P0       | ⬜     |
+| AC-5 | Ending a session also ends its live game connection                             | P0       | ⬜     |
+| AC-6 | Password reset by email                                                         | P1       | ⬜     |
+| AC-7 | Email verification                                                              | P1       | ⬜     |
+| AC-8 | Change password / email; log out everywhere                                     | P1       | ⬜     |
+| AC-9 | Delete account and export my data                                               | P1       | ⬜     |
 
 ### 6.2 Creating and joining games
 

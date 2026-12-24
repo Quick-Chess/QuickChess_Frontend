@@ -1,6 +1,7 @@
 /**
  * Under the board of a finished game: the move strip and the step buttons. Used by the
- * replay of a past game and by a finished live game after "View board".
+ * replay of a past game (also where "View board" goes) and by a finished game against the
+ * computer after "Review".
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { describeMoves } from '../lib/moveText.ts';

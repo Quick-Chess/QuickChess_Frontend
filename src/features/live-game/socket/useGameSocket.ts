@@ -14,7 +14,7 @@ import {
   type GameView,
   type PromotionPiece,
 } from '../../../entities/game/index.ts';
-import { apiClient, socketUrl } from '../../../shared/api/index.ts';
+import { socketUrl } from '../../../shared/api/index.ts';
 import { onAppActiveChange } from '../../../shared/native/index.ts';
 import type { SignOutReason } from '../../auth/index.ts';
 import { GameSocketClient, type ConnectionStatus } from './GameSocketClient.ts';
@@ -86,7 +86,6 @@ export function useGameSocket(options: {
   useEffect(() => {
     const client = new GameSocketClient({
       url: socketUrl(gameId),
-      renewSession: () => apiClient.renewSession(),
       isActive: () => activeRef.current,
       watchVisibility: onAppActiveChange,
     });

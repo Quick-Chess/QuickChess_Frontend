@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ALICE_USER,
+  authErrorBody,
   errorBody,
   fakeBackend,
   renderApp,
@@ -14,6 +15,12 @@ import {
   useFakeWebSocket,
   type SentRequest,
 } from '../../../test/helpers.tsx';
+
+/** better-auth's routes on the backend (Quick-Chess/QuickChess_Backend#131). */
+const SIGN_IN_USERNAME = '/api/auth/sign-in/username';
+const SIGN_IN_EMAIL = '/api/auth/sign-in/email';
+const SIGN_UP = '/api/auth/sign-up/email';
+const SIGN_OUT = '/api/auth/sign-out';
 
 /** Stands in for the browser's session cookie: set by logging in or signing up, cleared by logging out. */
 let loggedIn = false;
@@ -27,17 +34,20 @@ function signedUp() {
 /** The usual answers: login works for alice / "correct horse". */
 function backend(request: SentRequest) {
   const { method, path, body } = request;
-  if (method === 'POST' && path === '/auth/login') {
-    const { login, password } = body as { login: string; password: string };
-    if (login !== 'alice' || password !== 'correct horse') {
-      return { status: 401, body: errorBody('INVALID_CREDENTIALS', 'Invalid login or password') };
+  if (method === 'POST' && path === SIGN_IN_USERNAME) {
+    const { username, password } = body as { username: string; password: string };
+    if (username !== 'alice' || password !== 'correct horse') {
+      return {
+        status: 401,
+        body: authErrorBody('INVALID_USERNAME_OR_PASSWORD', 'Invalid username or password'),
+      };
     }
     loggedIn = true;
-    return { status: 200, body: { user: ALICE_USER } };
+    return { status: 200, body: { redirect: false, user: ALICE_USER } };
   }
-  if (method === 'POST' && path === '/auth/logout') {
+  if (method === 'POST' && path === SIGN_OUT) {
     loggedIn = false;
-    return { status: 204 };
+    return { status: 200, body: { success: true } };
   }
   if (path === '/me' && loggedIn) return { status: 200, body: { user: ALICE_USER } };
   if (path === '/me') return { status: 401, body: errorBody('INVALID_TOKEN', 'Invalid') };
@@ -62,7 +72,7 @@ describe('log in', () => {
 
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
-    expect(requests.find((r) => r.path === '/auth/login')?.withCookies).toBe(true);
+    expect(requests.find((r) => r.path === SIGN_IN_USERNAME)?.withCookies).toBe(true);
   });
 
   it("a wrong password → the server's message, still on the login screen", async () => {
@@ -74,7 +84,7 @@ describe('log in', () => {
     await user.type(screen.getByLabelText('Password'), 'wrong');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid login or password');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
   });
 
@@ -220,7 +230,7 @@ describe('pages that need a player', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-    expect(requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
+    expect(requests.some((r) => r.method === 'POST' && r.path === SIGN_OUT)).toBe(true);
 
     await user.type(screen.getByLabelText('Username or email'), 'alice');
     await user.type(screen.getByLabelText('Password'), 'correct horse');
@@ -242,16 +252,17 @@ describe('sign up', () => {
 
   it('success → the lobby, logged in', async () => {
     const requests = fakeBackend((request) =>
-      request.path === '/auth/signup' ? signedUp() : backend(request),
+      request.path === SIGN_UP ? signedUp() : backend(request),
     );
 
     await fillSignup();
 
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
-    expect(requests.find((r) => r.path === '/auth/signup')?.body).toEqual({
+    expect(requests.find((r) => r.path === SIGN_UP)?.body).toEqual({
       username: 'alice',
       email: 'alice@example.com',
       password: 'correct horse',
+      name: 'alice',
     });
   });
 
@@ -269,15 +280,15 @@ describe('sign up', () => {
     await fillSignup({ confirm: 'something else' });
 
     expect(await screen.findByText('The passwords do not match')).toBeInTheDocument();
-    expect(requests.some((r) => r.path === '/auth/signup')).toBe(false);
+    expect(requests.some((r) => r.path === SIGN_UP)).toBe(false);
   });
 
   it("the server's problems are shown next to the fields", async () => {
     fakeBackend((request) =>
-      request.path === '/auth/signup'
+      request.path === SIGN_UP
         ? {
             status: 400,
-            body: errorBody('VALIDATION_ERROR', 'Invalid', [
+            body: authErrorBody('VALIDATION_ERROR', 'Invalid', [
               { path: 'password', message: 'Password must be at least 8 characters' },
             ]),
           }
@@ -299,7 +310,7 @@ describe('sign up', () => {
     }
 
     const joinAnswers = (request: SentRequest) => {
-      if (request.path === '/auth/signup') return signedUp();
+      if (request.path === SIGN_UP) return signedUp();
       if (request.path === '/games/AbCd2345/join') {
         return { status: 200, body: { ...sampleGame(), yourColor: 'black' } };
       }
@@ -327,8 +338,14 @@ describe('sign up', () => {
 
   it('a taken username → shown under the username', async () => {
     fakeBackend((request) =>
-      request.path === '/auth/signup'
-        ? { status: 409, body: errorBody('USERNAME_TAKEN', 'Username already taken') }
+      request.path === SIGN_UP
+        ? {
+            status: 400,
+            body: authErrorBody(
+              'USERNAME_IS_ALREADY_TAKEN',
+              'Username is already taken. Please try another.',
+            ),
+          }
         : backend(request),
     );
 
@@ -337,6 +354,61 @@ describe('sign up', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true'),
     );
-    expect(screen.getByText('Username already taken')).toBeInTheDocument();
+    expect(screen.getByText('Username is already taken. Please try another.')).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'an email already used',
+      422,
+      'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
+      'User already exists. Use another email.',
+      'Email',
+    ],
+    ['a password too long', 400, 'PASSWORD_TOO_LONG', 'Password too long', /^Password/],
+  ])('%s → shown under its field', async (_case, status, code, message, label) => {
+    fakeBackend((request) =>
+      request.path === SIGN_UP ? { status, body: authErrorBody(code, message) } : backend(request),
+    );
+
+    await fillSignup();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true'),
+    );
+    expect(screen.getByText(message)).toBeInTheDocument();
+  });
+});
+
+describe('log in by email', () => {
+  it("an email (any case) → better-auth's email route, lowercased → the lobby", async () => {
+    const requests = fakeBackend((request) => {
+      if (request.method === 'POST' && request.path === SIGN_IN_EMAIL) {
+        const { email, password } = request.body as { email: string; password: string };
+        if (email === 'alice@example.com' && password === 'correct horse') {
+          loggedIn = true;
+          return { status: 200, body: { redirect: false, user: ALICE_USER } };
+        }
+        return {
+          status: 401,
+          body: authErrorBody('INVALID_EMAIL_OR_PASSWORD', 'Invalid email or password'),
+        };
+      }
+      if (request.path === SIGN_IN_USERNAME) return { status: 404 }; // must not be used
+      return backend(request);
+    });
+    const user = userEvent.setup();
+    renderApp('/');
+
+    await user.type(await screen.findByLabelText('Username or email'), 'Alice@Example.com');
+    await user.type(screen.getByLabelText('Password'), 'correct horse');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+    expect(requests.find((r) => r.path === SIGN_IN_EMAIL)?.body).toEqual({
+      email: 'alice@example.com',
+      password: 'correct horse',
+    });
+    expect(requests.some((r) => r.path === SIGN_IN_USERNAME)).toBe(false);
   });
 });

@@ -828,7 +828,7 @@ describe('connection', () => {
     act(() => lastSocket().drop(4401, 'Unknown or expired session'));
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-    expect(requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
+    expect(requests.some((r) => r.method === 'POST' && r.path === '/api/auth/sign-out')).toBe(true);
   });
 
   it('a server restart (1001) still reconnects, after 1 s', async () => {
@@ -990,7 +990,7 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
 describe('signed in on another device during a game (one device per account, backend #163)', () => {
   it('4409 "Signed in on another device" → straight to the login screen, saying so; no reconnect', async () => {
     const requests = backend(sampleGame(), 'white', (request) =>
-      request.path === '/auth/logout' ? { status: 204 } : undefined,
+      request.path === '/api/auth/sign-out' ? { status: 204 } : undefined,
     );
     renderApp('/game/AbCd2345', ['/lobby']);
     await screen.findByRole('heading', { name: /Game AbCd2345/ });
@@ -1004,9 +1004,9 @@ describe('signed in on another device during a game (one device per account, bac
 
     expect(await screen.findByText(/You signed in on another device/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
-    // Not held up by the "Leave the game?" question, and nothing renewed.
+    // Not held up by the "Leave the game?" question; the cookies are removed.
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(requests.some((r) => r.path === '/auth/refresh')).toBe(false);
+    expect(requests.some((r) => r.path === '/api/auth/sign-out')).toBe(true);
     expect(FakeWebSocket.instances).toHaveLength(sockets);
   });
 });

@@ -50,13 +50,12 @@ it exists only in Past games.
 
 ## Stage 1 — Opening the app
 
-| #   | Trigger                 | Event                                                                              | Result                                                                                        |
-| --- | ----------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 1.1 | Page loads              | FE shows **Loading…** and calls `GET /me` (cookies sent automatically)             | —                                                                                             |
-| 1.2 | `200 { user }`          | Session = logged in                                                                | Header shows the username, Lobby, Past games, Log out. `/` redirects to `/lobby`              |
-| 1.3 | `401 TOKEN_EXPIRED`     | FE calls `POST /auth/refresh` (one at a time, across tabs), then repeats `GET /me` | Same as 1.2 if the renewal works; otherwise 1.4                                               |
-| 1.4 | `401` (any other)       | Session = nobody                                                                   | Protected pages redirect to **Log in** and remember the address if it was a game link         |
-| 1.5 | No answer / proxy error | Session = unreachable                                                              | "Cannot reach the server. Check your connection and try again." + **Try again** (repeats 1.1) |
+| #   | Trigger                 | Event                                                                  | Result                                                                                        |
+| --- | ----------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 1.1 | Page loads              | FE shows **Loading…** and calls `GET /me` (cookies sent automatically) | —                                                                                             |
+| 1.2 | `200 { user }`          | Session = logged in                                                    | Header shows the username, Lobby, Past games, Log out. `/` redirects to `/lobby`              |
+| 1.4 | `401` (any other)       | Session = nobody                                                       | Protected pages redirect to **Log in** and remember the address if it was a game link         |
+| 1.5 | No answer / proxy error | Session = unreachable                                                  | "Cannot reach the server. Check your connection and try again." + **Try again** (repeats 1.1) |
 
 **Branches:** the address was a game link (`/game/<id>`) and the user is not logged in → after
 login or sign-up they go **straight to that game** (Stage 4). Any other remembered page
@@ -71,7 +70,7 @@ sequenceDiagram
     participant API
     participant DB
     A->>FE: fills Log in form
-    FE->>API: POST /auth/login {login, password}
+    FE->>API: POST /api/auth/sign-in/username {username, password} (an email → /sign-in/email)
     API->>DB: find user by username or email
     API->>API: bcrypt compare (same time for "no such user")
     API->>DB: delete this user's expired logins, then insert a new login row
@@ -82,10 +81,10 @@ sequenceDiagram
 | Trigger                         | Server checks / events                                                                       | What the user sees                                  |
 | ------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | Sign up submitted               | FE first checks the two passwords match                                                      | "The passwords do not match" (nothing sent)         |
-| `POST /auth/signup`             | Validates username (3–30, no spaces, not an email), email, password (8–72 bytes); lowercases | Field messages from the server (`VALIDATION_ERROR`) |
-|                                 | Username or email exists → `409 USERNAME_TAKEN` / `EMAIL_TAKEN`                              | Message under that field                            |
+| `POST /api/auth/sign-up/email`  | Validates username (3–30, no spaces, not an email), email, password (8–72 bytes); lowercases | Field messages from the server (`VALIDATION_ERROR`) |
+|                                 | Exists → `400 USERNAME_IS_ALREADY_TAKEN` / `422 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`       | Message under that field                            |
 |                                 | Success: user row, login row, cookies; log `user signed up`                                  | Lobby (or the invited game)                         |
-| `POST /auth/login`              | Wrong login or password → `401 INVALID_CREDENTIALS` (never says which)                       | "Invalid login or password"                         |
+| `POST /api/auth/sign-in/*`      | Wrong login or password → `401 INVALID_USERNAME_OR_PASSWORD` / `INVALID_EMAIL_OR_PASSWORD`   | The server's message                                |
 |                                 | Success: log `user logged in`                                                                | Lobby (or the invited game)                         |
 | Request from a non-allowed site | `403 FORBIDDEN_ORIGIN` (CSRF protection)                                                     | —                                                   |
 
@@ -142,7 +141,7 @@ sequenceDiagram
 | `POST …/join` → `401`                | Logged out                                                                                                                                            | Log in screen; after login, back to this game                                                                           |
 | WebSocket refused by origin          | HTTP 403 on connect                                                                                                                                   | Reconnecting… (retries)                                                                                                 |
 | WS closes `4401`                     | Session rejected                                                                                                                                      | Logged out → Log in                                                                                                     |
-| WS closes `4409`                     | Access token expired: FE renews (`POST /auth/refresh`) then reconnects                                                                                | Brief "Reconnecting…"                                                                                                   |
+| WS closes `4409`                     | The session ended (signed out, signed in elsewhere, ended by an admin, suspended): no reconnect                                                       | The Log in screen ("You signed in on another device" when that is the reason)                                           |
 | WS closes `4403`                     | Not a player in this game (no reconnect)                                                                                                              | "You're not a player in this game." + lobby link                                                                        |
 | WS closes `4404`                     | Game not live: finished, or e.g. a server restart (no reconnect)                                                                                      | Its **Past games** page (`GET /me/past-games/<id>`, asked once); not there → "Game not found. Try refreshing the page." |
 | WS closes `4000`                     | The game left server memory, after its last `game_state` (no reconnect)                                                                               | Finished → the result panel stays (**View board**, **Back to lobby**); waiting → "This game was closed."                |
@@ -291,8 +290,8 @@ warning** and close the connection, which starts the 60 s disconnect timer
 
 The access token lasts 15 minutes, but an **open** WebSocket is not re-checked
 ([Backend #2](https://github.com/Quick-Chess/QuickChess_Backend/issues/2)). When the socket reconnects
-with an expired token, the server closes it with `4409`; FE renews the session and reconnects.
-If renewal fails with `401`, the player is logged out (and will lose by disconnect after 60 s).
+whose session ended, the server closes it with `4409`; FE goes to the Log in screen (a game in progress
+goes on: signing in again within 60 s, on any device, keeps it).
 
 ## Stage 9 — The game ends
 
@@ -348,7 +347,7 @@ Every finished game is read from the database.
 
 ## Stage 12 — Log out
 
-**Log out** → session cleared in the page at once → `POST /auth/logout` (deletes this browser's
+**Log out** → session cleared in the page at once → `POST /api/auth/sign-out` (deletes this browser's
 login row, removes the cookies; if the server is unreachable the page still shows logged out) →
 Log in screen. The next login lands in the Lobby. Other devices stay logged in.
 
@@ -383,7 +382,7 @@ A compact list of everything that can change a game, and where it comes from.
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | Player via HTTP          | sign up, log in, refresh, log out, create game, join game, cancel waiting game, lists and replay                        |
 | Player via WebSocket     | connect to `/ws/games/<id>`, `move`, `resign`, `offer_draw`, `accept_draw`, `decline_draw`, `takeback` (bot games)      |
-| Browser lifecycle        | page hidden/visible, tab closed, reload, network lost, retry/backoff, token renewal                                     |
+| Browser lifecycle        | page hidden/visible, tab closed, reload, network lost, retry/backoff, session ended (4409)                              |
 | Server timers (per game) | creator away (60 s), first move (60 s), disconnect (60 s per player), clock reaches zero                                |
 | Server timers (global)   | waiting-game cleanup (every 4 h), heartbeat ping (10 s)                                                                 |
 | Server lifecycle         | startup (DB check), graceful shutdown (close sockets 1001, wait for game saves), crash                                  |
