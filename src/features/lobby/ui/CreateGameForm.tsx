@@ -1,7 +1,6 @@
 /**
  * "New game": choose a color (White / Random / Black), then Create game → /game/<new ID>.
- * Used in the lobby, and on a finished game's page after "View board" (so the next game can be
- * started without going through the lobby).
+ * Used in the lobby.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';

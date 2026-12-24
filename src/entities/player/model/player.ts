@@ -21,8 +21,10 @@ export const userSchema = z.object({
 export type User = z.infer<typeof userSchema>;
 
 /**
- * GET /me, POST /auth/signup and POST /auth/login. The login token itself is in the httpOnly
- * session cookie, which page code cannot read; the browser sends it with every backend call.
+ * GET /me, and better-auth's sign-up and sign-in (POST /api/auth/sign-up/email,
+ * /api/auth/sign-in/username, /api/auth/sign-in/email; their other fields are ignored). The
+ * session itself is in the httpOnly session cookie, which page code cannot read; the browser
+ * sends it with every backend call.
  */
 export const authResultSchema = z.object({ user: userSchema });
 export type AuthResult = z.infer<typeof authResultSchema>;

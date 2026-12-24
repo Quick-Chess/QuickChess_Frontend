@@ -1,19 +1,16 @@
 /**
  * The one way to call the backend's HTTP API.
  *
- * - Cookies: the browser sends the httpOnly session cookies (set by login or signup) with every
- *   call; `credentials: 'include'` makes it do that also when the backend is on another domain.
- * - Renewal: the access token lasts 15 minutes. On `401 TOKEN_EXPIRED` the client renews the
- *   session once (POST /auth/refresh) and repeats the call, unnoticed by the rest of the app.
- *   A refresh token works only once, so there is never more than one renewal at a time: in a
- *   tab, every caller waits for the one running; across tabs, a browser-wide lock
- *   (navigator.locks) makes the next tab renew with the cookies just set.
+ * - Cookies: the browser sends the httpOnly better-auth session cookie (set by sign-in or
+ *   sign-up) with every call; `credentials: 'include'` makes it do that also when the backend is
+ *   on another domain. The backend renews the session as it is used, so there is no renewal
+ *   step here: a 401 means sign in again (Quick-Chess/QuickChess_Backend#131).
  * - Shapes: every answer is checked with the caller's zod schema. A mismatch is a bug: it is
  *   reported (console.error) and thrown as ApiError INVALID_RESPONSE, never shown raw.
- * - Errors: a failed call throws ApiError (see ApiError.ts).
+ * - Errors: a failed call throws ApiError (see ApiError.ts), from either error body the backend
+ *   sends (readErrorBody).
  * - The Android app uses the same cookies (GitHub issue #136): its page runs on
- *   https://chess.quadtekk.in, the API's site, so the WebView treats them as first-party. (It
- *   used bearer tokens before, #72, while its page ran on https://localhost.)
+ *   https://chess.quadtekk.in, the API's site, so the WebView treats them as first-party.
  *
  * Framework-agnostic: no React. One instance for the app: shared/api/instance.ts.
  */
@@ -28,6 +25,11 @@ export interface RequestOptions<T> {
   body?: unknown;
   /** The expected answer. Without one the answer is ignored (calls that return nothing). */
   schema?: z.ZodType<T>;
+  /**
+   * The browser finishes the request even if the page navigates or the tab closes right after
+   * (sign-out, #112). Only for requests without a body, so no preflight is needed.
+   */
+  keepalive?: boolean;
 }
 
 export interface InvalidResponse {
@@ -75,7 +77,6 @@ function reportToConsole(details: InvalidResponse) {
 
 export class ApiClient {
   readonly #options: ApiClientOptions;
-  #renewing: Promise<void> | undefined;
 
   constructor(options: ApiClientOptions) {
     this.#options = options;
@@ -93,34 +94,8 @@ export class ApiClient {
     return this.#call('DELETE', path, options);
   }
 
-  /**
-   * Get new session cookies (also used by the game socket on close code 4409). Throws ApiError
-   * 401 if that isn't possible: log in again.
-   */
-  renewSession(): Promise<void> {
-    this.#renewing ??= withLock(() => this.#send('POST', '/auth/refresh', {})).finally(() => {
-      this.#renewing = undefined;
-    });
-    return this.#renewing;
-  }
-
-  /** Log out on the backend: it removes the cookies. */
-  async endSession(): Promise<void> {
-    // keepalive: the browser finishes it even if the page navigates or the tab closes right
-    // after "Log out"; otherwise it is cancelled, the cookies stay, and the next visit is still
-    // logged in (#112). A simple request (no body, no custom header): no preflight needed.
-    await this.#send('POST', '/auth/logout', { keepalive: true });
-  }
-
   async #call<T>(method: Method, path: string, options: RequestOptions<T>): Promise<T> {
-    let json: unknown;
-    try {
-      json = await this.#send(method, path, options);
-    } catch (error) {
-      if (!(error instanceof ApiError && error.code === 'TOKEN_EXPIRED')) throw error;
-      await this.renewSession();
-      json = await this.#send(method, path, options);
-    }
+    const json = await this.#send(method, path, options);
     if (!options.schema) return undefined as T;
 
     const parsed = options.schema.safeParse(json);
@@ -194,23 +169,15 @@ export class ApiClient {
   }
 }
 
-/** The backend's error body: { error: { code, message, details?, requestId? } }. */
+/**
+ * The backend's two error bodies: its own routes send `{ error: { code, message, details?,
+ * requestId? } }`; better-auth's routes (/api/auth/*) send `{ code, message, details? }`.
+ */
 function readErrorBody(json: unknown): ErrorFields | undefined {
-  if (!json || typeof json !== 'object' || !('error' in json)) return undefined;
-  const error: unknown = json.error;
+  if (!json || typeof json !== 'object') return undefined;
+  const error: unknown = 'error' in json ? json.error : json;
   if (!error || typeof error !== 'object') return undefined;
   const { code, message, details } = error as Record<string, unknown>;
   if (typeof code !== 'string' || typeof message !== 'string') return undefined;
   return { code, message, details };
-}
-
-/** Web Locks exist on https and localhost; without them only this tab is coordinated. */
-async function withLock(action: () => Promise<unknown>): Promise<void> {
-  if (!navigator.locks) {
-    await action();
-    return;
-  }
-  await navigator.locks.request('qc-renew-session', async () => {
-    await action();
-  });
 }

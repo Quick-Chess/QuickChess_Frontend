@@ -1428,3 +1428,62 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   `/game/<id>` (the join or `4404`) and from the list or a link; a `503` is retried twice (the app's
   rule, `renderApp`'s `appRetries`) and then shows "Could not load the game. Please try again."
 - **Step number:** F58 is taken by the open PRs #164 and #162; whichever merges later renumbers.
+
+## Step F60 — Sign-in through better-auth (GitHub issue #123, epic Quick-Chess/QuickChess_Backend#138)
+
+- **Which client:** the existing `ApiClient`, not better-auth's own client (user's choice). It
+  already has everything the app relies on: the 20 s timeout (#93), the Home Screen header (#106),
+  zod checks of every answer, the 426 "update the app" handling (#76) and `fieldErrors`. better-auth's
+  client would be a second way to call the backend, with its own errors and none of those.
+  _Alternative:_ better-auth's client with its username plugin: rejected for that reason; no
+  client plugins are needed (passkeys and the admin area come with their own issues).
+- **Routes:** sign-in `POST /api/auth/sign-in/email` when the login is an email address (the
+  backend's email rule, copied in `authApi.ts`: a username like `a@b` is allowed, so "contains @"
+  is not enough), else `/sign-in/username`; both after trimming and lowercasing, as the backend
+  compares them; the password is sent as typed. Sign-up `/api/auth/sign-up/email` (`name` = the
+  username); sign-out `/api/auth/sign-out` with keepalive (#112). Who is signed in still comes
+  from `GET /me`, so the session context is unchanged. `readErrorBody` reads both error bodies:
+  the backend's `{ error: { … } }` and better-auth's unwrapped `{ code, message, details }`;
+  anything else (a proxy's HTML page, a body without a code) is `NETWORK_ERROR`.
+- **Error codes as better-auth sends them** (checked live): a taken username `400
+USERNAME_IS_ALREADY_TAKEN`, a taken email `422 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` (the only
+  one emitted, so the only one handled), `PASSWORD_TOO_LONG` under the password, field problems
+  from `VALIDATION_ERROR`'s details (backend #172). Login shows the server's message ("Invalid
+  username or password" / "Invalid email or password"; a too-short username: "Username is too
+  short"), no longer the wrappers' single "Invalid login or password".
+- **No renewal:** better-auth renews a session as it is used. The `ApiClient`'s retry on `401
+TOKEN_EXPIRED`, `renewSession()` and its `navigator.locks` lock are gone; any 401 means sign in
+  again. On `main` the renewal already ended at the login screen, because `/auth/refresh` always
+  answers 401 since backend #131: what the player sees is unchanged, one wasted request less.
+- **Game connection, close code `4409`** (renamed `SESSION_ENDED`): the session ended (signed
+  out, signed in on another device, ended by an admin, suspended; a session that only runs out
+  never closes a game connection, backend #177). → the login screen at once, never a reconnect
+  (it would be refused with 4401); with "Signed in on another device" the login screen says so
+  (user's choice: no extra note for the other reasons). Every other reconnect rule is unchanged
+  (1 s, 2 s, 4 s, 8 s, then 10 s; 1011).
+- **Removed** (user's choice): `forgetOldRefreshToken`, `shared/native/secureStorage.ts` and the
+  `capacitor-secure-storage-plugin` (package and its two generated Gradle lines, edited by hand:
+  `cap sync` needs Node 24). The installed app is updated before better-auth is complete, so no
+  old app needs it; `android/native-level` stays (nothing new relies on the APK). `package-lock.json`
+  regenerated with npm 11 (the version CI and the reviewer use), so the only change is the plugin.
+- **Not in this step:** View board and the end of the rematch were first part of this PR; they
+  went into #166 (Step F59) with backend #177, and this PR was rebuilt on that `main`.
+- **Live check:** both servers locally, fake accounts: sign-up field errors, sign-up, reload
+  keeps the session, log out, a game open while the same account signs in from a second client
+  (the page went to the login screen with the note), wrong password, email sign-in with spaces
+  and capitals.
+- **Tests:** the existing tests now use the new routes and codes (a helper `authErrorBody` for
+  better-auth's body); the renewal tests became "a 401 is passed on, no retry" and "4409 → login,
+  reason kept". From the review: `authApi.test.ts` (which route and body for an email, a username,
+  either typed with spaces and capitals, `a@b` and `alice@localhost` as usernames; the password
+  untouched; an answer without the user → `INVALID_RESPONSE`; sign-up's `name`; sign-out's
+  keepalive), both error bodies and the non-error ones in `ApiClient.test.ts`, a used email and a
+  too-long password under their fields, and an email sign-in through the login screen. Checked
+  by breaking the code: without the trim/lowercase, or with "contains @" as the email rule, tests
+  fail.
+- **Known and planned** (not gaps of this step): the backend's `/auth/*` wrappers and the E2E
+  API tests on them go in backend #161 once this is deployed; one waiting and one live game per
+  player, the popups and opening the live game after sign-in on another device:
+  Quick-Chess/QuickChess_Backend#175 first, then #163.
+- **Step number:** first written as F58; renumbered F60 when this PR was rebuilt on a `main`
+  that has F59 (#166), since #162 still holds F58.

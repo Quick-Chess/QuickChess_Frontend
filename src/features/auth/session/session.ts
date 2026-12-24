@@ -26,7 +26,7 @@ export interface SessionActions {
   session: Session;
   /** `login` is a username or an email. Throws ApiError on failure. */
   login(login: string, password: string): Promise<void>;
-  /** Throws ApiError on failure (e.g. USERNAME_TAKEN, VALIDATION_ERROR). */
+  /** Throws ApiError on failure (e.g. USERNAME_IS_ALREADY_TAKEN, VALIDATION_ERROR). */
   signup(username: string, email: string, password: string): Promise<void>;
   /**
    * Go back to "nobody" and ask the backend to remove the session cookies. `reason`

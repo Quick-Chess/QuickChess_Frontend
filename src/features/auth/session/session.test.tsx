@@ -55,7 +55,7 @@ describe('signed in on another device (one device per account, backend #163)', (
     let signedIn = true;
     const requests = fakeBackend(({ path }) => {
       if (path === '/me') return { status: 200, body: { user: ALICE_USER } };
-      if (path === '/auth/logout') return { status: 204 };
+      if (path === '/api/auth/sign-out') return { status: 204 };
       return signedIn ? { status: 200, body: [] } : elsewhere;
     });
     renderApp('/lobby');
@@ -70,11 +70,11 @@ describe('signed in on another device (one device per account, backend #163)', (
 
     expect(await screen.findByText(/You signed in on another device/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
-    expect(requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
+    expect(requests.some((r) => r.method === 'POST' && r.path === '/api/auth/sign-out')).toBe(true);
   });
 
   it('GET /me refused with SIGNED_IN_ELSEWHERE when the page opens → says so', async () => {
-    fakeBackend(({ path }) => (path === '/auth/logout' ? { status: 204 } : elsewhere));
+    fakeBackend(({ path }) => (path === '/api/auth/sign-out' ? { status: 204 } : elsewhere));
     renderApp('/lobby');
 
     expect(await screen.findByText(/You signed in on another device/)).toBeInTheDocument();
@@ -112,12 +112,12 @@ describe('the session as a query (#49)', () => {
         return who
           ? { status: 200, body: { user: users[who] } }
           : { status: 401, body: { error: { code: 'INVALID_TOKEN', message: 'Log in' } } };
-      if (method === 'POST' && path === '/auth/logout') {
+      if (method === 'POST' && path === '/api/auth/sign-out') {
         who = undefined;
         return { status: 204 };
       }
-      if (method === 'POST' && path === '/auth/login') {
-        who = (body as { login: 'alice' | 'bob' }).login;
+      if (method === 'POST' && path === '/api/auth/sign-in/username') {
+        who = (body as { username: 'alice' | 'bob' }).username;
         return { status: 200, body: { user: users[who] } };
       }
       if (path === '/me/games') {

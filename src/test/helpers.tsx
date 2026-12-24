@@ -72,6 +72,11 @@ export function errorBody(code: string, message: string, details?: unknown) {
   return { error: { code, message, ...(details !== undefined && { details }) } };
 }
 
+/** better-auth's error body (its routes, /api/auth/*): the same fields, without the wrapper. */
+export function authErrorBody(code: string, message: string, details?: unknown) {
+  return errorBody(code, message, details).error;
+}
+
 // ── Fake WebSocket ───────────────────────────────────────────────────────────
 
 /** Stands in for the browser's WebSocket. The test plays the server's part. */
