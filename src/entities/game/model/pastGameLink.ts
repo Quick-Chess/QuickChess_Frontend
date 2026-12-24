@@ -1,0 +1,8 @@
+/**
+ * The link to a saved game's page (/past-games/:gameId). A finished game is read only from the
+ * database (Quick-Chess/QuickChess_Backend#177): View board and a finished game's /game/<id> open
+ * this page.
+ */
+export function pastGameLink(gameId: string): string {
+  return `/past-games/${encodeURIComponent(gameId)}`;
+}

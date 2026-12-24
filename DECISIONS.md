@@ -1380,3 +1380,51 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
 - **Where the options come from:** every level, range and label in the setup comes from
   `GET /bots` (backend `engine/strength.ts`); the docs' level table copies it for readers. When
   the backend's levels change, this page changes in the same pull request.
+
+## Step F59 — The end of a game: no rematch; View board opens the saved game (GitHub issue #166, Quick-Chess/QuickChess_Backend#177)
+
+- **Why:** the server will hold only waiting and active games. A game's connection closes when it
+  ends (`4000`), and a finished game is read only from the database. Rematch ran over that
+  connection during a 60-second window, so it is removed instead of rebuilt on the old rules
+  (backend story #177). The backend part follows this one: the page works with today's backend
+  (its window simply closes the socket later) and with #177's.
+- **The result panel (a game between people):** the result, **View board** and **Back to lobby**.
+  View board opens `/past-games/<id>` from the database; a click on the dark area around the
+  panel, Escape and the Android back button do the same. No New game button: Back to lobby is
+  where games start. Bot games are unchanged (Review, Play again, Change settings).
+- **Past games is a plain page:** one request however it is opened (the list, View board, a
+  finished game's `/game/<id>`): saved → the replay; `404` → **"Game not found. Try refreshing the
+  page."** Other errors follow the app's query rule (`shared/api/queryClient.ts`: retried when the
+  server can't be reached or answers 5xx). The backend saves a game in the background, so a click
+  in the first moment after the end can meet it unsaved; the message says what to do, and a
+  refresh opens it. **No retry for that moment:** a first version asked once more after 1 second
+  (router state `JUST_FINISHED`); the review removed it (it also replaced the 5xx rule, so a
+  network error got no retry), as the save nearly always finishes before the click.
+- **A finished game's `/game/<id>`** (a reload after the end, a link opened later): the join
+  answers `GAME_NOT_FOUND` (or the socket `4404`), and the page goes straight to `/past-games/<id>`
+  with the same rule. It used to ask Past games itself first; now that page does it.
+- **Removed:** `RematchControls`, the rematch messages (`offer_rematch`, `accept_rematch`,
+  `decline_rematch`), the rematch sound, the move to `nextGameId`, the review state and the New
+  game form under the board for games between people, `rematch` and `rematchOf` in the live
+  game's schema, `inRematchWindow` in insights (never shown), the `NOT_ALLOWED_IN_BOT_GAME` text
+  (only a rematch in a bot game got it) and the "60 s rematch window" figure in the docs.
+  The schemas drop fields they don't know, so today's backend still parses.
+- **Kept:** `rematchOf` in saved games and the insights' rematch rate: old games keep their data
+  (backend #177 keeps the column).
+- **Known gaps (backend #177):** a game saved under another id (backend #89), or a save that
+  failed, ends on "Game not found. Try refreshing the page." for good. Only the two players can
+  open a finished game.
+- **Escape** reaches the panel only when the focus is in it (unchanged from before): right after a
+  move the focus is on the board. Not changed on purpose: the Android back button sends its Escape
+  to the panel itself, and that is the case that matters.
+- **Live check** (both servers locally, a browser against a scripted opponent): the panel shows
+  View board and Back to lobby; a click beside the board does nothing, on the dark area opens the
+  saved game; the opponent got the last `game_state`, then `4000`; a finished game's `/game/<id>`
+  opens its replay; an unknown id asks once, from `/game/<id>` and from `/past-games/<id>`, then
+  shows the message.
+- **Tests:** the panel's buttons (View board and the Back to lobby link only); the dark area opens
+  the saved game, a click inside the panel doesn't; Escape on the panel; a saved game opens after
+  one request; not saved → the message after exactly one request from View board, from
+  `/game/<id>` (the join or `4404`) and from the list or a link; a `503` is retried twice (the app's
+  rule, `renderApp`'s `appRetries`) and then shows "Could not load the game. Please try again."
+- **Step number:** F58 is taken by the open PRs #164 and #162; whichever merges later renumbers.

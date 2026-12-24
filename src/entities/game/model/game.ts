@@ -79,20 +79,6 @@ export const playedMoveSchema = z.object({
 });
 export type PlayedMove = z.infer<typeof playedMoveSchema>;
 
-/** After the end: an offer to play again; accepted → a new game with colors swapped. */
-export const rematchStateSchema = z.object({
-  offeredBy: colorSchema.nullable(),
-  declinedBy: colorSchema.nullable(),
-  /** The new game's id once accepted; both browsers go there. */
-  nextGameId: z.string().nullable(),
-  /**
-   * The rematch window is over (1 minute passed, or a player left): no more offers. The game
-   * is gone from the server's memory; saved games are in Past games.
-   */
-  closed: z.boolean(),
-});
-export type RematchState = z.infer<typeof rematchStateSchema>;
-
 /** The bot in a game: its side, display name and strength. Never engine output. */
 export const botViewSchema = z.object({
   color: colorSchema,
@@ -148,9 +134,6 @@ export const gameViewSchema = z.object({
   disconnectMsLeft: z.object({ white: msSchema.nullable(), black: msSchema.nullable() }),
   drawOffer: colorSchema.nullable(),
   result: gameResultSchema.nullable(),
-  rematch: rematchStateSchema,
-  /** The game this one is a rematch of; null if it isn't one. */
-  rematchOf: z.string().nullable(),
   ...botFields,
   /** Takebacks (or hints) were used: this game won't count in the record (#94). */
   assisted: z.boolean().default(false),

@@ -2,7 +2,7 @@
  * Buttons, and the same look for links (`buttonClassName` on a React Router <Link>).
  *
  * Variants: primary (the one main action), secondary (everything else), danger (resign, cancel
- * a game), success (rematch), ghost (header icons), option (one of several choices, selected
+ * a game), success (Play again), ghost (header icons), option (one of several choices, selected
  * with aria-pressed). `busy`: disabled, `aria-busy` and a spinner, while an action runs.
  */
 import type { ButtonHTMLAttributes, Ref } from 'react';

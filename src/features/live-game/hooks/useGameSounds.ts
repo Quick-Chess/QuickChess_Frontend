@@ -7,21 +7,13 @@ import { type Color, type GameView } from '../../../entities/game/index.ts';
  * joining, the end. Nothing plays for the state the page opened with.
  */
 export function useGameSounds(game: GameView, yourColor: Color) {
-  const opponent: Color = yourColor === 'white' ? 'black' : 'white';
-  const current = {
-    moves: game.moves.length,
-    status: game.status,
-    // The opponent offers a rematch: a short "attention" sound.
-    opponentAsks: game.rematch.offeredBy === opponent,
-  };
+  const current = { moves: game.moves.length, status: game.status };
   const seen = useRef(current);
   useEffect(() => {
     const before = seen.current;
     seen.current = current;
 
-    if (current.opponentAsks && !before.opponentAsks) {
-      feedback.start();
-    } else if (game.status === 'finished' && before.status !== 'finished') {
+    if (game.status === 'finished' && before.status !== 'finished') {
       const winner = game.result?.winner ?? null;
       feedback.end(winner === null ? 'draw' : winner === yourColor ? 'win' : 'loss');
     } else if (game.status === 'active' && before.status === 'waiting') {

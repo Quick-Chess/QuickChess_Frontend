@@ -9,6 +9,13 @@
  *
  * A game against the computer (#61): its side shows the computer's icon, name and strength,
  * and the header says who you played and whether it counts (assisted or aborted games don't).
+ *
+ * A plain page however it is opened (the list, View board, a finished game's /game/<id>;
+ * Quick-Chess/QuickChess_Backend#177): saved → the replay; a 404 → "Game not found. Try
+ * refreshing the page." (the backend saves a game in the background, so a click in the first
+ * moment after the end can meet it unsaved; a refresh then opens it). Other errors follow the
+ * app's query rule (shared/api/queryClient.ts): retried when the server can't be reached or
+ * answers 5xx, never on a 404.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
@@ -48,13 +55,17 @@ function PastGamePage({ gameId }: { gameId: string }) {
 
   if (saved.isPending) return <p className="text-stone-400">Opening game…</p>;
   if (saved.isError) {
-    const notYours = saved.error instanceof ApiError && saved.error.status === 404;
-    const text = notYours
-      ? 'This game is not in your past games.'
+    const text = isNotFound(saved.error)
+      ? 'Game not found. Try refreshing the page.'
       : 'Could not load the game. Please try again.';
     return <Message gameId={gameId} text={text} />;
   }
   return <Replay game={saved.data} />;
+}
+
+/** 404: not one of your saved games (or not saved yet). */
+function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
 }
 
 function Message({ gameId, text }: { gameId: string; text: string }) {

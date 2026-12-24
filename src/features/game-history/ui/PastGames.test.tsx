@@ -1,7 +1,7 @@
 /**
  * F5: Past games (/past-games: filter, pages) and the replay of one game (/past-games/:id).
  */
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -360,7 +360,7 @@ describe('the replay', () => {
     const requests = openReplay(pastGame());
 
     expect(await screen.findByText('Move 3 of 3')).toBeInTheDocument();
-    expect(requests.some((r) => r.path === '/me/past-games/Past2345')).toBe(true);
+    expect(requests.filter((r) => r.path === '/me/past-games/Past2345')).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Game Past2345' })).toBeInTheDocument();
     expect(screen.getByText('You lost')).toBeInTheDocument();
     expect(screen.getByText('You resigned.')).toBeInTheDocument();
@@ -446,11 +446,51 @@ describe('the replay', () => {
     expect(await screen.findByText('No moves were played in this game.')).toBeInTheDocument();
   });
 
-  it('not one of your games → "not in your past games" (the header has the way back)', async () => {
+  it('not one of your games → "Game not found. Try refreshing the page." (the header has the way back)', async () => {
     openReplay({ status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') });
 
-    expect(await screen.findByText('This game is not in your past games.')).toBeInTheDocument();
+    expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Back to/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+  });
+
+  it("a 404 is asked once, never retried, also under the app's retry rule (backend #177)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const requests = backend((r) =>
+        r.path.startsWith('/me/past-games/')
+          ? { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') }
+          : undefined,
+      );
+      renderApp('/past-games/Past2345', [], { appRetries: true });
+
+      expect(
+        await screen.findByText('Game not found. Try refreshing the page.'),
+      ).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(10_000)); // longer than any retry would wait
+      expect(requests.filter((r) => r.path === '/me/past-games/Past2345')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the server failing (503) → retried twice (the app\'s rule), then "Could not load the game"', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const requests = backend((r) =>
+        r.path.startsWith('/me/past-games/')
+          ? { status: 503, body: errorBody('SERVICE_UNAVAILABLE', 'Unavailable') }
+          : undefined,
+      );
+      renderApp('/past-games/Past2345', [], { appRetries: true });
+
+      await act(() => vi.advanceTimersByTimeAsync(10_000)); // past both retry delays (1 s, 2 s)
+      expect(
+        await screen.findByText('Could not load the game. Please try again.'),
+      ).toBeInTheDocument();
+      expect(requests.filter((r) => r.path === '/me/past-games/Past2345')).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

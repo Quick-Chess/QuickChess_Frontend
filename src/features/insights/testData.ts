@@ -15,7 +15,6 @@ export function sampleSummary(overrides: Partial<InsightsSummary> = {}): Insight
     games: {
       live: 2,
       waiting: 1,
-      inRematchWindow: 0,
       maxLiveGames: 500,
       startedSinceServerStart: 12,
       finishedSinceServerStart: 10,

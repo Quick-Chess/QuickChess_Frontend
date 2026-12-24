@@ -25,9 +25,6 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('offer_draw') }),
   z.object({ type: z.literal('accept_draw') }),
   z.object({ type: z.literal('decline_draw') }),
-  z.object({ type: z.literal('offer_rematch') }),
-  z.object({ type: z.literal('accept_rematch') }),
-  z.object({ type: z.literal('decline_rematch') }),
   /** Bot games only (#94): on your turn, take back the bot's last move and yours. */
   z.object({ type: z.literal('takeback') }),
 ]);

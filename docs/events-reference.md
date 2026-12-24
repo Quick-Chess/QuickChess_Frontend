@@ -50,67 +50,63 @@ Every action is on the connection's game, so none carries a game id.
 | `{ type: 'offer_draw' }`                 | active, after move 1, no open offer of yours | offer (or accept the opponent's)                 |
 | `{ type: 'accept_draw' }`                | opponent offered                             | draw (`draw_agreed`)                             |
 | `{ type: 'decline_draw' }`               | opponent offered                             | offer removed                                    |
-| `{ type: 'offer_rematch' }`              | finished, window open                        | offer (or accept the opponent's)                 |
-| `{ type: 'accept_rematch' }`             | opponent offered                             | new game, colours swapped                        |
-| `{ type: 'decline_rematch' }`            | opponent offered                             | offer removed, offerer told                      |
 | `{ type: 'takeback' }`                   | bot game, active, a move of yours to undo    | your last move (and the computer's reply) undone |
 
 ### Server → browser
 
-| Message                                    | When                                                                                                     |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `{ type: 'authenticated', player }`        | right after connecting, once the session and your seat in the game were checked                          |
-| `{ type: 'game_state', game, yourColor }`  | right after `authenticated`, and every time the game changes (join, move, offer, presence, end, rematch) |
-| `{ type: 'opponent_presence', connected }` | right after connecting, and when the opponent's first tab opens / last tab closes                        |
-| `{ type: 'error', code, message }`         | your message was refused (only you receive it; the connection stays open)                                |
+| Message                                    | When                                                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `{ type: 'authenticated', player }`        | right after connecting, once the session and your seat in the game were checked                 |
+| `{ type: 'game_state', game, yourColor }`  | right after `authenticated`, and every time the game changes (join, move, offer, presence, end) |
+| `{ type: 'opponent_presence', connected }` | right after connecting, and when the opponent's first tab opens / last tab closes               |
+| `{ type: 'error', code, message }`         | your message was refused (only you receive it; the connection stays open)                       |
 
 ### Close codes
 
-| Code   | Meaning                                                                     | Frontend reaction                                                                                                                                           |
-| ------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `4000` | the game left server memory (rematch started, rematch window over, removed) | no reconnect; go to the rematch, or keep the result ("View in past games"), or "This game was closed"                                                       |
-| `4401` | no session, or token invalid                                                | log out → Log in screen                                                                                                                                     |
-| `4403` | not a player in this game                                                   | no reconnect; "You're not a player in this game" + lobby link                                                                                               |
-| `4404` | no such game (e.g. the server restarted)                                    | no reconnect; the replay if saved, otherwise "No live game with this ID"                                                                                    |
-| `4409` | access token expired, or a logout                                           | renew session, reconnect (renewal refused → Log in screen)                                                                                                  |
-| `4429` | too many messages or connections                                            | no reconnect; board and game buttons locked; "Too many actions or open tabs. Wait a moment and reload the page." (during a game, plus the 1-minute warning) |
-| `1001` | server shutting down                                                        | reconnect with backoff                                                                                                                                      |
-| `1000` | the page closed it (page hidden in a game)                                  | reconnect when the page is visible again                                                                                                                    |
-| other  | network problem                                                             | reconnect after 1, 2, 4, 8, 10, 10… s                                                                                                                       |
+| Code   | Meaning                                                                                       | Frontend reaction                                                                                                                                           |
+| ------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `4000` | the game left server memory (it ended: right after the final `game_state`; or it was removed) | no reconnect; keep the result (**View board** → `/past-games/<id>`, **Back to lobby**), or "This game was closed"                                           |
+| `4401` | no session, or token invalid                                                                  | log out → Log in screen                                                                                                                                     |
+| `4403` | not a player in this game                                                                     | no reconnect; "You're not a player in this game" + lobby link                                                                                               |
+| `4404` | no such game (e.g. the server restarted)                                                      | no reconnect; its Past games page: the replay if saved, otherwise "Game not found. Try refreshing the page."                                                |
+| `4409` | access token expired, or a logout                                                             | renew session, reconnect (renewal refused → Log in screen)                                                                                                  |
+| `4429` | too many messages or connections                                                              | no reconnect; board and game buttons locked; "Too many actions or open tabs. Wait a moment and reload the page." (during a game, plus the 1-minute warning) |
+| `1001` | server shutting down                                                                          | reconnect with backoff                                                                                                                                      |
+| `1000` | the page closed it (page hidden in a game)                                                    | reconnect when the page is visible again                                                                                                                    |
+| other  | network problem                                                                               | reconnect after 1, 2, 4, 8, 10, 10… s                                                                                                                       |
 
 ## Error codes and what the player sees
 
-| Code                                                               | HTTP | Where              | Shown to the player                                                                          |
-| ------------------------------------------------------------------ | ---- | ------------------ | -------------------------------------------------------------------------------------------- |
-| `VALIDATION_ERROR`                                                 | 400  | forms, queries     | the message next to the field                                                                |
-| `INVALID_CREDENTIALS`                                              | 401  | login              | "Invalid login or password"                                                                  |
-| `MISSING_TOKEN` / `INVALID_TOKEN`                                  | 401  | any protected call | logged out → Log in                                                                          |
-| `TOKEN_EXPIRED`                                                    | 401  | any protected call | nothing (renewed automatically)                                                              |
-| `FORBIDDEN_ORIGIN`                                                 | 403  | POST/DELETE        | —                                                                                            |
-| `USERNAME_TAKEN` / `EMAIL_TAKEN`                                   | 409  | sign up            | message under the field                                                                      |
-| `GAME_NOT_FOUND`                                                   | 404  | join, WS           | "No live game with this ID." / "This game is no longer live (the rematch time is over)."     |
-| `GAME_FULL`                                                        | 409  | join               | "This game already has two players."                                                         |
-| `GAME_NOT_WAITING`                                                 | 409  | cancel             | stays on the page (the opponent just joined)                                                 |
-| `TOO_MANY_LIVE_GAMES`                                              | 503  | create             | "Too many live games are being played. Wait for some time to start a new game."              |
-| `NOT_A_PLAYER`                                                     | 403  | WS                 | server message                                                                               |
-| `GAME_NOT_ACTIVE`                                                  | —    | WS                 | "The game has not started yet: waiting for an opponent."                                     |
-| `GAME_OVER`                                                        | —    | WS                 | "The game is over."                                                                          |
-| `NOT_YOUR_TURN`                                                    | —    | WS                 | "It's your opponent's turn."                                                                 |
-| `ILLEGAL_MOVE`                                                     | —    | WS                 | server message, e.g. "e2-e5 is not a legal move"                                             |
-| `DRAW_TOO_EARLY`                                                   | —    | WS                 | button disabled before move 1                                                                |
-| `DRAW_ALREADY_OFFERED`                                             | —    | WS                 | server message (button disabled while waiting)                                               |
-| `NO_DRAW_OFFER`                                                    | —    | WS                 | server message                                                                               |
-| `GAME_NOT_FINISHED`, `REMATCH_ALREADY_OFFERED`, `NO_REMATCH_OFFER` | —    | WS                 | server message                                                                               |
-| `INVALID_MESSAGE`, `NOT_AUTHENTICATED`, `INTERNAL_ERROR`           | —    | WS                 | server message                                                                               |
-| `BOT_UNAVAILABLE`                                                  | 503  | start a bot game   | "Games against the computer aren't available right now." (the catalogue is refreshed)        |
-| `BOT_BUSY`                                                         | 503  | start a bot game   | "The computer is busy with other games. Try again in N s." (from `Retry-After`; Start waits) |
-| `BOT_GAME_LIMIT`                                                   | 409  | start a bot game   | "You're already playing the computer." with **Continue that game**                           |
-| `TAKEBACK_NOT_AVAILABLE`                                           | —    | WS                 | "There is no move of yours to take back."                                                    |
-| `TAKEBACK_TOO_SOON`                                                | —    | WS                 | "One takeback per second. Try again."                                                        |
-| `NOT_A_BOT_GAME`, `NOT_ALLOWED_IN_BOT_GAME`                        | —    | WS                 | takeback outside a bot game; rematch in one ("use Play again instead")                       |
-| `NOT_CONNECTED`                                                    | —    | frontend only      | "Not connected to the server. Reconnecting…"                                                 |
-| `CONNECTION_ENDED`                                                 | —    | frontend only      | after a final close code: "The connection to this game has ended. Reload the page."          |
-| `NETWORK_ERROR`                                                    | 0    | frontend only      | "Cannot reach the server. Is it running?"                                                    |
+| Code                                                     | HTTP | Where              | Shown to the player                                                                          |
+| -------------------------------------------------------- | ---- | ------------------ | -------------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`                                       | 400  | forms, queries     | the message next to the field                                                                |
+| `INVALID_CREDENTIALS`                                    | 401  | login              | "Invalid login or password"                                                                  |
+| `MISSING_TOKEN` / `INVALID_TOKEN`                        | 401  | any protected call | logged out → Log in                                                                          |
+| `TOKEN_EXPIRED`                                          | 401  | any protected call | nothing (renewed automatically)                                                              |
+| `FORBIDDEN_ORIGIN`                                       | 403  | POST/DELETE        | —                                                                                            |
+| `USERNAME_TAKEN` / `EMAIL_TAKEN`                         | 409  | sign up            | message under the field                                                                      |
+| `GAME_NOT_FOUND`                                         | 404  | join, WS           | "No live game with this ID." / "This game is no longer live."                                |
+| `GAME_FULL`                                              | 409  | join               | "This game already has two players."                                                         |
+| `GAME_NOT_WAITING`                                       | 409  | cancel             | stays on the page (the opponent just joined)                                                 |
+| `TOO_MANY_LIVE_GAMES`                                    | 503  | create             | "Too many live games are being played. Wait for some time to start a new game."              |
+| `NOT_A_PLAYER`                                           | 403  | WS                 | server message                                                                               |
+| `GAME_NOT_ACTIVE`                                        | —    | WS                 | "The game has not started yet: waiting for an opponent."                                     |
+| `GAME_OVER`                                              | —    | WS                 | "The game is over."                                                                          |
+| `NOT_YOUR_TURN`                                          | —    | WS                 | "It's your opponent's turn."                                                                 |
+| `ILLEGAL_MOVE`                                           | —    | WS                 | server message, e.g. "e2-e5 is not a legal move"                                             |
+| `DRAW_TOO_EARLY`                                         | —    | WS                 | button disabled before move 1                                                                |
+| `DRAW_ALREADY_OFFERED`                                   | —    | WS                 | server message (button disabled while waiting)                                               |
+| `NO_DRAW_OFFER`                                          | —    | WS                 | server message                                                                               |
+| `INVALID_MESSAGE`, `NOT_AUTHENTICATED`, `INTERNAL_ERROR` | —    | WS                 | server message                                                                               |
+| `BOT_UNAVAILABLE`                                        | 503  | start a bot game   | "Games against the computer aren't available right now." (the catalogue is refreshed)        |
+| `BOT_BUSY`                                               | 503  | start a bot game   | "The computer is busy with other games. Try again in N s." (from `Retry-After`; Start waits) |
+| `BOT_GAME_LIMIT`                                         | 409  | start a bot game   | "You're already playing the computer." with **Continue that game**                           |
+| `TAKEBACK_NOT_AVAILABLE`                                 | —    | WS                 | "There is no move of yours to take back."                                                    |
+| `TAKEBACK_TOO_SOON`                                      | —    | WS                 | "One takeback per second. Try again."                                                        |
+| `NOT_A_BOT_GAME`                                         | —    | WS                 | takeback outside a bot game                                                                  |
+| `NOT_CONNECTED`                                          | —    | frontend only      | "Not connected to the server. Reconnecting…"                                                 |
+| `CONNECTION_ENDED`                                       | —    | frontend only      | after a final close code: "The connection to this game has ended. Reload the page."          |
+| `NETWORK_ERROR`                                          | 0    | frontend only      | "Cannot reach the server. Is it running?"                                                    |
 
 ## Timers and limits
 
@@ -128,7 +124,6 @@ Every action is on the connection's game, so none carries a game id.
 | Bot games per player    | 1 active                                                | backend `games.service.ts`           | `409 BOT_GAME_LIMIT`                       |
 | Creator away (waiting)  | 60 s                                                    | backend `CREATOR_AWAY_TIMEOUT_MS`    | waiting game removed                       |
 | Waiting game safety net | 4 h (checked every 4 h)                                 | backend `WAITING_GAME_TTL_MS`        | waiting game removed                       |
-| Rematch window          | 60 s                                                    | backend `REMATCH_WINDOW_MS`          | finished game leaves memory                |
 | Heartbeat               | ping every 10 s                                         | backend `ws-server.ts`               | silent connection terminated               |
 | Max WebSocket message   | 16 KB                                                   | backend `ws-server.ts`               | connection closed                          |
 | Max JSON body           | 100 kB                                                  | backend `app.ts`                     | `413 PAYLOAD_TOO_LARGE`                    |

@@ -1,20 +1,21 @@
 /**
  * The live game's logic (GitHub issue #51), for LiveGame.tsx to show: the connection
- * (useGameSocket, with one request per click for draw and rematch offers), the move shown before
- * the server confirms it, refused actions, clocks and countdowns, review after the end, sounds and
- * vibration, and the rematch's navigation.
+ * (useGameSocket, with one request per click for draw offers and takebacks), the move shown before
+ * the server confirms it, refused actions, clocks and countdowns, review after a bot game, sounds
+ * and vibration.
  *
  * - **Shown before the server confirms:** a move appears at once and is replaced by the server's
  *   position, or dropped on a refusal (`displayFen`).
  * - **The latest refused action** shows until the next state from the server (`error`).
- * - **After the end**, "View board" closes the result panel; the moves can then be stepped through
- *   (`reviewing`, `replay`).
+ * - **After the end** the connection closes (4000). A game between people: "View board" opens the
+ *   saved game in Past games (LiveGame.tsx; Quick-Chess/QuickChess_Backend#177). A bot game:
+ *   "Review" closes the result panel and the moves can be stepped through here (`reviewing`,
+ *   `replay`).
  * - **Away:** the opponent's countdown comes from the server; your own is counted here from when
  *   the connection dropped (the server's rule: 1 minute, #74).
  */
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
 import {
   clockMsLeft,
   clocksAt,
@@ -71,7 +72,7 @@ export function useLiveGame(options: LiveGameOptions) {
     if (status === 'not-found' || status === 'forbidden') onGone(status);
   }, [status, onGone]);
   // The game left server memory (4000) before anyone joined (e.g. the 4-hour cleanup). After a
-  // finished game the result stays on screen instead (with "View in past games").
+  // finished game the result stays on screen instead (with "View board" and "Back to lobby").
   const closedWhileWaiting = status === 'ended' && game.status === 'waiting';
   // Ended for good (e.g. 4429 in the middle of a game): no moves or actions can be sent any
   // more, so the board and the buttons are locked instead of failing one by one.
@@ -87,14 +88,6 @@ export function useLiveGame(options: LiveGameOptions) {
   const youWon = game.result?.winner === yourColor;
 
   useGameSounds(game, yourColor);
-
-  // Rematch accepted (by either player) → go to the new game. (The server removes the
-  // finished game at that moment, so it can never be opened again with a rematch set.)
-  const navigate = useNavigate();
-  const nextGameId = game.rematch.nextGameId;
-  useEffect(() => {
-    if (nextGameId) navigate(`/game/${nextGameId}`);
-  }, [nextGameId, navigate]);
 
   const ticking = game.status === 'active';
   const now = useNow(ticking);
@@ -121,8 +114,8 @@ export function useLiveGame(options: LiveGameOptions) {
     (game.turn === bot.color || !!pendingIsCurrent);
   const last = game.moves.at(-1);
 
-  // After the end, "View board" closes the result panel: then the moves can be stepped
-  // through under the board, as in a past game's replay.
+  // After a bot game, "Review" closes the result panel: then the moves can be stepped through
+  // under the board, as in a past game's replay. (A game between people opens its saved game.)
   const reviewing = game.status === 'finished' && resultClosed;
   const replay = useReplay(game.moves, game.fen, reviewing);
   const clockOf = (color: Color) =>

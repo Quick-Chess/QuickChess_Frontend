@@ -23,7 +23,7 @@
  * - **Hidden page during an active game** (another tab or app; on phones the app in the
  *   background, GitHub issue #74): the connection is closed on purpose, so the server's 1-minute
  *   away rule starts and the opponent sees it; shown again → reconnect at once. Not while waiting
- *   (you may need another app to share the link) or after the game (the rematch offer stays open).
+ *   (you may need another app to share the link) or after the game (the connection has closed).
  */
 import {
   CLOSE_CODES,
@@ -41,7 +41,7 @@ import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
 
 /**
  * Why the connection ended for good (no more retries):
- *   ended      the game left server memory (rematch started, rematch window over, removed)
+ *   ended      the game left server memory (it ended: the result came first; or it was removed)
  *   not-found  no such game (e.g. the server restarted and live games were lost)
  *   forbidden  you don't play in this game
  *   limited    too many messages or connections
