@@ -10,18 +10,18 @@
  * A game against the computer (#61): its side shows the computer's icon, name and strength,
  * and the header says who you played and whether it counts (assisted or aborted games don't).
  *
- * Opened right after a game ended (View board, or a finished game's /game/<id>;
- * Quick-Chess/QuickChess_Backend#177): the backend saves the game in the background, so it may not
- * be there yet. Then a 404 is asked once more after a second; still missing → "Game not found.
- * Try refreshing the page." Opened from the list, a game is already saved: no second request.
+ * A plain page however it is opened (the list, View board, a finished game's /game/<id>;
+ * Quick-Chess/QuickChess_Backend#177): saved → the replay; a 404 → "Game not found. Try
+ * refreshing the page." (the backend saves a game in the background, so a click in the first
+ * moment after the end can meet it unsaved; a refresh then opens it). Other errors follow the
+ * app's query rule (shared/api/queryClient.ts): retried when the server can't be reached or
+ * answers 5xx, never on a 404.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import {
   gameKeys,
   gamesApi,
-  isJustFinished,
   type Color,
   type BotView,
   type PastGame,
@@ -45,21 +45,12 @@ export default function PastGameRoute() {
   return <PastGamePage key={gameId} gameId={gameId} />;
 }
 
-/** Right after the end: how long before asking for a game that isn't saved yet once more. */
-const SAVE_RETRY_DELAY_MS = 1000;
-
 function PastGamePage({ gameId }: { gameId: string }) {
-  // Read once: the router state of the navigation that opened this page.
-  const location = useLocation();
-  const [justFinished] = useState(() => isJustFinished(location.state));
   // A saved game never changes: once loaded, it stays (a 401 logs out, shared/api/queryClient.ts).
   const saved = useQuery({
     queryKey: gameKeys.past(gameId),
     queryFn: () => gamesApi.pastGame(gameId),
     staleTime: Infinity,
-    // One more request for a just-finished game that isn't saved yet; nothing else is retried.
-    retry: (failures, error) => justFinished && isNotFound(error) && failures < 1,
-    retryDelay: SAVE_RETRY_DELAY_MS,
   });
 
   if (saved.isPending) return <p className="text-stone-400">Opening game…</p>;

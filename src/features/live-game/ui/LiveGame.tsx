@@ -8,7 +8,6 @@ import { Link, useNavigate } from 'react-router';
 import {
   botShortName,
   GameBoard,
-  JUST_FINISHED,
   MoveReplay,
   pastGameLink,
   statusText,
@@ -74,7 +73,7 @@ export function LiveGame(props: LiveGameOptions) {
   // A game between people (Quick-Chess/QuickChess_Backend#177): "View board" opens the saved game
   // from Past games. The connection has closed with the end; the server holds only live games.
   const navigate = useNavigate();
-  const viewSavedGame = () => navigate(pastGameLink(game.gameId), { state: JUST_FINISHED });
+  const viewSavedGame = () => navigate(pastGameLink(game.gameId));
   // Backspace on the board takes back, in a bot game (#60).
   function onBoardKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Backspace' && canTakeBack) {

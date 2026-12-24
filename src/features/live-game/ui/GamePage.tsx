@@ -23,7 +23,6 @@ import { useSession, signOutReasonOf } from '../../auth/index.ts';
 import {
   gamesApi,
   joinedGameFrom,
-  JUST_FINISHED,
   pastGameLink,
   type GameWithColor,
 } from '../../../entities/game/index.ts';
@@ -61,11 +60,11 @@ function GamePage({ gameId }: { gameId: string }) {
 
   /**
    * No live game with this id (the join said so, or later the connection: 4404, e.g. after a
-   * server restart, or a reload just after the end): open it from Past games. It may have only
-   * just finished and still be saving, so that page asks once more before "Game not found".
+   * server restart, or a reload after the end): open it from Past games, which says "Game not
+   * found. Try refreshing the page." if it isn't one of your saved games.
    */
   const showNotLive = useCallback(() => {
-    navigate(pastGameLink(gameId), { replace: true, state: JUST_FINISHED });
+    navigate(pastGameLink(gameId), { replace: true });
   }, [gameId, navigate]);
 
   /** The connection ended for good because the game isn't live, or isn't yours. */

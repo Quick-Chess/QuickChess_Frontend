@@ -119,11 +119,9 @@ describe('opening the page', () => {
     );
     renderApp('/game/AbCd2345');
 
-    // Asked once more after a second: it may have only just finished (backend #177).
-    expect(
-      await screen.findByText('Game not found. Try refreshing the page.', {}, { timeout: 3000 }),
-    ).toBeInTheDocument();
-    expect(requests.filter((r) => r.path === '/me/past-games/AbCd2345')).toHaveLength(2);
+    expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
+    // Asked once: a 404 is never retried (backend #177).
+    expect(requests.filter((r) => r.path === '/me/past-games/AbCd2345')).toHaveLength(1);
     expect(screen.queryByRole('link', { name: /Back to/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   });
@@ -656,22 +654,20 @@ describe('game over', () => {
     expect(await screen.findByText('Move 1 of 1')).toBeInTheDocument();
   });
 
-  it('the game is saved a moment after the end → asked once more after a second, then it opens', async () => {
+  it('"View board" on a game that is not saved → "Game not found. Try refreshing the page." after one request', async () => {
     let asked = 0;
     await openGame(sampleGame(), 'white', (request) => {
       if (request.path !== '/me/past-games/AbCd2345') return undefined;
       asked += 1;
-      return asked === 1
-        ? { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') }
-        : { status: 200, body: savedGame() };
+      return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
     });
     const user = userEvent.setup();
     stateIs(won());
 
     await user.click(screen.getByRole('button', { name: 'View board' }));
 
-    expect(await screen.findByText('Move 1 of 1', {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(asked).toBe(2);
+    expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
+    expect(asked).toBe(1);
   });
 
   it('absent player endings say who was absent', async () => {
@@ -910,18 +906,18 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
     expect(socketsToFirstGameLater()).toBe(1);
   });
 
-  it('4404 and the game is not saved → "Game not found. Try refreshing the page."', async () => {
-    const socket = await openGame(sampleGame(), 'white', (request) =>
-      request.path === '/me/past-games/AbCd2345'
-        ? { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') }
-        : undefined,
-    );
+  it('4404 and the game is not saved → "Game not found. Try refreshing the page." after one request', async () => {
+    let asked = 0;
+    const socket = await openGame(sampleGame(), 'white', (request) => {
+      if (request.path !== '/me/past-games/AbCd2345') return undefined;
+      asked += 1;
+      return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
+    });
 
     act(() => socket.drop(4404, 'Game not found'));
 
-    expect(
-      await screen.findByText('Game not found. Try refreshing the page.', {}, { timeout: 3000 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
+    expect(asked).toBe(1);
     expect(socketsToFirstGameLater()).toBe(1);
   });
 

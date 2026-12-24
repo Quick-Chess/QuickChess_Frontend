@@ -183,7 +183,12 @@ export function sampleGame(overrides: Partial<GameView> = {}): GameView {
  * The whole app (providers, routes, session) at `path`, as ClientRoot.tsx renders it (a data router, in memory).
  * `router` can go back (router.navigate(-1)) like the browser's Back button.
  */
-export function renderApp(path: string, history: string[] = []) {
+export function renderApp(
+  path: string,
+  history: string[] = [],
+  /** `appRetries`: keep the app's retry rule (shared/api/queryClient.ts) instead of none. */
+  { appRetries = false }: { appRetries?: boolean } = {},
+) {
   const router = createMemoryRouter(
     [
       {
@@ -197,9 +202,9 @@ export function renderApp(path: string, history: string[] = []) {
     ],
     { initialEntries: [...history, path] },
   );
-  // A fresh query cache per test, without retries (tests answer once).
+  // A fresh query cache per test, without retries (tests answer once) unless asked for.
   const queryClient = createQueryClient();
-  queryClient.setDefaultOptions({ queries: { retry: false } });
+  if (!appRetries) queryClient.setDefaultOptions({ queries: { retry: false } });
   return {
     ...render(
       <AppProviders queryClient={queryClient}>

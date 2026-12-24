@@ -1392,14 +1392,17 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   View board opens `/past-games/<id>` from the database; a click on the dark area around the
   panel, Escape and the Android back button do the same. No New game button: Back to lobby is
   where games start. Bot games are unchanged (Review, Play again, Change settings).
-- **Saved in the background:** the backend saves a finished game after sending the result, so
-  right after the end Past games can answer `404`. Opened from the end of a game (router state
-  `JUST_FINISHED`), the page asks **once more after 1 second**; still missing → **"Game not found.
-  Try refreshing the page."** A refresh then opens it. Opened from the list, a game is already
-  saved: no second request. One retry, not more: the user's call; the message covers the rest.
+- **Past games is a plain page:** one request however it is opened (the list, View board, a
+  finished game's `/game/<id>`): saved → the replay; `404` → **"Game not found. Try refreshing the
+  page."** Other errors follow the app's query rule (`shared/api/queryClient.ts`: retried when the
+  server can't be reached or answers 5xx). The backend saves a game in the background, so a click
+  in the first moment after the end can meet it unsaved; the message says what to do, and a
+  refresh opens it. **No retry for that moment:** a first version asked once more after 1 second
+  (router state `JUST_FINISHED`); the review removed it (it also replaced the 5xx rule, so a
+  network error got no retry), as the save nearly always finishes before the click.
 - **A finished game's `/game/<id>`** (a reload after the end, a link opened later): the join
   answers `GAME_NOT_FOUND` (or the socket `4404`), and the page goes straight to `/past-games/<id>`
-  with the same rule. It used to ask Past games itself first; now that page does it, once.
+  with the same rule. It used to ask Past games itself first; now that page does it.
 - **Removed:** `RematchControls`, the rematch messages (`offer_rematch`, `accept_rematch`,
   `decline_rematch`), the rematch sound, the move to `nextGameId`, the review state and the New
   game form under the board for games between people, `rematch` and `rematchOf` in the live
@@ -1417,10 +1420,11 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
 - **Live check** (both servers locally, a browser against a scripted opponent): the panel shows
   View board and Back to lobby; a click beside the board does nothing, on the dark area opens the
   saved game; the opponent got the last `game_state`, then `4000`; a finished game's `/game/<id>`
-  opens its replay; an unknown id asks twice from `/game/<id>` and once from `/past-games/<id>`,
-  then shows the message.
+  opens its replay; an unknown id asks once, from `/game/<id>` and from `/past-games/<id>`, then
+  shows the message.
 - **Tests:** the panel's buttons (View board and the Back to lobby link only); the dark area opens
-  the saved game, a click inside the panel doesn't; Escape on the panel; a game saved a moment late
-  opens after the one retry; not saved → exactly two requests from `/game/<id>`, one (no retry)
-  from `/past-games/<id>`.
+  the saved game, a click inside the panel doesn't; Escape on the panel; a saved game opens after
+  one request; not saved → the message after exactly one request from View board, from
+  `/game/<id>` (the join or `4404`) and from the list or a link; a `503` is retried twice (the app's
+  rule, `renderApp`'s `appRetries`) and then shows "Could not load the game. Please try again."
 - **Step number:** F58 is taken by the open PRs #164 and #162; whichever merges later renumbers.
