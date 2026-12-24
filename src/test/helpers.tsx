@@ -170,8 +170,6 @@ export function sampleGame(overrides: Partial<GameView> = {}): GameView {
     disconnectMsLeft: { white: null, black: null },
     drawOffer: null,
     result: null,
-    rematch: { offeredBy: null, declinedBy: null, nextGameId: null, closed: false },
-    rematchOf: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     startedAt: '2026-01-01T00:00:00.000Z',
     endedAt: null,

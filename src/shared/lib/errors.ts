@@ -31,12 +31,11 @@ const TEXTS: Record<ErrorContext, Record<string, string>> = {
     NOT_YOUR_TURN: "It's your opponent's turn.",
     GAME_OVER: 'The game is over.',
     GAME_NOT_ACTIVE: 'The game has not started yet: waiting for an opponent.',
-    GAME_NOT_FOUND: 'This game is no longer live (the rematch time is over).',
+    GAME_NOT_FOUND: 'This game is no longer live.',
     // Bot games (#58, backend #94).
     TAKEBACK_NOT_AVAILABLE: 'There is no move of yours to take back.',
     TAKEBACK_TOO_SOON: 'One takeback per second. Try again.',
     NOT_A_BOT_GAME: 'Takebacks are only for games against the computer.',
-    NOT_ALLOWED_IN_BOT_GAME: 'Not in a game against the computer: use Play again instead.',
   },
 };
 

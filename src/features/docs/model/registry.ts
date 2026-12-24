@@ -79,7 +79,7 @@ const ENTRIES: Omit<Doc, 'body' | 'lead' | 'readingMinutes'>[] = [
   {
     slug: 'user-guide',
     title: 'User guide',
-    description: 'Every screen and button: your account, the lobby, playing, rematch and history.',
+    description: 'Every screen and button: your account, the lobby, playing and history.',
     group: 'players',
     icon: '♘',
   },

@@ -1380,3 +1380,47 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
 - **Where the options come from:** every level, range and label in the setup comes from
   `GET /bots` (backend `engine/strength.ts`); the docs' level table copies it for readers. When
   the backend's levels change, this page changes in the same pull request.
+
+## Step F59 — The end of a game: no rematch; View board opens the saved game (GitHub issue #166, Quick-Chess/QuickChess_Backend#177)
+
+- **Why:** the server will hold only waiting and active games. A game's connection closes when it
+  ends (`4000`), and a finished game is read only from the database. Rematch ran over that
+  connection during a 60-second window, so it is removed instead of rebuilt on the old rules
+  (backend story #177). The backend part follows this one: the page works with today's backend
+  (its window simply closes the socket later) and with #177's.
+- **The result panel (a game between people):** the result, **View board** and **Back to lobby**.
+  View board opens `/past-games/<id>` from the database; a click on the dark area around the
+  panel, Escape and the Android back button do the same. No New game button: Back to lobby is
+  where games start. Bot games are unchanged (Review, Play again, Change settings).
+- **Saved in the background:** the backend saves a finished game after sending the result, so
+  right after the end Past games can answer `404`. Opened from the end of a game (router state
+  `JUST_FINISHED`), the page asks **once more after 1 second**; still missing → **"Game not found.
+  Try refreshing the page."** A refresh then opens it. Opened from the list, a game is already
+  saved: no second request. One retry, not more: the user's call; the message covers the rest.
+- **A finished game's `/game/<id>`** (a reload after the end, a link opened later): the join
+  answers `GAME_NOT_FOUND` (or the socket `4404`), and the page goes straight to `/past-games/<id>`
+  with the same rule. It used to ask Past games itself first; now that page does it, once.
+- **Removed:** `RematchControls`, the rematch messages (`offer_rematch`, `accept_rematch`,
+  `decline_rematch`), the rematch sound, the move to `nextGameId`, the review state and the New
+  game form under the board for games between people, `rematch` and `rematchOf` in the live
+  game's schema, `inRematchWindow` in insights (never shown), the `NOT_ALLOWED_IN_BOT_GAME` text
+  (only a rematch in a bot game got it) and the "60 s rematch window" figure in the docs.
+  The schemas drop fields they don't know, so today's backend still parses.
+- **Kept:** `rematchOf` in saved games and the insights' rematch rate: old games keep their data
+  (backend #177 keeps the column).
+- **Known gaps (backend #177):** a game saved under another id (backend #89), or a save that
+  failed, ends on "Game not found. Try refreshing the page." for good. Only the two players can
+  open a finished game.
+- **Escape** reaches the panel only when the focus is in it (unchanged from before): right after a
+  move the focus is on the board. Not changed on purpose: the Android back button sends its Escape
+  to the panel itself, and that is the case that matters.
+- **Live check** (both servers locally, a browser against a scripted opponent): the panel shows
+  View board and Back to lobby; a click beside the board does nothing, on the dark area opens the
+  saved game; the opponent got the last `game_state`, then `4000`; a finished game's `/game/<id>`
+  opens its replay; an unknown id asks twice from `/game/<id>` and once from `/past-games/<id>`,
+  then shows the message.
+- **Tests:** the panel's buttons (View board and the Back to lobby link only); the dark area opens
+  the saved game, a click inside the panel doesn't; Escape on the panel; a game saved a moment late
+  opens after the one retry; not saved → exactly two requests from `/game/<id>`, one (no retry)
+  from `/past-games/<id>`.
+- **Step number:** F58 is taken by the open PRs #164 and #162; whichever merges later renumbers.

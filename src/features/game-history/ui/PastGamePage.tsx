@@ -9,12 +9,19 @@
  *
  * A game against the computer (#61): its side shows the computer's icon, name and strength,
  * and the header says who you played and whether it counts (assisted or aborted games don't).
+ *
+ * Opened right after a game ended (View board, or a finished game's /game/<id>;
+ * Quick-Chess/QuickChess_Backend#177): the backend saves the game in the background, so it may not
+ * be there yet. Then a 404 is asked once more after a second; still missing → "Game not found.
+ * Try refreshing the page." Opened from the list, a game is already saved: no second request.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router';
+import { useState } from 'react';
+import { useLocation, useParams } from 'react-router';
 import {
   gameKeys,
   gamesApi,
+  isJustFinished,
   type Color,
   type BotView,
   type PastGame,
@@ -38,23 +45,36 @@ export default function PastGameRoute() {
   return <PastGamePage key={gameId} gameId={gameId} />;
 }
 
+/** Right after the end: how long before asking for a game that isn't saved yet once more. */
+const SAVE_RETRY_DELAY_MS = 1000;
+
 function PastGamePage({ gameId }: { gameId: string }) {
+  // Read once: the router state of the navigation that opened this page.
+  const location = useLocation();
+  const [justFinished] = useState(() => isJustFinished(location.state));
   // A saved game never changes: once loaded, it stays (a 401 logs out, shared/api/queryClient.ts).
   const saved = useQuery({
     queryKey: gameKeys.past(gameId),
     queryFn: () => gamesApi.pastGame(gameId),
     staleTime: Infinity,
+    // One more request for a just-finished game that isn't saved yet; nothing else is retried.
+    retry: (failures, error) => justFinished && isNotFound(error) && failures < 1,
+    retryDelay: SAVE_RETRY_DELAY_MS,
   });
 
   if (saved.isPending) return <p className="text-stone-400">Opening game…</p>;
   if (saved.isError) {
-    const notYours = saved.error instanceof ApiError && saved.error.status === 404;
-    const text = notYours
-      ? 'This game is not in your past games.'
+    const text = isNotFound(saved.error)
+      ? 'Game not found. Try refreshing the page.'
       : 'Could not load the game. Please try again.';
     return <Message gameId={gameId} text={text} />;
   }
   return <Replay game={saved.data} />;
+}
+
+/** 404: not one of your saved games (or not saved yet). */
+function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
 }
 
 function Message({ gameId, text }: { gameId: string; text: string }) {

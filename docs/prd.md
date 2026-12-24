@@ -56,7 +56,7 @@ friend**, with a clean history of your games.
 | Games      | Create with colour choice, share link or ID, join, cancel before anyone joins, list current games |
 | Play       | Drag or click moves, legal-move hints, promotion chooser, check highlight, sounds, live clocks    |
 | Rules      | Full chess rules, automatic draws, 10+0 clock, 60 s opening-move rule, 60 s disconnect rule       |
-| Social     | Draw offers, resign, rematch with colours swapped, opponent presence                              |
+| Social     | Draw offers, resign, opponent presence                                                            |
 | History    | Past games (filter, pages), win/loss/draw record, move-by-move replay with clocks                 |
 | Operations | Health checks, structured logs saved to the database, admin dashboard, live-game capacity limit   |
 
@@ -109,12 +109,12 @@ Priority: **P0** must have for launch quality, **P1** should have, **P2** nice t
 
 ### 6.4 After the game
 
-| ID   | Requirement                                                        | Priority | Status                                                                                  |
-| ---- | ------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------- |
-| AF-1 | Result panel with reason; rematch within 60 s with colours swapped | P0       | ✅                                                                                      |
-| AF-2 | Every finished game saved with moves and clocks                    | P0       | 🟡 (no retry: [Backend #7](https://github.com/Quick-Chess/QuickChess_Backend/issues/7)) |
-| AF-3 | Past games list, filters, record, replay                           | P0       | ✅                                                                                      |
-| AF-4 | Download a game as PGN                                             | P1       | ⬜                                                                                      |
+| ID   | Requirement                                                                          | Priority | Status                                                                                  |
+| ---- | ------------------------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------- |
+| AF-1 | Result panel with reason; View board opens the saved game (no rematch, backend #177) | P0       | ✅                                                                                      |
+| AF-2 | Every finished game saved with moves and clocks                                      | P0       | 🟡 (no retry: [Backend #7](https://github.com/Quick-Chess/QuickChess_Backend/issues/7)) |
+| AF-3 | Past games list, filters, record, replay                                             | P0       | ✅                                                                                      |
+| AF-4 | Download a game as PGN                                                               | P1       | ⬜                                                                                      |
 
 ## 7. Non-functional requirements
 
@@ -158,7 +158,7 @@ a strength I choose, so I can play or practise any time._
 | BOT-5 | Bot thinking runs off the main server thread with a capped engine pool                         | P0       | [BE #59](https://github.com/Quick-Chess/QuickChess_Backend/issues/59), [BE #63](https://github.com/Quick-Chess/QuickChess_Backend/issues/63) (load test)                                                            |
 | BOT-6 | Bot games saved and replayable; shown as "vs Stockfish (level)"                                | P1       | [BE #62](https://github.com/Quick-Chess/QuickChess_Backend/issues/62), [FE #61](https://github.com/Quick-Chess/QuickChess_Frontend/issues/61)                                                                       |
 | BOT-7 | Bot games counted separately from games against people in the record                           | P1       | [BE #62](https://github.com/Quick-Chess/QuickChess_Backend/issues/62), [FE #61](https://github.com/Quick-Chess/QuickChess_Frontend/issues/61)                                                                       |
-| BOT-8 | Bot accepts or declines draw offers by evaluation; no rematch negotiation needed               | P2       | [BE #61](https://github.com/Quick-Chess/QuickChess_Backend/issues/61), [FE #60](https://github.com/Quick-Chess/QuickChess_Frontend/issues/60)                                                                       |
+| BOT-8 | Bot accepts or declines draw offers by evaluation                                              | P2       | [BE #61](https://github.com/Quick-Chess/QuickChess_Backend/issues/61), [FE #60](https://github.com/Quick-Chess/QuickChess_Frontend/issues/60)                                                                       |
 
 **Decisions** (agreed 20 and 22 Dec 2026, [Backend #16](https://github.com/Quick-Chess/QuickChess_Backend/issues/16)):
 
@@ -190,7 +190,6 @@ strangers.
 | Games that end by `disconnected`           | < 5 % of games      |
 | Finished games successfully saved          | > 99.9 %            |
 | Server errors (5xx) per 1,000 requests     | < 1                 |
-| Rematch rate                               | > 25 % of games     |
 | (v2) Bot games per weekly active user      | tracked from launch |
 
 ## 10. Risks

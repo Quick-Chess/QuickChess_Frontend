@@ -30,7 +30,6 @@ To move, drag a piece or click it, then click where it should go.
 | ⏱ **Clock**             | 10 minutes each. Your clock only runs on your turn.            |
 | 📶 **Stay on the page** | Leaving the game page for more than a minute loses the game.   |
 | 🤝 **Draws**            | Offer a draw any time after the first move.                    |
-| 🔁 **Rematch**          | Play again with colours swapped, within a minute of the end.   |
 | 📜 **History**          | Every finished game is saved in **Past games**, with a replay. |
 
 ## Next steps

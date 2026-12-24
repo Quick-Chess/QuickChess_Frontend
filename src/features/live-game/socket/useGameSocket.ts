@@ -52,9 +52,6 @@ export interface GameSocket {
   offerDraw(): void;
   acceptDraw(): void;
   declineDraw(): void;
-  offerRematch(): void;
-  acceptRematch(): void;
-  declineRematch(): void;
   /** Bot games only (#94): on your turn, take back the bot's last move and yours. */
   takeback(): void;
 }
@@ -143,9 +140,6 @@ export function useGameSocket(options: {
     offerDraw: () => send({ type: 'offer_draw' }),
     acceptDraw: () => send({ type: 'accept_draw' }),
     declineDraw: () => send({ type: 'decline_draw' }),
-    offerRematch: () => send({ type: 'offer_rematch' }),
-    acceptRematch: () => send({ type: 'accept_rematch' }),
-    declineRematch: () => send({ type: 'decline_rematch' }),
     takeback: () => send({ type: 'takeback' }),
   };
 }

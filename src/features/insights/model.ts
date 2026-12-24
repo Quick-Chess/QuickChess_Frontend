@@ -57,7 +57,6 @@ export const summarySchema = z.object({
   games: z.object({
     live: count,
     waiting: count,
-    inRematchWindow: count,
     maxLiveGames: count,
     startedSinceServerStart: count,
     finishedSinceServerStart: count,

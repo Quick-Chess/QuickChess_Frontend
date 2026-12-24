@@ -185,7 +185,6 @@ const KEY_FACTS = [
   { value: '10 min', label: 'per player, every game' },
   { value: '60 s', label: 'for White’s opening move' },
   { value: '60 s', label: 'to reconnect if you leave' },
-  { value: '60 s', label: 'rematch window' },
 ];
 
 function DocsHome() {
@@ -249,7 +248,7 @@ function DocsHome() {
         </ol>
       </section>
 
-      <section aria-label="Key facts" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section aria-label="Key facts" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {KEY_FACTS.map((fact) => (
           <div
             key={fact.label}

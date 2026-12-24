@@ -201,9 +201,6 @@ describe('messages and actions', () => {
       probe.socket!.offerDraw();
       probe.socket!.acceptDraw();
       probe.socket!.declineDraw();
-      probe.socket!.offerRematch();
-      probe.socket!.acceptRematch();
-      probe.socket!.declineRematch();
       probe.socket!.takeback();
     });
     expect(latest().sent).toEqual([
@@ -213,9 +210,6 @@ describe('messages and actions', () => {
       { type: 'offer_draw' },
       { type: 'accept_draw' },
       { type: 'decline_draw' },
-      { type: 'offer_rematch' },
-      { type: 'accept_rematch' },
-      { type: 'decline_rematch' },
       { type: 'takeback' },
     ]);
   });
