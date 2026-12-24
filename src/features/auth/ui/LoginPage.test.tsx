@@ -377,6 +377,9 @@ describe('sign up', () => {
       expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true'),
     );
     expect(screen.getByText(message)).toBeInTheDocument();
+    // Only that field: nothing under Username, and still on the sign-up screen.
+    expect(screen.getByLabelText('Username')).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('heading', { name: 'Sign up' })).toBeInTheDocument();
   });
 });
 
