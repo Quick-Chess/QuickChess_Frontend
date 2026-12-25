@@ -7,7 +7,6 @@ import type { KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   AssistedBadge,
-  botShortName,
   describeHint,
   GameBoard,
   MoveReplay,
@@ -69,8 +68,6 @@ export function LiveGame(props: LiveGameOptions) {
     botThinking,
     awayLimitMs,
     backFromAway,
-    drawBlockedPlies,
-    drawDeclinedNow,
     canTakeBack,
     hint,
     hintsLeft,
@@ -79,7 +76,6 @@ export function LiveGame(props: LiveGameOptions) {
     canHint,
     requestHint,
   } = live;
-  const botName = bot ? botShortName(bot) : undefined;
   // A game between people (Quick-Chess/QuickChess_Backend#177): "View board" opens the saved game
   // from Past games. The connection has closed with the end; the server holds only live games.
   const navigate = useNavigate();
@@ -257,14 +253,8 @@ export function LiveGame(props: LiveGameOptions) {
             aria-label="Game actions"
             className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-center gap-2 border-t border-line bg-canvas/95 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:static md:z-auto md:block md:space-y-2 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none short-landscape:static short-landscape:block short-landscape:space-y-2 short-landscape:border-0 short-landscape:bg-transparent short-landscape:p-0"
           >
-            <DrawControls
-              game={game}
-              yourColor={yourColor}
-              socket={socket}
-              botName={botName}
-              blockedPlies={drawBlockedPlies}
-              declinedNow={drawDeclinedNow}
-            />
+            {/* No draw offers against the computer (#171): Resign, or an automatic draw. */}
+            {!bot && <DrawControls game={game} yourColor={yourColor} socket={socket} />}
             {bot && (
               <TakebackControl
                 enabled={canTakeBack}

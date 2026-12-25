@@ -36,6 +36,7 @@ const TEXTS: Record<ErrorContext, Record<string, string>> = {
     TAKEBACK_NOT_AVAILABLE: 'There is no move of yours to take back.',
     TAKEBACK_TOO_SOON: 'One takeback per second. Try again.',
     NOT_A_BOT_GAME: 'Takebacks and hints are only for games against the computer.',
+    NO_DRAW_IN_BOT_GAME: 'Draw offers are only for games between people.',
     // Hints (#128, backend #142). HINT_NOT_AVAILABLE: the server's message says why.
     HINT_LIMIT_REACHED: "You've used all your hints in this game.",
   },
