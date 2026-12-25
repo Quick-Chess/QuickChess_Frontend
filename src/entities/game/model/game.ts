@@ -137,6 +137,10 @@ export const gameViewSchema = z.object({
   ...botFields,
   /** Takebacks (or hints) were used: this game won't count in the record (#94). */
   assisted: z.boolean().default(false),
+  /** Hints used in this bot game (#128, backend #142). */
+  hintsUsed: z.number().int().default(0),
+  /** Hints left in this game (3 to start); null in a game between two people. */
+  hintsLeft: z.number().int().nullable().default(null),
   createdAt: isoDateSchema,
   startedAt: isoDateSchema.nullable(),
   endedAt: isoDateSchema.nullable(),
@@ -163,3 +167,12 @@ export const gameSummarySchema = z
   })
   .refine(hasOneRealPlayer, ONE_REAL_PLAYER);
 export type GameSummary = z.infer<typeof gameSummarySchema>;
+
+/**
+ * Which position a hint is for: moves played and takebacks (the backend's botMoveToken). A
+ * takeback and new moves can bring back the same number of moves in a different position, so
+ * the number of moves alone isn't enough.
+ */
+export function hintToken(game: Pick<GameView, 'moves' | 'takebacks'>): string {
+  return `${game.moves.length}:${game.takebacks}`;
+}

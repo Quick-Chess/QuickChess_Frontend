@@ -33,6 +33,7 @@ const CATALOG = {
   ],
   custom: null,
   timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
+  hintsPerGame: 3,
 };
 
 const E4: PlayedMove = { color: 'white', from: 'e2', to: 'e4', san: 'e4', clockMsLeft: 600_000 };
@@ -335,7 +336,7 @@ describe('the result panel', () => {
   it('with takebacks: not counted in your record', async () => {
     await openGame(finished({ winner: 'white', reason: 'checkmate' }, { takebacks: 2 }));
     expect(screen.getByRole('alertdialog')).toHaveTextContent(
-      'Played with 2 takebacks: not counted in your record.',
+      'Assisted game: not counted (played with 2 takebacks).',
     );
   });
 
@@ -411,5 +412,235 @@ describe('the result panel', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Play again/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Rematch/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('hints (#128)', () => {
+  /** alice (White) to move against the computer, with hints from the server. */
+  const hintGame = (overrides: Partial<GameView> = {}) =>
+    botGame({ hintsUsed: 0, hintsLeft: 3, ...overrides });
+  const hintButton = () => screen.getByRole('button', { name: /^Hint/ });
+  const hintStatus = () => hintButton().parentElement!.querySelector('[role="status"]')!;
+  const board = () => screen.getByTestId('board');
+  /** The server's answer to a hint request: the game_state that counts it, then the hint. */
+  function serverGivesHint(socket: FakeWebSocket, game: GameView, from = 'g1', to = 'f3') {
+    const left = (game.hintsLeft ?? 3) - 1;
+    const counted = { ...game, hintsUsed: game.hintsUsed + 1, hintsLeft: left, assisted: true };
+    act(() => socket.receive({ type: 'game_state', game: counted, yourColor: 'white' }));
+    act(() => socket.receive({ type: 'hint', from, to, hintsLeft: left }));
+    return counted;
+  }
+
+  it('the first time asks; Use hint sends one request, then the arrow, the words and Assisted', async () => {
+    const { socket } = await openGame(hintGame());
+    const user = userEvent.setup();
+    expect(hintButton()).toHaveTextContent('Hint (3 left)');
+    expect(screen.queryByText('Assisted')).not.toBeInTheDocument();
+
+    await user.click(hintButton());
+    const dialog = screen.getByRole('alertdialog', { name: 'Use a hint?' });
+    expect(dialog).toHaveTextContent(
+      "Using a hint means this game won't count toward your record.",
+    );
+    expect(socket.sent.some((m) => m.type === 'request_hint')).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: 'Use hint' }));
+
+    expect(socket.sent.at(-1)).toEqual({ type: 'request_hint' });
+    // Waiting: a spinner, and no second request.
+    expect(hintButton()).toBeDisabled();
+    expect(hintButton()).toHaveAttribute('aria-busy', 'true');
+
+    serverGivesHint(socket, hintGame());
+    expect(board()).toHaveAttribute('data-hint', 'g1-f3');
+    // Outlined (the board puts square styles on the square's inner box).
+    expect(square('g1').querySelector('div')!.style.boxShadow).toContain('inset');
+    expect(square('f3').querySelector('div')!.style.boxShadow).toContain('inset');
+    expect(hintStatus()).toHaveTextContent('Hint: knight from g1 to f3');
+    expect(hintButton()).toHaveTextContent('Hint (2 left)');
+    // One hint per position: asking again would give the same move.
+    expect(hintButton()).toBeDisabled();
+    expect(screen.getByText('Assisted')).toBeInTheDocument();
+    expect(socket.sent.filter((m) => m.type === 'request_hint')).toHaveLength(1);
+  });
+
+  it('by keyboard: Enter on Hint, the question opens on Cancel, Tab to Use hint, Enter', async () => {
+    const { socket } = await openGame(hintGame());
+    const user = userEvent.setup();
+    hintButton().focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Use hint' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(socket.sent.at(-1)).toEqual({ type: 'request_hint' });
+  });
+
+  it('the count goes 3 → 0, then the button stays disabled', async () => {
+    localStorage.setItem('quickchess.hintNoConfirm', '1');
+    const { socket } = await openGame(hintGame());
+    const user = userEvent.setup();
+    let game = hintGame();
+    for (const [left, moves] of [
+      [2, [E4, E5]],
+      [1, [E4, E5, NF3, NC6]],
+      [0, [E4, E5, NF3, NC6, E4, E5]],
+    ] as const) {
+      await user.click(hintButton());
+      game = serverGivesHint(socket, game);
+      expect(hintButton()).toHaveTextContent(`Hint (${left} left)`);
+      // You move and the computer answers: a new position.
+      game = { ...game, moves: [...moves] };
+      stateIs(game);
+    }
+    expect(hintButton()).toBeDisabled();
+    expect(socket.sent.filter((m) => m.type === 'request_hint')).toHaveLength(3);
+  });
+
+  it("disabled on the computer's move; no button after the game or with an older server", async () => {
+    await openGame(hintGame({ moves: [E4], turn: 'black' }));
+    expect(hintButton()).toBeDisabled();
+
+    stateIs(hintGame({ status: 'finished', result: { winner: 'black', reason: 'resignation' } }));
+    expect(screen.queryByRole('button', { name: /^Hint/ })).not.toBeInTheDocument();
+  });
+
+  it('an older server (no hintsLeft): no hint button', async () => {
+    await openGame(botGame());
+    expect(screen.getByRole('button', { name: /Take back/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Hint/ })).not.toBeInTheDocument();
+  });
+
+  it('Cancel sends nothing; "Don\'t ask again" is remembered on this device', async () => {
+    const { socket } = await openGame(hintGame());
+    const user = userEvent.setup();
+    await user.click(hintButton());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(socket.sent.some((m) => m.type === 'request_hint')).toBe(false);
+
+    await user.click(hintButton());
+    await user.click(screen.getByRole('checkbox', { name: "Don't ask again" }));
+    await user.click(screen.getByRole('button', { name: 'Use hint' }));
+    expect(socket.sent.at(-1)).toEqual({ type: 'request_hint' });
+    expect(localStorage.getItem('quickchess.hintNoConfirm')).toBe('1');
+
+    // The next time: no question.
+    act(() =>
+      socket.receive({ type: 'error', code: 'HINT_NOT_AVAILABLE', message: 'x', details: {} }),
+    );
+    await user.click(hintButton());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(socket.sent.filter((m) => m.type === 'request_hint')).toHaveLength(2);
+  });
+
+  it('an assisted game (a takeback was used) asks nothing', async () => {
+    const { socket } = await openGame(hintGame({ assisted: true, takebacks: 1 }));
+    const user = userEvent.setup();
+    expect(screen.getByText('Assisted')).toBeInTheDocument();
+    await user.click(hintButton());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(socket.sent.at(-1)).toEqual({ type: 'request_hint' });
+  });
+
+  it('the arrow goes when you move (before the server confirms)', async () => {
+    const { socket } = await openGame(hintGame({ assisted: true }));
+    const user = userEvent.setup();
+    await user.click(hintButton());
+    serverGivesHint(socket, hintGame({ assisted: true }));
+    expect(board()).toHaveAttribute('data-hint', 'g1-f3');
+
+    await user.click(square('e2'));
+    await user.click(square('e4'));
+    expect(socket.sent.at(-1)).toEqual({ type: 'move', from: 'e2', to: 'e4' });
+    expect(board()).not.toHaveAttribute('data-hint');
+    expect(hintStatus()).toHaveTextContent('');
+  });
+
+  it('the arrow goes after a takeback, and a hint for an older position is never shown', async () => {
+    const game = hintGame({ assisted: true, moves: [E4, E5] });
+    const { socket } = await openGame(game);
+    const user = userEvent.setup();
+    await user.click(hintButton());
+    const counted = serverGivesHint(socket, game, 'g1', 'f3');
+    expect(board()).toHaveAttribute('data-hint', 'g1-f3');
+
+    // Took back, then played the same number of moves again: a different position.
+    stateIs({ ...counted, moves: [], takebacks: 1 });
+    expect(board()).not.toHaveAttribute('data-hint');
+    stateIs({ ...counted, moves: [NF3, NC6], takebacks: 1 });
+    expect(board()).not.toHaveAttribute('data-hint');
+  });
+
+  it('HINT_LIMIT_REACHED: the reason next to the button, no Try again', async () => {
+    const { socket } = await openGame(hintGame({ assisted: true, hintsLeft: 1 }));
+    const user = userEvent.setup();
+    await user.click(hintButton());
+    act(() => socket.receive({ type: 'error', code: 'HINT_LIMIT_REACHED', message: 'x' }));
+    expect(hintStatus()).toHaveTextContent("You've used all your hints in this game.");
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    // Not in the general error box.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('a retryable HINT_NOT_AVAILABLE: the reason and Try again; the count stays', async () => {
+    const { socket } = await openGame(hintGame({ assisted: true }));
+    const user = userEvent.setup();
+    await user.click(hintButton());
+    act(() =>
+      socket.receive({
+        type: 'error',
+        code: 'HINT_NOT_AVAILABLE',
+        message: 'The computer is busy: try the hint again',
+        details: { retryable: true },
+      }),
+    );
+    expect(hintStatus()).toHaveTextContent('The computer is busy: try the hint again');
+    expect(hintButton()).toHaveTextContent('Hint (3 left)');
+    expect(hintButton()).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(socket.sent.filter((m) => m.type === 'request_hint')).toHaveLength(2);
+  });
+
+  it("HINT_NOT_AVAILABLE that won't work soon: the reason only", async () => {
+    const { socket } = await openGame(hintGame({ assisted: true }));
+    const user = userEvent.setup();
+    await user.click(hintButton());
+    act(() =>
+      socket.receive({
+        type: 'error',
+        code: 'HINT_NOT_AVAILABLE',
+        message: 'Hints are not available right now',
+        details: { retryable: false },
+      }),
+    );
+    expect(hintStatus()).toHaveTextContent('Hints are not available right now');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('a lost connection ends the wait (the answer will not come)', async () => {
+    const { socket } = await openGame(hintGame({ assisted: true }));
+    const user = userEvent.setup();
+    await user.click(hintButton());
+    expect(hintButton()).toHaveAttribute('aria-busy', 'true');
+    act(() => socket.drop(1006));
+    expect(hintButton()).not.toHaveAttribute('aria-busy');
+  });
+
+  it('the result panel says an assisted game is not counted, with the hints', async () => {
+    await openGame(
+      hintGame({
+        moves: [E4, E5],
+        status: 'finished',
+        result: { winner: 'white', reason: 'checkmate' },
+        assisted: true,
+        takebacks: 1,
+        hintsUsed: 2,
+        hintsLeft: 1,
+      }),
+    );
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'Assisted game: not counted (played with 1 takeback and 2 hints).',
+    );
   });
 });

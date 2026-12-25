@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeMoves } from './moveText.ts';
+import { describeHint, describeMoves } from './moveText.ts';
 import { type PlayedMove } from '../model/game.ts';
 
 /** Moves written "e2e4", alternating White and Black (san is only used as a fallback). */
@@ -49,5 +49,25 @@ describe('describeMoves', () => {
 
   it('a move that cannot be replayed falls back to the notation', () => {
     expect(describeMoves(moves(['e2e5']))).toEqual(['san-e2e5']);
+  });
+});
+
+describe('describeHint (#128, for screen readers)', () => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  it('names the piece from the position', () => {
+    expect(describeHint(START, { from: 'g1', to: 'f3' })).toBe('knight from g1 to f3');
+    expect(describeHint(START, { from: 'e2', to: 'e4' })).toBe('pawn from e2 to e4');
+  });
+
+  it('a promotion says what the pawn becomes', () => {
+    const PAWN_ON_E7 = '8/4P3/8/8/8/8/k7/7K w - - 0 1';
+    expect(describeHint(PAWN_ON_E7, { from: 'e7', to: 'e8', promotion: 'q' })).toBe(
+      'pawn from e7 to e8, becomes a queen',
+    );
+  });
+
+  it('an empty square or a position chess.js cannot read: just the squares', () => {
+    expect(describeHint(START, { from: 'e4', to: 'e5' })).toBe('from e4 to e5');
+    expect(describeHint('not a position', { from: 'g1', to: 'f3' })).toBe('from g1 to f3');
   });
 });

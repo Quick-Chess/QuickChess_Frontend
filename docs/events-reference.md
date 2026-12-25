@@ -42,23 +42,25 @@ HTTP `404`.
 
 Every action is on the connection's game, so none carries a game id.
 
-| Message                                  | Allowed when                                 | Effect                                           |
-| ---------------------------------------- | -------------------------------------------- | ------------------------------------------------ |
-| `{ type: 'move', from, to, promotion? }` | active, your turn                            | play a move                                      |
-| `{ type: 'resign' }`                     | active                                       | you lose (`resignation`)                         |
-| `{ type: 'offer_draw' }`                 | active, after move 1, no open offer of yours | offer (or accept the opponent's)                 |
-| `{ type: 'accept_draw' }`                | opponent offered                             | draw (`draw_agreed`)                             |
-| `{ type: 'decline_draw' }`               | opponent offered                             | offer removed                                    |
-| `{ type: 'takeback' }`                   | bot game, active, a move of yours to undo    | your last move (and the computer's reply) undone |
+| Message                                  | Allowed when                                  | Effect                                                                               |
+| ---------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `{ type: 'move', from, to, promotion? }` | active, your turn                             | play a move                                                                          |
+| `{ type: 'resign' }`                     | active                                        | you lose (`resignation`)                                                             |
+| `{ type: 'offer_draw' }`                 | active, after move 1, no open offer of yours  | offer (or accept the opponent's)                                                     |
+| `{ type: 'accept_draw' }`                | opponent offered                              | draw (`draw_agreed`)                                                                 |
+| `{ type: 'decline_draw' }`               | opponent offered                              | offer removed                                                                        |
+| `{ type: 'takeback' }`                   | bot game, active, a move of yours to undo     | your last move (and the computer's reply) undone                                     |
+| `{ type: 'request_hint' }`               | bot game, your move, hints left, none waiting | `game_state` (`hintsUsed` + 1, `hintsLeft` − 1, `assisted`), then `hint` to this tab |
 
 ### Server → browser
 
-| Message                                    | When                                                                                            |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `{ type: 'authenticated', player }`        | right after connecting, once the session and your seat in the game were checked                 |
-| `{ type: 'game_state', game, yourColor }`  | right after `authenticated`, and every time the game changes (join, move, offer, presence, end) |
-| `{ type: 'opponent_presence', connected }` | right after connecting, and when the opponent's first tab opens / last tab closes               |
-| `{ type: 'error', code, message }`         | your message was refused (only you receive it; the connection stays open)                       |
+| Message                                             | When                                                                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `{ type: 'authenticated', player }`                 | right after connecting, once the session and your seat in the game were checked                                           |
+| `{ type: 'game_state', game, yourColor }`           | right after `authenticated`, and every time the game changes (join, move, offer, presence, end)                           |
+| `{ type: 'hint', from, to, promotion?, hintsLeft }` | your hint (bot games), to the tab that asked, after the `game_state` that counts it; shown while the position is the same |
+| `{ type: 'opponent_presence', connected }`          | right after connecting, and when the opponent's first tab opens / last tab closes                                         |
+| `{ type: 'error', code, message }`                  | your message was refused (only you receive it; the connection stays open)                                                 |
 
 ### Close codes
 
@@ -76,35 +78,37 @@ Every action is on the connection's game, so none carries a game id.
 
 ## Error codes and what the player sees
 
-| Code                                                                              | HTTP | Where              | Shown to the player                                                                          |
-| --------------------------------------------------------------------------------- | ---- | ------------------ | -------------------------------------------------------------------------------------------- |
-| `VALIDATION_ERROR`                                                                | 400  | forms, queries     | the message next to the field                                                                |
-| `INVALID_USERNAME_OR_PASSWORD` / `INVALID_EMAIL_OR_PASSWORD`                      | 401  | login              | "Invalid username or password" / "Invalid email or password"                                 |
-| `MISSING_TOKEN` / `INVALID_TOKEN`                                                 | 401  | any protected call | logged out → Log in                                                                          |
-| `FORBIDDEN_ORIGIN`                                                                | 403  | POST/DELETE        | —                                                                                            |
-| `USERNAME_IS_ALREADY_TAKEN` (400) / `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` (422) | 4xx  | sign up            | message under the field                                                                      |
-| `GAME_NOT_FOUND`                                                                  | 404  | join, WS           | "No live game with this ID." / "This game is no longer live."                                |
-| `GAME_FULL`                                                                       | 409  | join               | "This game already has two players."                                                         |
-| `GAME_NOT_WAITING`                                                                | 409  | cancel             | stays on the page (the opponent just joined)                                                 |
-| `TOO_MANY_LIVE_GAMES`                                                             | 503  | create             | "Too many live games are being played. Wait for some time to start a new game."              |
-| `NOT_A_PLAYER`                                                                    | 403  | WS                 | server message                                                                               |
-| `GAME_NOT_ACTIVE`                                                                 | —    | WS                 | "The game has not started yet: waiting for an opponent."                                     |
-| `GAME_OVER`                                                                       | —    | WS                 | "The game is over."                                                                          |
-| `NOT_YOUR_TURN`                                                                   | —    | WS                 | "It's your opponent's turn."                                                                 |
-| `ILLEGAL_MOVE`                                                                    | —    | WS                 | server message, e.g. "e2-e5 is not a legal move"                                             |
-| `DRAW_TOO_EARLY`                                                                  | —    | WS                 | button disabled before move 1                                                                |
-| `DRAW_ALREADY_OFFERED`                                                            | —    | WS                 | server message (button disabled while waiting)                                               |
-| `NO_DRAW_OFFER`                                                                   | —    | WS                 | server message                                                                               |
-| `INVALID_MESSAGE`, `NOT_AUTHENTICATED`, `INTERNAL_ERROR`                          | —    | WS                 | server message                                                                               |
-| `BOT_UNAVAILABLE`                                                                 | 503  | start a bot game   | "Games against the computer aren't available right now." (the catalogue is refreshed)        |
-| `BOT_BUSY`                                                                        | 503  | start a bot game   | "The computer is busy with other games. Try again in N s." (from `Retry-After`; Start waits) |
-| `BOT_GAME_LIMIT`                                                                  | 409  | start a bot game   | "You're already playing the computer." with **Continue that game**                           |
-| `TAKEBACK_NOT_AVAILABLE`                                                          | —    | WS                 | "There is no move of yours to take back."                                                    |
-| `TAKEBACK_TOO_SOON`                                                               | —    | WS                 | "One takeback per second. Try again."                                                        |
-| `NOT_A_BOT_GAME`                                                                  | —    | WS                 | takeback outside a bot game                                                                  |
-| `NOT_CONNECTED`                                                                   | —    | frontend only      | "Not connected to the server. Reconnecting…"                                                 |
-| `CONNECTION_ENDED`                                                                | —    | frontend only      | after a final close code: "The connection to this game has ended. Reload the page."          |
-| `NETWORK_ERROR`                                                                   | 0    | frontend only      | "Cannot reach the server. Is it running?"                                                    |
+| Code                                                                              | HTTP | Where              | Shown to the player                                                                                  |
+| --------------------------------------------------------------------------------- | ---- | ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`                                                                | 400  | forms, queries     | the message next to the field                                                                        |
+| `INVALID_USERNAME_OR_PASSWORD` / `INVALID_EMAIL_OR_PASSWORD`                      | 401  | login              | "Invalid username or password" / "Invalid email or password"                                         |
+| `MISSING_TOKEN` / `INVALID_TOKEN`                                                 | 401  | any protected call | logged out → Log in                                                                                  |
+| `FORBIDDEN_ORIGIN`                                                                | 403  | POST/DELETE        | —                                                                                                    |
+| `USERNAME_IS_ALREADY_TAKEN` (400) / `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` (422) | 4xx  | sign up            | message under the field                                                                              |
+| `GAME_NOT_FOUND`                                                                  | 404  | join, WS           | "No live game with this ID." / "This game is no longer live."                                        |
+| `GAME_FULL`                                                                       | 409  | join               | "This game already has two players."                                                                 |
+| `GAME_NOT_WAITING`                                                                | 409  | cancel             | stays on the page (the opponent just joined)                                                         |
+| `TOO_MANY_LIVE_GAMES`                                                             | 503  | create             | "Too many live games are being played. Wait for some time to start a new game."                      |
+| `NOT_A_PLAYER`                                                                    | 403  | WS                 | server message                                                                                       |
+| `GAME_NOT_ACTIVE`                                                                 | —    | WS                 | "The game has not started yet: waiting for an opponent."                                             |
+| `GAME_OVER`                                                                       | —    | WS                 | "The game is over."                                                                                  |
+| `NOT_YOUR_TURN`                                                                   | —    | WS                 | "It's your opponent's turn."                                                                         |
+| `ILLEGAL_MOVE`                                                                    | —    | WS                 | server message, e.g. "e2-e5 is not a legal move"                                                     |
+| `DRAW_TOO_EARLY`                                                                  | —    | WS                 | button disabled before move 1                                                                        |
+| `DRAW_ALREADY_OFFERED`                                                            | —    | WS                 | server message (button disabled while waiting)                                                       |
+| `NO_DRAW_OFFER`                                                                   | —    | WS                 | server message                                                                                       |
+| `INVALID_MESSAGE`, `NOT_AUTHENTICATED`, `INTERNAL_ERROR`                          | —    | WS                 | server message                                                                                       |
+| `BOT_UNAVAILABLE`                                                                 | 503  | start a bot game   | "Games against the computer aren't available right now." (the catalogue is refreshed)                |
+| `BOT_BUSY`                                                                        | 503  | start a bot game   | "The computer is busy with other games. Try again in N s." (from `Retry-After`; Start waits)         |
+| `BOT_GAME_LIMIT`                                                                  | 409  | start a bot game   | "You're already playing the computer." with **Continue that game**                                   |
+| `TAKEBACK_NOT_AVAILABLE`                                                          | —    | WS                 | "There is no move of yours to take back."                                                            |
+| `TAKEBACK_TOO_SOON`                                                               | —    | WS                 | "One takeback per second. Try again."                                                                |
+| `HINT_LIMIT_REACHED`                                                              | —    | WS                 | "You've used all your hints in this game." (next to the button)                                      |
+| `HINT_NOT_AVAILABLE`                                                              | —    | WS                 | server message, next to the button; with `details.retryable`, **Try again** (the hint isn't used up) |
+| `NOT_A_BOT_GAME`                                                                  | —    | WS                 | takeback or hint outside a bot game                                                                  |
+| `NOT_CONNECTED`                                                                   | —    | frontend only      | "Not connected to the server. Reconnecting…"                                                         |
+| `CONNECTION_ENDED`                                                                | —    | frontend only      | after a final close code: "The connection to this game has ended. Reload the page."                  |
+| `NETWORK_ERROR`                                                                   | 0    | frontend only      | "Cannot reach the server. Is it running?"                                                            |
 
 ## Timers and limits
 

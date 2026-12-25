@@ -12,9 +12,10 @@ import {
   gameViewSchema,
   gameWithColorSchema,
   hasOneRealPlayer,
+  hintToken,
 } from './game.ts';
-import { serverMessageSchema } from './socket.ts';
-import { pastGameSummarySchema } from './pastGame.ts';
+import { clientMessageSchema, serverMessageSchema } from './socket.ts';
+import { pastGameSchema, pastGameSummarySchema } from './pastGame.ts';
 
 /** GET /bots as the backend sends it with the engine running. */
 const CATALOG = {
@@ -27,6 +28,7 @@ const CATALOG = {
   ],
   custom: { eloMin: 1320, eloMax: 3190, thinkMsMin: 100, thinkMsMax: 3000, thinkMsDefault: 1000 },
   timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
+  hintsPerGame: 3,
 };
 
 const BOT = { color: 'black', name: 'Stockfish · Level 5', level: 5, elo: 1650 } as const;
@@ -45,6 +47,73 @@ describe('GET /bots', () => {
     ['no time controls', { ...CATALOG, timeControls: undefined }],
   ])('rejects %s', (_case, data) => {
     expect(botCatalogSchema.safeParse(data).success).toBe(false);
+  });
+
+  it('hints per game (#128); an older server without it → 3', () => {
+    const { hintsPerGame: _hints, ...older } = CATALOG;
+    expect(botCatalogSchema.parse(older).hintsPerGame).toBe(3);
+    expect(botCatalogSchema.safeParse({ ...CATALOG, hintsPerGame: 'three' }).success).toBe(false);
+  });
+});
+
+describe('hints (#128, backend #142)', () => {
+  it('games carry hintsUsed and hintsLeft; an older server without them → 0 and null', () => {
+    const { hintsUsed: _used, hintsLeft: _left, ...older } = sampleGame();
+    expect(gameViewSchema.parse(older)).toMatchObject({ hintsUsed: 0, hintsLeft: null });
+    expect(
+      gameViewSchema.parse({ ...sampleGame(), bot: BOT, hintsUsed: 1, hintsLeft: 2 }),
+    ).toMatchObject({ hintsUsed: 1, hintsLeft: 2 });
+    expect(gameViewSchema.safeParse({ ...sampleGame(), hintsLeft: 'two' }).success).toBe(false);
+  });
+
+  it('request_hint, and the hint message (with and without a promotion)', () => {
+    expect(clientMessageSchema.parse({ type: 'request_hint' })).toEqual({ type: 'request_hint' });
+    const hint = { type: 'hint', from: 'g1', to: 'f3', hintsLeft: 2 };
+    expect(serverMessageSchema.parse(hint)).toEqual(hint);
+    const promotion = { type: 'hint', from: 'e7', to: 'e8', promotion: 'q', hintsLeft: 0 };
+    expect(serverMessageSchema.parse(promotion)).toEqual(promotion);
+  });
+
+  it.each([
+    ['a square as a number', { type: 'hint', from: 7, to: 'f3', hintsLeft: 2 }],
+    ['no hintsLeft', { type: 'hint', from: 'g1', to: 'f3' }],
+    ['a king promotion', { type: 'hint', from: 'e7', to: 'e8', promotion: 'k', hintsLeft: 1 }],
+  ])('refuses a hint with %s', (_case, message) => {
+    expect(serverMessageSchema.safeParse(message).success).toBe(false);
+  });
+
+  it('the hint token: moves played and takebacks, as the backend counts them', () => {
+    expect(hintToken(sampleGame())).toBe('0:0');
+    const moves = sampleGame({
+      moves: [{ color: 'white', from: 'e2', to: 'e4', san: 'e4', clockMsLeft: 1 }],
+    }).moves;
+    expect(hintToken({ moves, takebacks: 2 })).toBe('1:2');
+  });
+
+  it('a saved game says at which moves hints were shown; older ones → none', () => {
+    const saved = {
+      gameId: 'Past2345',
+      white: { name: 'alice' },
+      black: { name: 'Stockfish · Level 5' },
+      yourColor: 'white',
+      result: { winner: 'white', reason: 'checkmate' },
+      outcome: 'win',
+      timeControl: { initialMs: 600_000, incrementMs: 0 },
+      finalClock: { whiteMs: 1, blackMs: 1 },
+      finalFen: 'x',
+      movesPlayed: 0,
+      moves: [],
+      rematchOf: null,
+      bot: BOT,
+      takebacks: 0,
+      assisted: true,
+      hintsUsed: 2,
+      createdAt: '2026-12-23T10:00:00.000Z',
+      startedAt: '2026-12-23T10:00:00.000Z',
+      endedAt: '2026-12-23T10:05:00.000Z',
+    };
+    expect(pastGameSchema.parse(saved).hintPlies).toEqual([]);
+    expect(pastGameSchema.parse({ ...saved, hintPlies: [0, 4] }).hintPlies).toEqual([0, 4]);
   });
 });
 

@@ -67,7 +67,8 @@ describe('games against the computer (#58)', () => {
   it.each([
     ['TAKEBACK_NOT_AVAILABLE', 'There is no move of yours to take back.'],
     ['TAKEBACK_TOO_SOON', 'One takeback per second. Try again.'],
-    ['NOT_A_BOT_GAME', 'Takebacks are only for games against the computer.'],
+    ['NOT_A_BOT_GAME', 'Takebacks and hints are only for games against the computer.'],
+    ['HINT_LIMIT_REACHED', "You've used all your hints in this game."],
   ])('in the game: %s', (code, text) => {
     expect(toUserMessage({ code, message: 'server text' }, { context: 'action' })).toBe(text);
   });

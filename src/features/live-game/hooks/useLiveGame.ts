@@ -13,12 +13,15 @@
  *   `replay`).
  * - **Away:** the opponent's countdown comes from the server; your own is counted here from when
  *   the connection dropped (the server's rule: 1 minute, #74).
+ * - **Hints** (bot games, #128): asked on your turn, shown while the position is the one it was
+ *   asked for (`hint`); waiting from the click until the hint or an error (`hintWaiting`).
  */
 import { Chess } from 'chess.js';
 import { useEffect, useState } from 'react';
 import {
   clockMsLeft,
   clocksAt,
+  hintToken,
   disconnectMsLeft,
   firstMoveMsLeft,
   useNow,
@@ -183,6 +186,36 @@ export function useLiveGame(options: LiveGameOptions) {
     game.moves.some((move) => move.color === yourColor) &&
     !socket.waitingFor.takeback;
 
+  // Hints (#128). The server sends hintsLeft only in bot games; null (an older server) → no
+  // hints. The count comes from the server (its game_state counts a hint before sending it).
+  const hintsLeft = bot ? game.hintsLeft : null;
+  // Shown while the position is the one it was asked for: a move of yours (even before the
+  // server confirms it), a takeback or the end drops it.
+  const hint =
+    socket.hint &&
+    bot &&
+    game.status === 'active' &&
+    !connectionEnded &&
+    !pendingIsCurrent &&
+    socket.hint.token === hintToken(game)
+      ? socket.hint
+      : undefined;
+  // From the click until the server answers with the hint or an error (a lost connection ends
+  // the wait too: the answer won't come).
+  const [hintAskedAt, setHintAskedAt] = useState<number>();
+  if (hintAskedAt !== undefined && socket.status !== 'open') setHintAskedAt(undefined);
+  const hintAnsweredAt = Math.max(socket.hint?.at ?? -Infinity, socket.error?.at ?? -Infinity);
+  const hintWaiting =
+    hintAskedAt !== undefined && hintAskedAt > hintAnsweredAt && game.status === 'active';
+  const canHint = myTurn && hintsLeft !== null && hintsLeft > 0 && !hintWaiting && !hint;
+  function requestHint() {
+    if (!canHint) return;
+    setHintAskedAt(performance.now());
+    socket.requestHint();
+  }
+  // Hint refusals are shown next to the button; other refusals in the usual place.
+  const isHintError = error?.code.startsWith('HINT_') ?? false;
+
   // The opponent offered a draw and it's waiting for your answer.
   const answeringDraw = game.drawOffer === opponentColor;
 
@@ -230,7 +263,13 @@ export function useLiveGame(options: LiveGameOptions) {
     youAreAway,
     youAwayLeft,
     answeringDraw,
-    error,
+    error: isHintError ? undefined : error,
+    hintError: isHintError ? error : undefined,
+    hintsLeft,
+    hint,
+    hintWaiting,
+    canHint,
+    requestHint,
     showActions,
   };
 }

@@ -72,12 +72,13 @@ The game is over as soon as it ends: there is no rematch. Every finished game is
 
 Games against the computer follow the same chess rules and clocks, with these differences:
 
-| Rule                   | Against the computer                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| **Away from the game** | You lose after **5 minutes** away (not 60 seconds). Your clock keeps running meanwhile.     |
-| **First move**         | If you have White and don't move within **60 seconds**, the game is **aborted**: no result. |
-| **Takebacks**          | Allowed, one per second. The game then doesn't count in your record.                        |
-| **Draw offers**        | The computer accepts only in an endgame it isn't winning. After it declines, wait 5 moves.  |
+| Rule                   | Against the computer                                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Away from the game** | You lose after **5 minutes** away (not 60 seconds). Your clock keeps running meanwhile.                                      |
+| **First move**         | If you have White and don't move within **60 seconds**, the game is **aborted**: no result.                                  |
+| **Takebacks**          | Allowed, one per second. The game then doesn't count in your record.                                                         |
+| **Hints**              | 3 per game, on your move. Your clock keeps running while the computer finds one. The game then doesn't count in your record. |
+| **Draw offers**        | The computer accepts only in an endgame it isn't winning. After it declines, wait 5 moves.                                   |
 
 The computer is never "away", and it never offers a draw itself. If its clock runs out, you win
 on time.
@@ -94,11 +95,11 @@ Aborted games are saved and can be replayed, but they don't count.
 ### What counts in your record
 
 Games against people and against the computer have **separate records**. A game against the
-computer counts only if it finished normally and you used no takebacks. Games with takebacks are
-marked **Assisted**.
+computer counts only if it finished normally and you used no takebacks or hints. Games with
+takebacks or hints are marked **Assisted**.
 
 ## Fair play
 
 - Only legal moves are accepted.
 - A move that arrives after your time has run out doesn't count.
-- There are no takebacks in games against people.
+- There are no takebacks or hints in games against people.

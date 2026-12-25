@@ -1,9 +1,11 @@
 /**
  * Pieces Past games and the replay share for saved games (#61): the opponent's name (a person,
- * or the computer with its strength) and the Assisted badge.
+ * or the computer with its strength), and the Assisted badge (from entities/game: the live game
+ * shows it too).
  */
 import { botLabel, ComputerIcon, type BotView } from '../../../entities/game/index.ts';
-import { Badge } from '../../../shared/ui/index.ts';
+
+export { AssistedBadge } from '../../../entities/game/index.ts';
 
 /** "vs alice", or the computer's icon and "vs Stockfish · Level 5 (≈1650)". */
 export function OpponentName(props: { name: string; bot: BotView | null }) {
@@ -21,16 +23,5 @@ export function OpponentName(props: { name: string; bot: BotView | null }) {
         vs <span className="font-medium">{botLabel(props.bot)}</span>
       </span>
     </span>
-  );
-}
-
-/** Takebacks or hints were used: shown, and not counted in the record. */
-export function AssistedBadge() {
-  return (
-    <Badge tone="accent" className="uppercase">
-      <span title="Takebacks or hints were used, so this game doesn't count in your record">
-        Assisted
-      </span>
-    </Badge>
   );
 }

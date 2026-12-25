@@ -6,7 +6,9 @@
 import type { KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
+  AssistedBadge,
   botShortName,
+  describeHint,
   GameBoard,
   MoveReplay,
   pastGameLink,
@@ -34,6 +36,7 @@ import {
   BotPlayAgain,
   BotResultNotes,
   BotThinking,
+  HintControl,
   TakebackControl,
 } from './BotGameParts.tsx';
 
@@ -68,6 +71,12 @@ export function LiveGame(props: LiveGameOptions) {
     drawBlockedPlies,
     drawDeclinedNow,
     canTakeBack,
+    hint,
+    hintsLeft,
+    hintWaiting,
+    hintError,
+    canHint,
+    requestHint,
   } = live;
   const botName = bot ? botShortName(bot) : undefined;
   // A game between people (Quick-Chess/QuickChess_Backend#177): "View board" opens the saved game
@@ -127,6 +136,7 @@ export function LiveGame(props: LiveGameOptions) {
             orientation={yourColor}
             canMoveAs={myTurn ? yourColor : null}
             lastMove={reviewing ? replay.lastMove : lastMove}
+            hint={reviewing ? undefined : hint}
             onMove={onMove}
           />
           {game.status === 'finished' &&
@@ -185,6 +195,8 @@ export function LiveGame(props: LiveGameOptions) {
           <SoundToggle />
           <VibrationToggle />
           <ConnectionBadge status={socket.status} />
+          {/* Takebacks or hints were used: this game won't count (#128). */}
+          {bot && game.assisted && <AssistedBadge />}
         </div>
         {endedLive && youWon && <Confetti />}
 
@@ -253,6 +265,17 @@ export function LiveGame(props: LiveGameOptions) {
                 enabled={canTakeBack}
                 takebacks={game.takebacks}
                 onTakeBack={socket.takeback}
+              />
+            )}
+            {bot && hintsLeft !== null && (
+              <HintControl
+                hintsLeft={hintsLeft}
+                enabled={canHint}
+                waiting={hintWaiting}
+                assisted={game.assisted}
+                hintText={hint && describeHint(game.fen, hint)}
+                error={hintError}
+                onRequest={requestHint}
               />
             )}
             {/* While answering the opponent's draw offer, only Accept / Decline are shown;

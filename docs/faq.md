@@ -112,7 +112,7 @@ or resign it first.
 
 ### Why doesn't my game against the computer count?
 
-Games with takebacks (marked **Assisted**) and aborted games are saved and replayable, but don't
+Games with takebacks or hints (marked **Assisted**) and aborted games are saved and replayable, but don't
 count in your record. Your record against the computer is also kept apart from your record
 against people.
 

@@ -1381,6 +1381,35 @@ device hears it as `401 SIGNED_IN_ELSEWHERE` (HTTP) or a socket close `4409` wit
   `GET /bots` (backend `engine/strength.ts`); the docs' level table copies it for readers. When
   the backend's levels change, this page changes in the same pull request.
 
+## Step F58 — Hints in bot games (GitHub issue #128, part of #9; backend #142)
+
+- **The server decides and counts.** The hint button shows `game.hintsLeft` from the server, and
+  the hint arrives as its own `hint` message after the `game_state` that counts it. An older
+  server without `hintsLeft` (null) gets no button, rather than one that always fails.
+- **A hint belongs to one position.** The socket client stamps each hint with the position of the
+  last `game_state` (moves played and takebacks, the backend's own token). It is shown only while
+  that is still the game's position, and not while your own move is on its way, so it disappears
+  when you move or take back. Counting moves alone wasn't enough: a takeback and two new moves give
+  the same number of moves in a different position.
+- **One request at a time:** from the click until the hint or an error, the button shows a
+  spinner and is disabled; a dropped connection ends the wait (that answer won't come). It is also
+  disabled while a hint is shown: asking again in the same position would spend a hint on the
+  same move.
+- **The first-use question** is asked only while the game still counts (not assisted yet): once
+  a takeback or hint has been used there is nothing left to warn about. "Don't ask again" is a
+  device setting (`quickchess.hintNoConfirm`), like Sound and Vibration.
+- **Hint errors sit next to the button**, in the same polite live region that reads the hint out,
+  instead of the general error box: they're about that button. `HINT_NOT_AVAILABLE` keeps the
+  server's message (it says why: busy, position changed, unavailable); with
+  `details.retryable` a **Try again** button appears, and the count isn't touched.
+- **Colours:** the hint is a blue arrow and blue outlined squares, next to the amber fill of the
+  last move: blue and amber stay apart in every common kind of colour blindness, and an outline is
+  a different shape from a fill. The board's colours are the same in every theme.
+- **Assisted** shows on the game screen (next to the game's name) once a takeback or hint was
+  used, and the result panel says "Assisted game: not counted", with the takebacks and hints.
+  The badge moved to `entities/game`, since the live game and the saved games both show it.
+  The saved game's `hintPlies` is in the schema; the replay doesn't mark those moves yet.
+
 ## Step F59 — The end of a game: no rematch; View board opens the saved game (GitHub issue #166, Quick-Chess/QuickChess_Backend#177)
 
 - **Why:** the server will hold only waiting and active games. A game's connection closes when it

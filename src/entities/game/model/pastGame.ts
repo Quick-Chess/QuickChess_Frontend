@@ -81,6 +81,8 @@ export const pastGameSchema = z
     moves: z.array(playedMoveSchema),
     rematchOf: z.string().nullable(),
     ...savedBotFields,
+    /** The moves (as the number of moves played) at which hints were shown (backend #142). */
+    hintPlies: z.array(z.number().int()).default([]),
     createdAt: isoDateSchema,
     startedAt: isoDateSchema,
     endedAt: isoDateSchema,

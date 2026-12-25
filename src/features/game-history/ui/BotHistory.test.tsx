@@ -205,6 +205,7 @@ describe('your record: vs people and vs computer', () => {
 describe('the replay of a game against the computer', () => {
   const saved = (overrides: Partial<PastGame> = {}): PastGame => ({
     gameId: 'Bot12345',
+    hintPlies: [],
     bot: LEVEL_5,
     takebacks: 0,
     assisted: false,

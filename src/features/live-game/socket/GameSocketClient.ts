@@ -26,10 +26,12 @@
  */
 import {
   CLOSE_CODES,
+  hintToken,
   serverMessageSchema,
   type ClientMessage,
   type Color,
   type GameView,
+  type PromotionPiece,
 } from '../../../entities/game/index.ts';
 import { SIGNED_IN_ELSEWHERE_CLOSE_REASON } from '../../../shared/api/index.ts';
 import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
@@ -68,6 +70,15 @@ export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
 /** Why the session is gone: undefined (log in again) or another device took over. */
 export type AuthFailure = 'signed-in-elsewhere' | undefined;
 
+/** A hint from the server, stamped with the position it is for. */
+export interface HintEvent {
+  from: string;
+  to: string;
+  promotion?: PromotionPiece;
+  hintsLeft: number;
+  token: string;
+}
+
 /** What the client reports, by event name. */
 export interface GameSocketEvents {
   /** The connection's state changed. */
@@ -76,8 +87,13 @@ export interface GameSocketEvents {
   state: { game: GameView; yourColor: Color };
   /** Whether the opponent has the game open; undefined: unknown (this side is disconnected). */
   presence: boolean | undefined;
-  /** The server refused an action (illegal move, not your turn, …). */
-  error: { code: string; message: string };
+  /** The server refused an action (illegal move, not your turn, …); details: e.g. retryable. */
+  error: { code: string; message: string; details?: unknown };
+  /**
+   * Your hint (bot games, #128). token: hintToken of the last game_state before it, i.e. the
+   * position it is for (the game_state that counts the hint comes first).
+   */
+  hint: HintEvent;
   /** The session is gone: log in again. */
   authFailed: AuthFailure;
 }
@@ -111,12 +127,15 @@ export class GameSocketClient {
     state: new Set(),
     presence: new Set(),
     error: new Set(),
+    hint: new Set(),
     authFailed: new Set(),
   };
   #socket: WebSocket | null = null;
   #status: ConnectionStatus = 'connecting';
   #retryDelayMs = FIRST_RETRY_DELAY_MS;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
+  /** hintToken of the last game_state: which position a hint that arrives now is for. */
+  #token: string | undefined;
   /** Closed by `close()`: nothing more happens. */
   #disposed = false;
   /** Ended for good (a final code, or another device took over): never connect again. */
@@ -206,14 +225,26 @@ export class GameSocketClient {
         this.#setStatus('open');
         break;
       case 'game_state':
+        this.#token = hintToken(message.game);
         this.#emit('state', { game: message.game, yourColor: message.yourColor });
         break;
       case 'opponent_presence':
         this.#emit('presence', message.connected);
         break;
       case 'error':
-        this.#emit('error', { code: message.code, message: message.message });
+        this.#emit('error', {
+          code: message.code,
+          message: message.message,
+          ...(message.details !== undefined && { details: message.details }),
+        });
         break;
+      case 'hint': {
+        // Before any game_state there is no position to show it on: dropped.
+        if (this.#token === undefined) break;
+        const { type: _type, ...hint } = message;
+        this.#emit('hint', { ...hint, token: this.#token });
+        break;
+      }
       default:
         break;
     }

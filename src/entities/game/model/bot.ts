@@ -37,6 +37,8 @@ export const botCatalogSchema = z.object({
     .nullable(),
   /** The time controls a bot game may use (10+0 only for now). */
   timeControls: z.array(timeControlSchema),
+  /** Hints per bot game (#128, backend #142); an older server doesn't say: 3. */
+  hintsPerGame: z.number().int().default(3),
 });
 export type BotCatalog = z.infer<typeof botCatalogSchema>;
 
