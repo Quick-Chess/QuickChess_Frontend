@@ -749,3 +749,157 @@ describe('a character (#127)', () => {
     });
   });
 });
+
+// ── The Android app (#131): back from away, a game that ended meanwhile, leaving, haptics ──
+
+describe('coming back to a game against the computer (#131)', () => {
+  /** Drop the connection, then reconnect (the client retries after 1 s) with `game`. */
+  async function awayAndBack(socket: FakeWebSocket, game: GameView) {
+    act(() => socket.drop());
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(2), { timeout: 2_000 });
+    const back = lastSocket();
+    act(() => back.open());
+    act(() => back.receive({ type: 'authenticated', player: ALICE }));
+    stateIs(game);
+    return back;
+  }
+  const notice = () => screen.queryByText(/^Welcome back\./);
+
+  it('the computer moved meanwhile: the note says which move, until your next move', async () => {
+    // alice (White) played Nf3 and left while the computer was thinking.
+    const { socket } = await openGame(botGame({ moves: [E4, E5, NF3], turn: 'black' }));
+    await awayAndBack(socket, botGame({ moves: [E4, E5, NF3, NC6] }));
+
+    expect(notice()).toHaveTextContent(
+      "Welcome back. Stockfish played Nc6 while you were away. A game against the computer ends if you're away for 5 minutes",
+    );
+    stateIs(botGame({ moves: [E4, E5, NF3, NC6, E4], turn: 'black' })); // your move
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it('the computer moves only after you are back: no "played … while you were away"', async () => {
+    const { socket } = await openGame(botGame({ moves: [E4, E5, NF3], turn: 'black' }));
+    await awayAndBack(socket, botGame({ moves: [E4, E5, NF3], turn: 'black' }));
+    expect(notice()).toBeInTheDocument();
+
+    stateIs(botGame({ moves: [E4, E5, NF3, NC6] })); // the computer answers now
+    expect(notice()).toBeInTheDocument();
+    expect(notice()).not.toHaveTextContent(/while you were away\. A game/);
+    expect(notice()).not.toHaveTextContent('played');
+  });
+
+  it('a takeback after coming back ends the note', async () => {
+    const { socket } = await openGame(botGame({ moves: [E4, E5] }));
+    await awayAndBack(socket, botGame({ moves: [E4, E5] }));
+    expect(notice()).toBeInTheDocument();
+
+    stateIs(botGame({ moves: [], takebacks: 1 }));
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it('a game between people: no note (its own away rule, 1 minute)', async () => {
+    const human = sampleGame({ moves: [E4, E5], firstMoveMsLeft: null });
+    const { socket } = await openGame(human);
+    await awayAndBack(socket, human);
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it('the game ended while you were away: Past games, saying so', async () => {
+    const game = botGame({ moves: [E4, E5] });
+    const ended = {
+      gameId: game.gameId,
+      hintPlies: [],
+      bot: BOT_BLACK,
+      takebacks: 0,
+      assisted: false,
+      hintsUsed: 0,
+      white: { name: 'alice' },
+      black: { name: 'Stockfish · Level 5' },
+      yourColor: 'white',
+      result: { winner: 'black', reason: 'disconnected' },
+      outcome: 'loss',
+      timeControl: { initialMs: 600_000, incrementMs: 0 },
+      finalClock: { whiteMs: 300_000, blackMs: 590_000 },
+      finalFen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      movesPlayed: 2,
+      moves: [E4, E5],
+      rematchOf: null,
+      createdAt: '2026-12-01T09:50:00.000Z',
+      startedAt: '2026-12-01T09:51:00.000Z',
+      endedAt: '2026-12-01T10:00:00.000Z',
+    };
+    const { socket } = await openGame(game, 'white', (request) =>
+      request.path === `/me/past-games/${game.gameId}` ? { status: 200, body: ended } : undefined,
+    );
+
+    act(() => socket.drop());
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(2), { timeout: 2_000 });
+    act(() => lastSocket().drop(4404, 'Game not found')); // it left the server's memory
+
+    expect(
+      await screen.findByText('This game ended while you were away. Here is how it finished.'),
+    ).toBeInTheDocument();
+  });
+
+  it('a game that is simply not live when opened: Past games without that note', async () => {
+    const game = botGame();
+    backend(game, 'white', (request) => {
+      if (request.path.endsWith('/join')) {
+        return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
+      }
+      if (request.path === `/me/past-games/${game.gameId}`) {
+        return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
+      }
+      return undefined;
+    });
+    renderApp(`/game/${game.gameId}`);
+
+    expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
+    expect(screen.queryByText(/ended while you were away/)).not.toBeInTheDocument();
+  });
+});
+
+describe('leaving and feedback in a game against the computer (#131)', () => {
+  it('leaving says the clock keeps running (only against the computer)', async () => {
+    await openGame(botGame({ moves: [E4, E5] }));
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('link', { name: 'Past games' }));
+    expect(screen.getByRole('alertdialog', { name: 'Leave the game?' })).toHaveTextContent(
+      "If you're not back within 5 minutes, you lose. Your clock keeps running while you are away.",
+    );
+  });
+
+  it('a game between people: the 1-minute rule, nothing about the clock', async () => {
+    await openGame(sampleGame({ moves: [E4, E5], firstMoveMsLeft: null }));
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('link', { name: 'Past games' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Leave the game?' });
+    expect(dialog).toHaveTextContent("If you're not back within 1 minute, you lose.");
+    expect(dialog).not.toHaveTextContent('clock');
+  });
+
+  it("the computer's move and the end vibrate (light tap, then the result's pattern)", async () => {
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    try {
+      await openGame(botGame({ moves: [E4], turn: 'black' }));
+      vibrate.mockClear();
+
+      stateIs(botGame({ moves: [E4, E5] })); // the computer's reply
+      expect(vibrate).toHaveBeenLastCalledWith(15);
+
+      stateIs(
+        botGame({
+          moves: [E4, E5],
+          status: 'finished',
+          result: { winner: 'black', reason: 'checkmate' },
+        }),
+      );
+      expect(vibrate).toHaveBeenLastCalledWith([80, 40, 80]); // a loss
+    } finally {
+      Reflect.deleteProperty(navigator, 'vibrate');
+    }
+  });
+});

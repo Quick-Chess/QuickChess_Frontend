@@ -20,9 +20,10 @@
  * answers 5xx, never on a 404.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import {
   gameKeys,
+  readPastGameState,
   gamesApi,
   type Color,
   type BotView,
@@ -50,6 +51,8 @@ export default function PastGameRoute() {
 }
 
 function PastGamePage({ gameId }: { gameId: string }) {
+  // Sent here by the game page because the game ended while you were away (#131).
+  const { endedWhileAway = false } = readPastGameState(useLocation().state);
   // A saved game never changes: once loaded, it stays (a 401 logs out, shared/api/queryClient.ts).
   const saved = useQuery({
     queryKey: gameKeys.past(gameId),
@@ -64,7 +67,7 @@ function PastGamePage({ gameId }: { gameId: string }) {
       : 'Could not load the game. Please try again.';
     return <Message gameId={gameId} text={text} />;
   }
-  return <Replay game={saved.data} />;
+  return <Replay game={saved.data} endedWhileAway={endedWhileAway} />;
 }
 
 /** 404: not one of your saved games (or not saved yet). */
@@ -87,7 +90,7 @@ function Message({ gameId, text }: { gameId: string; text: string }) {
 
 // ── The replay ───────────────────────────────────────────────────────────────
 
-function Replay({ game }: { game: PastGame }) {
+function Replay({ game, endedWhileAway }: { game: PastGame; endedWhileAway: boolean }) {
   const { ply, lastPly, go, fen, lastMove } = useReplay(game.moves, game.finalFen);
 
   const yourColor = game.yourColor;
@@ -129,6 +132,11 @@ function Replay({ game }: { game: PastGame }) {
           <h1 className="text-xl font-semibold">
             Game <span className="font-mono">{game.gameId}</span>
           </h1>
+          {endedWhileAway && (
+            <Alert tone="neutral">
+              This game ended while you were away. Here is how it finished.
+            </Alert>
+          )}
           <p className="flex flex-wrap items-center gap-2 text-stone-300">
             <OpponentName name={game[opponentColor].name} bot={game.bot} />
             {game.outcome === 'aborted' && <Badge className="uppercase">Aborted</Badge>}

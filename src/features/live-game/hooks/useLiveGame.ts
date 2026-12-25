@@ -27,6 +27,7 @@ import {
   useNow,
   useReplay,
   type Color,
+  type GameView,
   type PromotionPiece,
 } from '../../../entities/game/index.ts';
 import { feedback } from '../../../shared/lib/feedback.ts';
@@ -61,8 +62,43 @@ export interface LiveGameOptions {
   gameId: string;
   initial: GameSnapshot;
   onAuthFailed(reason?: SignOutReason): void;
-  /** The connection says the game isn't live (4404) or isn't yours (4403): the page takes over. */
-  onGone(reason: 'not-found' | 'forbidden'): void;
+  /**
+   * The connection says the game isn't live (4404) or isn't yours (4403): the page takes over.
+   * `whileAway`: the connection had dropped and never came back before that (the game most
+   * likely ended while you were away, #131).
+   */
+  onGone(reason: 'not-found' | 'forbidden', whileAway: boolean): void;
+}
+
+/** Being away from the game (useLiveGame): see backFromAway there. */
+interface AwayRecord {
+  fromPly: number;
+  /** receivedAt of the last state when the connection came back. */
+  returnedAt?: number;
+  backPly?: number;
+}
+
+/** What to say after coming back to a bot game; undefined = nothing (any more). */
+export interface BackFromAway {
+  /** The computer's move made while you were away (SAN), if it moved. */
+  botMove?: string;
+}
+
+function describeBackFromAway(
+  away: AwayRecord | undefined,
+  game: GameView,
+  yourColor: Color,
+  isBotGame: boolean,
+  youAreAway: boolean,
+): BackFromAway | undefined {
+  if (!isBotGame || youAreAway || game.status !== 'active') return undefined;
+  if (away?.backPly === undefined || game.moves.length < away.backPly) return undefined; // a takeback
+  if (game.moves.slice(away.backPly).some((move) => move.color === yourColor)) return undefined;
+  const botMove = game.moves
+    .slice(away.fromPly, away.backPly)
+    .filter((move) => move.color !== yourColor)
+    .at(-1)?.san;
+  return botMove ? { botMove } : {};
 }
 
 export function useLiveGame(options: LiveGameOptions) {
@@ -72,11 +108,11 @@ export function useLiveGame(options: LiveGameOptions) {
   // A game against the computer (#60): the computer plays `bot.color`, you the other side.
   const { bot } = game;
 
-  const { status } = socket;
+  const { status, lostAt } = socket;
   const { onGone } = options;
   useEffect(() => {
-    if (status === 'not-found' || status === 'forbidden') onGone(status);
-  }, [status, onGone]);
+    if (status === 'not-found' || status === 'forbidden') onGone(status, lostAt !== undefined);
+  }, [status, onGone, lostAt]);
   // The game left server memory (4000) before anyone joined (e.g. the 4-hour cleanup). After a
   // finished game the result stays on screen instead (with "View board" and "Back to lobby").
   const closedWhileWaiting = status === 'ended' && game.status === 'waiting';
@@ -164,14 +200,22 @@ export function useLiveGame(options: LiveGameOptions) {
       ? Math.min(awayLimitMs, Math.max(0, awayLimitMs - (now - socket.lostAt)))
       : undefined;
 
-  // Back after being away in a bot game: say what the away rule is (until the next move).
-  const [wasAway, setWasAway] = useState(false);
-  const [backAtPly, setBackAtPly] = useState<number>();
-  if (youAreAway !== wasAway) {
-    setWasAway(youAreAway);
-    if (!youAreAway && bot && game.status === 'active') setBackAtPly(game.moves.length);
+  // Back after being away in a bot game (#61, #131): the away rule, and the computer's move made
+  // meanwhile, until your next move. `fromPly`: the moves when the connection dropped;
+  // `backPly`: the moves in the first state after it came back (the server sends one at once).
+  const [away, setAway] = useState<AwayRecord>();
+  if (youAreAway && (away === undefined || away.returnedAt !== undefined)) {
+    setAway({ fromPly: game.moves.length });
+  } else if (!youAreAway && away !== undefined && away.returnedAt === undefined) {
+    setAway({ ...away, returnedAt: receivedAt });
+  } else if (
+    away?.returnedAt !== undefined &&
+    away.backPly === undefined &&
+    receivedAt > away.returnedAt
+  ) {
+    setAway({ ...away, backPly: game.moves.length });
   }
-  const backFromAway = backAtPly !== undefined && backAtPly === game.moves.length && !youAreAway;
+  const backFromAway = describeBackFromAway(away, game, yourColor, bot !== null, youAreAway);
 
   // Takeback (bot games, #94): the game is on and you have a move to take back.
   const canTakeBack =

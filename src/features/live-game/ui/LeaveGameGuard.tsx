@@ -30,8 +30,10 @@ export function LeaveGameGuard(props: {
   active: boolean;
   /** How long you may be away: "1 minute" (default), "5 minutes" against the computer. */
   awayLimit?: string;
+  /** Against the computer (#131): also say that your clock keeps running while you're away. */
+  clockRuns?: boolean;
 }) {
-  const { gameId, waiting, active, awayLimit = '1 minute' } = props;
+  const { gameId, waiting, active, awayLimit = '1 minute', clockRuns = false } = props;
   const mode: Mode | undefined = waiting ? 'waiting' : active ? 'active' : undefined;
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -73,7 +75,9 @@ export function LeaveGameGuard(props: {
       <AlertDialog
         open
         title="Leave the game?"
-        description={`If you're not back within ${awayLimit}, you lose.`}
+        description={`If you're not back within ${awayLimit}, you lose.${
+          clockRuns ? ' Your clock keeps running while you are away.' : ''
+        }`}
         cancelLabel="Stay"
         confirmLabel="Leave"
         onClose={stay}

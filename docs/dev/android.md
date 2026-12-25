@@ -87,6 +87,35 @@ Debug builds can be inspected from desktop Chrome: connect the phone (USB debugg
 - **Leaving a game** (#74): during a game, Back (or any in-app link) asks "Leave the game? If you're not back within 1 minute, you lose." with Stay focused. The app going to the background (a call, another app, the screen locked) closes the connection, so the server's 1-minute rule starts and the opponent sees it; coming back reconnects at once (Capacitor `appStateChange`; `visibilitychange` on the website and the Home Screen app). While reconnecting you see your own seconds left; losing this way says "You were away for over 1 minute."
 - **Addresses:** the page is `https://chess.quadtekk.in/…`, so "Copy link" gives the real public link. Any path without a "." gets `index.html` (Capacitor's default), which React Router needs for `/game/<id>` and the other screens (DECISIONS F29).
 
+## Play vs computer in the app (#131)
+
+Games against the computer are the same screens as on the website (the setup, the game, hints, takebacks, Resign, Play again, history and analysis): nothing in them is web-only. No `window.open` or file download on these paths; "Copy link" is hidden in bot games.
+
+- **Session:** the bot routes and the game connection use the session cookie, like human games (#136).
+- **Away** (backend #61): the app going to the background closes the connection, and the 5-minute rule for bot games starts. The clock keeps running. Coming back reconnects at once and says what the computer played meanwhile, until your next move. If the game ended meanwhile, the game page opens it in Past games with "This game ended while you were away". The leave question says the 5 minutes and that the clock keeps running.
+- **Back button:** it closes the game-over panel, the hint question or any dialog first, then asks the leave question during a game.
+- **Haptics:** a light tap on the computer's move (as on every move); the result's pattern at the end. Capacitor Haptics, following the phone's touch-vibration setting and the in-game Vibration toggle.
+- **The analysis engine** (#129, #130) runs in the WebView: Stockfish 19 lite, single-threaded, WebAssembly. No cross-origin isolation is needed. Capacitor serves `.wasm` as `application/wasm`. A weak phone (4 cores or fewer, or 2 GB or less) gets the low-end budget.
+  - **The engine files are in the bundle**, not downloaded on first use. Analysis then works offline once the game is loaded, and there is no second download path to keep working.
+  - **Size:** `dist/engine/` is 1.9 MB unpacked (1.85 MB of it the `.wasm`). It is about **1.2 MB of the ~3.5 MB compressed live-update bundle**, measured 25 Dec 2026. It's the same in the APK. It has been there since #129; #131 adds nothing.
+- **Minimum app version:** no new native plugin or permission (Haptics has been in the APK since #73), so the bot screens reach installed apps through a live update. `MIN_ANDROID_VERSION` stays as it is.
+
+### Manual test plan (a real low-end and a mid-range phone; record the results in the pull request)
+
+| #   | Step                                                                                    | Expected                                                                                                                           |
+| --- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Lobby → Play vs computer → pick a character, White → Start                              | The game opens; you move first; "… is thinking" after your move, then its reply with a light tap                                   |
+| 2   | The same as Black                                                                       | The computer moves first by itself                                                                                                 |
+| 3   | Hint (first time: the question, then Use hint)                                          | A blue arrow and the move in words; "Hint (2 left)"; Assisted                                                                      |
+| 4   | Take back after the computer replied                                                    | Both moves undone; your move again                                                                                                 |
+| 5   | Home button for **1 minute**, then back to the app                                      | Reconnects; "Welcome back. … played … while you were away" if it moved; the clock ran meanwhile                                    |
+| 6   | Home button for **6 minutes**, then back                                                | Past games opens on the game: "This game ended while you were away" (a loss by disconnection)                                      |
+| 7   | Back during a game                                                                      | "Leave the game? If you're not back within 5 minutes, you lose. Your clock keeps running while you are away." Stay keeps you there |
+| 8   | Back with the game-over panel or a dialog open                                          | Closes it first                                                                                                                    |
+| 9   | Finish a game → Analyse, then aeroplane mode → analyse another saved game opened before | The engine runs without a network; the results are saved on the phone                                                              |
+| 10  | Vibration toggle off → a move                                                           | No vibration; the phone's touch-vibration setting off → none either                                                                |
+| 11  | Resign; Play again; Change settings                                                     | As on the website                                                                                                                  |
+
 ## Upgrading Capacitor
 
 ```bash

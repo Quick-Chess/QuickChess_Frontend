@@ -1643,3 +1643,13 @@ TOKEN_EXPIRED`, `renewSession()` and its `navigator.locks` lock are gone; any 40
 - **Removed with it:** the "… is considering…" / "… declined the draw." texts and the 5-move wait
   after a decline (`drawBlockedPlies`, `drawDeclinedNow`, `BOT_DRAW_REPEAT_PLIES`).
   `NO_DRAW_IN_BOT_GAME` has a message, for a tab opened before the deploy.
+
+## Step F65 — Play vs computer in the Android app (GitHub issue #131, part of #9)
+
+- **The same screens, no app-only code paths.** Bot games already used the session cookie (#136), the leave guard, the away handling (`appStateChange`), the back-button rules and the haptics. The review found nothing web-only on the bot paths.
+- **Back from away now says what happened.** The old note was keyed to the moves at the moment the connection returned. The fresh state arrives just after that, so a move the computer made meanwhile removed the note at once. Now the moves are counted when you leave and read from the first state after the return. The note names the computer's move made meanwhile (not one it makes after you are back) and stays until your next move; a takeback ends it.
+- **Ended while away:** the reconnect gets 4404 (the game left memory). The game page already opened it in Past games, without a word. Now it passes `endedWhileAway` in the router state (only when the connection had dropped first; a game simply not live when opened says nothing), and the replay says so.
+- **Leaving a bot game** also says that the clock keeps running while you are away.
+- **The engine stays in the bundle** (about 1.2 MB of the ~3.5 MB compressed live update, unchanged since #129): analysis works offline, and there is one download path.
+- **No new native build, so no minimum-version bump:** everything ships as a live update.
+- **Not done here:** the device runs (the maintainer's manual test plan, docs/dev/android.md).
