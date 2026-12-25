@@ -321,3 +321,6 @@ Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full workflow, branch naming
 ## License
 
 [MIT](LICENSE) © QuickChess contributors
+
+The app also ships the Stockfish.js chess engine (GNU GPL v3) for analysing games on the device:
+see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

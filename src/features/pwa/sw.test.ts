@@ -5,14 +5,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { shellFiles } from '../../../scripts/make-service-worker.mjs';
+import { engineVersion, shellFiles } from '../../../scripts/make-service-worker.mjs';
 
 const ORIGIN = 'https://chess.quadtekk.in';
 const template = readFileSync(join(process.cwd(), 'scripts/pwa/sw.template.js'), 'utf8');
 
 type Handler = (event: Record<string, unknown>) => void;
 
-function load(build = 'b1', precache = ['/index.html', '/offline.html']) {
+function load(build = 'b1', precache = ['/index.html', '/offline.html'], engine = '19.0.2') {
   const handlers: Record<string, Handler> = {};
   const stores = new Map<string, Map<string, Response>>();
   const caches = {
@@ -53,7 +53,8 @@ function load(build = 'b1', precache = ['/index.html', '/offline.html']) {
   const network = vi.fn(async (_request: Request) => new Response('from network'));
   const code = template
     .replace('__BUILD__', build)
-    .replace('__PRECACHE__', JSON.stringify(precache));
+    .replace('__PRECACHE__', JSON.stringify(precache))
+    .replace('__ENGINE__', engine);
   new Function('self', 'caches', 'fetch', code)(self, caches, network);
   return { self, handlers, caches, stores, network };
 }
@@ -140,6 +141,56 @@ describe('service worker cache rules (#68)', () => {
     next.handlers.activate!({ waitUntil: (p: Promise<unknown>) => (done = p) });
     await done;
     expect([...next.stores.keys()]).toEqual(['qc-shell-b2']);
+  });
+});
+
+describe('the analysis engine files (#129)', () => {
+  const ENGINE_FILE = '/engine/19.0.2/stockfish-19-lite-single.wasm';
+
+  it('cache first, stored on first use in the engine cache: then offline', async () => {
+    const sw = load();
+    expect(sw.self.strategyFor(request(ENGINE_FILE))).toBe('engine');
+    await fetchVia(sw.handlers, request(ENGINE_FILE));
+    await vi.waitFor(() => expect(sw.stores.get('qc-engine-19.0.2')?.has(ENGINE_FILE)).toBe(true));
+
+    sw.network.mockRejectedValue(new TypeError('offline'));
+    const offline = await fetchVia(sw.handlers, request(ENGINE_FILE));
+    expect(await offline!.text()).toBe('from network');
+  });
+
+  it('not stored when the download fails', async () => {
+    const sw = load();
+    sw.network.mockResolvedValue(new Response('missing', { status: 404 }));
+    await fetchVia(sw.handlers, request(ENGINE_FILE));
+    expect(sw.stores.has('qc-engine-19.0.2')).toBe(false);
+  });
+
+  async function activate(handlers: Record<string, Handler>) {
+    let done: Promise<unknown> | undefined;
+    handlers.activate!({ waitUntil: (p: Promise<unknown>) => (done = p) });
+    await done;
+  }
+
+  it('kept by a new build with the same engine; dropped when the engine version changes', async () => {
+    const first = load('b1');
+    await fetchVia(first.handlers, request(ENGINE_FILE));
+    await vi.waitFor(() => expect(first.stores.has('qc-engine-19.0.2')).toBe(true));
+
+    const sameEngine = load('b2');
+    for (const [name, store] of first.stores) sameEngine.stores.set(name, store);
+    await activate(sameEngine.handlers);
+    expect([...sameEngine.stores.keys()]).toContain('qc-engine-19.0.2');
+
+    const newEngine = load('b3', undefined, '20.0.0');
+    for (const [name, store] of sameEngine.stores) newEngine.stores.set(name, store);
+    await activate(newEngine.handlers);
+    expect([...newEngine.stores.keys()]).not.toContain('qc-engine-19.0.2');
+  });
+
+  it('make-service-worker reads the one version folder', () => {
+    expect(engineVersion(['19.0.2'])).toBe('19.0.2');
+    expect(engineVersion([])).toBe('none');
+    expect(() => engineVersion(['19.0.2', '20.0.0'])).toThrow(/One engine version at a time/);
   });
 });
 

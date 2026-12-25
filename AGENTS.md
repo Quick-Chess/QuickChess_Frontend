@@ -60,6 +60,9 @@ src/features/game-history/  Past games (filter, pages, your record) and the repl
 src/features/bot/  games against the computer (#9): the lobby card, the setup at /play/computer (the character picker, #127), starting a
                    game (useStartBotGame), the bot queries. The game itself is the live game (its bot
                    parts: live-game/ui/BotGameParts.tsx)
+src/features/analysis/  analysing finished games on the device (#129, screen #130): Stockfish.js (WebAssembly,
+                   public/engine/<version>/, GPLv3: THIRD_PARTY_NOTICES.md) in a Web Worker behind DeviceEngine;
+                   loaded only through loadDeviceEngine() (dynamic import), never during a game
 src/features/live-game/  the game page: GameSocketClient (the connection, no React), useGameSocket, useLiveGame
                    (the logic), the views, the leave guard
 src/screens/       the routes not yet in a feature module (not found). Not `pages/`:

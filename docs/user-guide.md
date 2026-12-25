@@ -181,3 +181,9 @@ Games against the computer are played by [Stockfish](https://stockfishchess.org)
 open-source software under the [GNU General Public License v3](https://www.gnu.org/licenses/gpl-3.0.html).
 Its source code is at [github.com/official-stockfish/Stockfish](https://github.com/official-stockfish/Stockfish).
 QuickChess runs it on its server; it isn't modified.
+
+The app also includes [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19.0.2 (by Nathan Rugg
+and Chess.com), a WebAssembly build of Stockfish that runs on your own device, never during a game,
+for analysing finished games. It is free software under the same licence, shipped unchanged with
+its licence text; its exact source is
+[release v19.0.2](https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2).
