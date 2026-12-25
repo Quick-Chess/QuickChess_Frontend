@@ -25,7 +25,7 @@ one out (and moves a game you're playing there).
 | **New game**           | Pick White, Black or Random, then **Create game**              |
 | **Join a game**        | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`) |
 | **Your current games** | Return to a game you're waiting in or still playing            |
-| **Play vs computer**   | Play Stockfish at the level you choose (see below)             |
+| **Play vs computer**   | Play a computer character at the level you choose (see below)  |
 
 ## Inviting a friend
 
@@ -79,7 +79,8 @@ page."**: refresh and it opens.
 
 ## Playing the computer
 
-No friend online? Play **Stockfish**, a strong free chess engine, at the strength you choose.
+No friend online? Play one of the computer's **characters**. Each plays at its own level and in
+its own style. They are all **Stockfish**, a strong free chess engine.
 You need to be logged in.
 
 > [!NOTE]
@@ -89,18 +90,25 @@ You need to be logged in.
 ### Start a game
 
 1. In the lobby, select **Choose a level** on the **Play vs computer** card.
-2. Pick a **level**, from 1 (Beginner, about 400 Elo) to 8 (Maximum, full strength):
+2. Pick your **opponent**, from level 1 (about 400 Elo) to level 8 (full strength). Select
+   **About** on a card to read about that character.
 
-   | Level | Name         | About |
-   | ----- | ------------ | ----- |
-   | 1     | Beginner     | 400   |
-   | 2     | Novice       | 700   |
-   | 3     | Casual       | 1000  |
-   | 4     | Intermediate | 1350  |
-   | 5     | Club         | 1650  |
-   | 6     | Advanced     | 2000  |
-   | 7     | Expert       | 2400  |
-   | 8     | Maximum      | full  |
+   | Level | Character | About Elo | Style      |
+   | ----- | --------- | --------- | ---------- |
+   | 1     | Pip       | 400       | Aggressive |
+   | 2     | Bramble   | 700       | Solid      |
+   | 3     | Juno      | 1000      | Tactical   |
+   | 4     | Ferris    | 1350      | Positional |
+   | 5     | Vera      | 1650      | Aggressive |
+   | 6     | Atlas     | 2000      | Solid      |
+   | 7     | Orion     | 2400      | Balanced   |
+   | 8     | Zenith    | full      | Balanced   |
+
+   The **style** changes how a character plays, not how strong it is. An aggressive one likes
+   checks, captures and pushing pawns at your king; a solid one likes castling and even trades; a
+   tactical one looks for checks and captures; a positional one prefers quiet improving moves.
+   It only picks among moves about as good as the engine's own choice. Orion and Zenith always
+   play the engine's move.
 
 3. Pick your colour: **White**, **Black** or **Random**.
 4. Select **Start game**. The game begins at once; if the computer has White, it moves first.
@@ -108,13 +116,15 @@ You need to be logged in.
 Games against the computer are **10 minutes per player**. Your settings are remembered for next
 time.
 
-**Advanced:** open **Advanced** and tick **Use an exact strength instead of a level** to set an
+**Custom:** choose the **Custom** card (or open **Advanced** and tick **Use an exact strength
+instead of a level**) to set an
 exact **Elo** (the range Stockfish supports, about 1320–3190) and a **think time per move**
 (0.2–1.5 s).
 
 ### During the game
 
-- **Stockfish is thinking…** shows while it's the computer's move. Its clock runs like yours.
+- **Vera is thinking…** (with your opponent's name) shows while it's the computer's move, and its
+  face glows. Its clock runs like yours.
 - **Take back** undoes your last move (and the computer's reply, if it has moved). You can also
   press **Backspace** with the board selected. A game with takebacks is saved but doesn't count
   in your record.
@@ -145,7 +155,7 @@ Open **Past games** in the top menu to see:
 - Your record, in two cards: **vs people** and **vs computer**. Aborted games and games with
   takebacks or hints don't count.
 - Every finished game, newest first, filterable by result and by opponent (**All**, **People**,
-  **Computer**). Games against the computer show the level, and an **Assisted** badge when
+  **Computer**). Games against the computer show the character and level, and an **Assisted** badge when
   takebacks or hints were used.
 - A move-by-move **replay** of any game, with both clocks.
 

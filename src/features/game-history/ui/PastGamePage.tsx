@@ -25,7 +25,8 @@ import {
   type Color,
   type BotView,
   type PastGame,
-  ComputerIcon,
+  BotAvatar,
+  botResultHeadline,
   botLabel,
   resultHeadline,
   resultReason,
@@ -138,7 +139,9 @@ function Replay({ game }: { game: PastGame }) {
               won ? 'text-green-400' : lost ? 'text-red-400' : 'text-amber-300'
             }`}
           >
-            {resultHeadline(game.result, yourColor)}
+            {game.bot
+              ? botResultHeadline(game.result, yourColor, game.bot)
+              : resultHeadline(game.result, yourColor)}
           </p>
           <p className="text-sm text-stone-300">{resultReason(game.result, yourColor)}</p>
           <p className="text-xs text-stone-400">
@@ -185,7 +188,7 @@ function PlayerBar(props: {
         <span className="text-xl leading-none">{color === 'white' ? '♔' : '♚'}</span>
         {bot ? (
           <span className="flex items-center gap-2">
-            <ComputerIcon />
+            <BotAvatar avatarKey={bot.characterId} size={32} label="Computer" />
             <span className="font-medium">{botLabel(bot)}</span>
           </span>
         ) : (

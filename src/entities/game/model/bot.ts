@@ -18,6 +18,24 @@ export const botLevelSchema = z.object({
 });
 export type BotLevel = z.infer<typeof botLevelSchema>;
 
+/**
+ * A computer opponent (#127; backend #141): a name, a face (`avatarKey`), a playing style and a
+ * short bio. Each level has one; `level: null` is "Custom" (an exact Elo, the Advanced panel).
+ * The style is a word ("aggressive", "solid", …): an unknown one is still shown, capitalised.
+ */
+export const botCharacterSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  level: z.number().int().nullable(),
+  /** null: full strength, or Custom (its Elo is chosen). */
+  approxElo: z.number().int().nullable(),
+  style: z.string(),
+  tagline: z.string(),
+  bio: z.string(),
+  avatarKey: z.string(),
+});
+export type BotCharacter = z.infer<typeof botCharacterSchema>;
+
 /** GET /bots: everything the bot setup shows. */
 export const botCatalogSchema = z.object({
   /** Can a bot game be started right now? (off, or the engine can't run → false) */
@@ -25,6 +43,8 @@ export const botCatalogSchema = z.object({
   /** The engine's name and version, e.g. "Stockfish 17"; null when unavailable. */
   engine: z.object({ name: z.string() }).nullable(),
   levels: z.array(botLevelSchema),
+  /** The characters (#127); an older server has none: the plain level cards are shown. */
+  characters: z.array(botCharacterSchema).default([]),
   /** The custom strength's ranges; null when unavailable. */
   custom: z
     .object({
@@ -48,8 +68,15 @@ export type BotCatalog = z.infer<typeof botCatalogSchema>;
  */
 export const BOT_TIME_CONTROL: TimeControl = { initialMs: 10 * 60 * 1000, incrementMs: 0 };
 
-/** POST /games/bot: a level, or a custom Elo with an optional think time; and your colour. */
+/**
+ * POST /games/bot: a character, a level (older servers; kept by the backend for one release), or a
+ * custom Elo with an optional think time; and your colour.
+ */
 export const botGameRequestSchema = z.union([
+  z.object({
+    characterId: z.string(),
+    color: z.enum(['white', 'black', 'random']),
+  }),
   z.object({
     level: z.number().int().min(1),
     color: z.enum(['white', 'black', 'random']),

@@ -27,6 +27,7 @@ export function useBotSetup(catalog: BotCatalog) {
     settings,
     setSettings,
     lastLevel,
-    start: () => starter.start(toRequest(settings), () => saveBotSettings(settings)),
+    start: () =>
+      starter.start(toRequest(settings, catalog.characters), () => saveBotSettings(settings)),
   };
 }

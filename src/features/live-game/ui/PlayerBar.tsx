@@ -1,7 +1,7 @@
 import {
+  BotAvatar,
   type BotView,
   type Color,
-  ComputerIcon,
   clockUrgency,
   formatClock,
 } from '../../../entities/game/index.ts';
@@ -9,7 +9,8 @@ import { type Player } from '../../../entities/player/index.ts';
 
 /**
  * One player's name, presence dot and clock, above or below the board. The computer's side
- * (`bot`, #60): a computer icon, its name and ≈Elo, and never a presence dot.
+ * (`bot`, #60): its character's face (#127), name and ≈Elo, and never a presence dot; while it
+ * thinks, a soft pulse around the face (the words are in BotThinking, under the bar).
  */
 
 const CLOCK_RUNNING = {
@@ -33,8 +34,10 @@ export function PlayerBar(props: {
   showPresence?: boolean;
   /** This side is the computer. */
   bot?: BotView;
+  /** The computer is thinking about its move. */
+  thinking?: boolean;
 }) {
-  const { player, color, ms, running, you, connected, showPresence, bot } = props;
+  const { player, color, ms, running, you, connected, showPresence, bot, thinking } = props;
   const urgency = clockUrgency(ms);
   return (
     <div className="flex items-center justify-between gap-2 rounded-md bg-stone-800 px-3 py-2">
@@ -42,7 +45,12 @@ export function PlayerBar(props: {
         <span className="text-xl leading-none">{color === 'white' ? '♔' : '♚'}</span>
         {bot ? (
           <span className="flex min-w-0 items-center gap-2">
-            <ComputerIcon />
+            <span
+              data-thinking={thinking ? 'true' : undefined}
+              className={`rounded-full ${thinking ? 'ring-2 ring-accent motion-safe:animate-pulse' : ''}`}
+            >
+              <BotAvatar avatarKey={bot.characterId} size={32} label="Computer" />
+            </span>
             <span className="truncate font-medium">{bot.name}</span>
             <span className="shrink-0 text-sm text-stone-400">
               {bot.elo === null ? 'full strength' : `≈${bot.elo}`}

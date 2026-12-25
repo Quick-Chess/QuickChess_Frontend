@@ -52,12 +52,12 @@ src/shared/api/    ALL backend HTTP access: ApiClient class (fetch, cookies, zod
 src/shared/lib/    errors.ts: toUserMessage(error), the ONE error → sentence mapping
 src/entities/      game/ and player/: zod schemas (types via z.infer) for every API and socket shape;
                    gamesApi + gameKeys (query keys); game id helpers; the pure game logic (replay, move and
-                   result texts, clock maths), GameBoard and the move strip, shared by the live game and history
+                   result texts, clock maths), GameBoard, the move strip and BotAvatar (the computer opponents' faces, #127), shared by the live game and history
 src/features/auth/ who is logged in: Session = loading | unreachable | none | user, from the GET /me query
                    (authKeys.me); SessionProvider, RequireSession, the login and sign-up screens, the Header; authApi
 src/features/lobby/ the lobby: CreateGameForm, JoinGameForm (joins once: hands the answer to the game page), CurrentGames
 src/features/game-history/  Past games (filter, pages, your record) and the replay, on TanStack Query
-src/features/bot/  games against the computer (#9): the lobby card, the setup at /play/computer, starting a
+src/features/bot/  games against the computer (#9): the lobby card, the setup at /play/computer (the character picker, #127), starting a
                    game (useStartBotGame), the bot queries. The game itself is the live game (its bot
                    parts: live-game/ui/BotGameParts.tsx)
 src/features/live-game/  the game page: GameSocketClient (the connection, no React), useGameSocket, useLiveGame

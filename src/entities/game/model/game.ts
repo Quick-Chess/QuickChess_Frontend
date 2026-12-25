@@ -82,12 +82,17 @@ export type PlayedMove = z.infer<typeof playedMoveSchema>;
 /** The bot in a game: its side, display name and strength. Never engine output. */
 export const botViewSchema = z.object({
   color: colorSchema,
-  /** A display label, e.g. "Stockfish · Level 5" (also the bot side's player name). */
+  /** A display label, e.g. "Vera · Level 5" or "Stockfish · 1800" (also the bot side's player name). */
   name: z.string(),
   /** 1–8, or null for a custom Elo. */
   level: z.number().int().nullable(),
   /** The approximate Elo; null for full strength. */
   elo: z.number().int().nullable(),
+  /**
+   * Its character (#127; backend #141): "pip", …, or "custom" for an exact Elo. null for games
+   * from before characters, or an older server.
+   */
+  characterId: z.string().nullable().optional(),
 });
 export type BotView = z.infer<typeof botViewSchema>;
 

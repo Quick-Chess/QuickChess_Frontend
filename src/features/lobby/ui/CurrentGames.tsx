@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { botLabel, ComputerIcon, gameKeys, gamesApi } from '../../../entities/game/index.ts';
+import { BotAvatar, botLabel, gameKeys, gamesApi } from '../../../entities/game/index.ts';
 import { listClassName } from '../../../shared/ui/index.ts';
 
 export function CurrentGames() {
@@ -34,7 +34,7 @@ export function CurrentGames() {
               <span className="min-w-40">
                 {game.bot ? (
                   <span className="inline-flex items-center gap-2">
-                    <ComputerIcon className="h-4 w-4" />
+                    <BotAvatar avatarKey={game.bot.characterId} size={24} label="Computer" />
                     <span>
                       vs <span className="font-medium">{botLabel(game.bot)}</span>
                     </span>

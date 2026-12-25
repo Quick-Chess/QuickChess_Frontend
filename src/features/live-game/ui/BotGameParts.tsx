@@ -16,6 +16,7 @@ import {
   saveBotSettings,
   settingsOfGame,
   toRequest,
+  useBotCatalog,
   useStartBotGame,
 } from '../../bot/index.ts';
 import { deviceSetting } from '../../../shared/lib/deviceSetting.ts';
@@ -204,6 +205,16 @@ export function BotResultNotes(props: { game: GameView }) {
 export function BotPlayAgain(props: { bot: BotView; yourColor: Color }) {
   const starter = useStartBotGame();
   const settings = settingsOfGame(props.bot, props.yourColor);
+  // The level is sent as its character (#127): the catalogue's (usually cached), or until it has
+  // answered (or an older server has none), this game's own character.
+  const { characterId, level } = props.bot;
+  const catalogCharacters = useBotCatalog().data?.characters ?? [];
+  const characters =
+    catalogCharacters.length > 0
+      ? catalogCharacters
+      : characterId && level !== null
+        ? [{ id: characterId, level }]
+        : [];
   return (
     <>
       <RefusalNotice refusal={starter.refusal} busySecondsLeft={starter.busySecondsLeft} />
@@ -211,7 +222,9 @@ export function BotPlayAgain(props: { bot: BotView; yourColor: Color }) {
         variant="success"
         busy={starter.starting}
         disabled={starter.mustWait}
-        onClick={() => starter.start(toRequest(settings), () => saveBotSettings(settings))}
+        onClick={() =>
+          starter.start(toRequest(settings, characters), () => saveBotSettings(settings))
+        }
       >
         {starter.starting ? 'Starting…' : '⟳ Play again'}
       </Button>

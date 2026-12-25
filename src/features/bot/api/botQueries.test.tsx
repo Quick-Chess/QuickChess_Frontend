@@ -13,6 +13,7 @@ const CATALOG = {
   enabled: true,
   engine: { name: 'Stockfish 17' },
   levels: [{ level: 1, name: 'Beginner', approxElo: 800, description: 'Learning the moves.' }],
+  characters: [],
   custom: null,
   timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
   hintsPerGame: 3,

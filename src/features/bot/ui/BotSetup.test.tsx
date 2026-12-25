@@ -20,6 +20,8 @@ import { BOT_SETTINGS_KEY } from '../model/settings.ts';
 const CATALOG: BotCatalog = {
   enabled: true,
   engine: { name: 'Stockfish 17' },
+  // An older server: no characters (the level cards); the characters have their own tests.
+  characters: [],
   levels: [
     { level: 1, name: 'Beginner', approxElo: 800, description: 'Learning the moves.' },
     { level: 5, name: 'Club', approxElo: 1650, description: 'A relaxed club-night opponent.' },
@@ -70,7 +72,10 @@ describe('the lobby card', () => {
     const user = userEvent.setup();
     renderApp('/lobby');
 
-    await user.click(await screen.findByRole('link', { name: 'Choose a level' }));
+    // The lobby asks /me, then /bots: more than the default 1 s under a full parallel run.
+    await user.click(
+      await screen.findByRole('link', { name: 'Choose a level' }, { timeout: 5_000 }),
+    );
     expect(await screen.findByRole('heading', { name: 'Play vs computer' })).toBeInTheDocument();
   });
 

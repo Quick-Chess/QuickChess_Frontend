@@ -6,7 +6,13 @@
  * dropped (the defaults are used instead): the server's levels and ranges may change.
  */
 import { z } from 'zod';
-import type { BotCatalog, BotGameRequest, BotView, Color } from '../../../entities/game/index.ts';
+import type {
+  BotCatalog,
+  BotCharacter,
+  BotGameRequest,
+  BotView,
+  Color,
+} from '../../../entities/game/index.ts';
 
 export const BOT_SETTINGS_KEY = 'quickchess.botSettings';
 
@@ -111,12 +117,30 @@ export function saveBotSettings(settings: BotSettings, storage = safeStorage()):
   }
 }
 
-/** The request POST /games/bot gets for these settings. */
-export function toRequest(settings: BotSettings): BotGameRequest {
+/**
+ * The request POST /games/bot gets for these settings. A level is sent as its character (#127)
+ * when the catalogue has one: the backend keeps `level` for one release only. The settings keep
+ * the level, not the character id: a level's number stays, while its character may be renamed.
+ */
+export function toRequest(
+  settings: BotSettings,
+  characters: LevelCharacter[] = [],
+): BotGameRequest {
   const { strength, color } = settings;
-  return strength.kind === 'level'
-    ? { level: strength.level, color }
-    : { elo: strength.elo, thinkMs: strength.thinkMs, color };
+  if (strength.kind === 'custom') return { elo: strength.elo, thinkMs: strength.thinkMs, color };
+  const character = characterOfLevel(characters, strength.level);
+  return character ? { characterId: character.id, color } : { level: strength.level, color };
+}
+
+/** What toRequest needs of a character: its id and level. */
+export type LevelCharacter = Pick<BotCharacter, 'id' | 'level'>;
+
+/** The character that plays this level, if the catalogue has one. */
+export function characterOfLevel<C extends LevelCharacter>(
+  characters: C[],
+  level: number,
+): C | undefined {
+  return characters.find((character) => character.level === level);
 }
 
 /** localStorage, or undefined where it can't be used (disabled, or not a browser). */

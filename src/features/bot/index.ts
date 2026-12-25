@@ -5,7 +5,13 @@ export {
   useBotCatalog,
   useCreateBotGame,
 } from './api/botQueries.ts';
-export { readBotSettings, saveBotSettings, settingsOfGame, toRequest } from './model/settings.ts';
+export {
+  characterOfLevel,
+  readBotSettings,
+  saveBotSettings,
+  settingsOfGame,
+  toRequest,
+} from './model/settings.ts';
 export { useStartBotGame, type StartBotGame } from './model/useStartBotGame.ts';
 export { BotSetupPage } from './ui/BotSetupPage.tsx';
 export { RefusalNotice } from './ui/RefusalNotice.tsx';

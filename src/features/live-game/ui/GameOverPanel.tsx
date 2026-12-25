@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
+  BotAvatar,
+  botResultHeadline,
+  type BotView,
   type Color,
   type GameResult,
   resultHeadline,
@@ -13,11 +16,15 @@ import { Button, buttonClassName } from '../../../shared/ui/index.ts';
  *
  * A game between people (Quick-Chess/QuickChess_Backend#177): the result, "View board" (opens the
  * saved game from Past games) and "Back to lobby". The connection has closed; there is no rematch.
- * A bot game: "Review" (the moves on this page), Play again and Change settings.
+ * A bot game: the opponent's face (a nod when it won, a sink when it lost; no motion for reduced
+ * motion) and "You beat Vera!" / "Vera wins" (#127); "Review" (the moves on this page), Play
+ * again and Change settings.
  */
 export function GameOverPanel(props: {
   result: GameResult;
   yourColor: Color;
+  /** A game against the computer: its face and name in the headline. */
+  bot?: BotView;
   onClose(): void;
   /** Under the result (a bot game: the notes and Play again). */
   children?: ReactNode;
@@ -31,6 +38,7 @@ export function GameOverPanel(props: {
   const {
     result,
     yourColor,
+    bot,
     onClose,
     children,
     closeLabel = 'View board',
@@ -54,12 +62,25 @@ export function GameOverPanel(props: {
       className="absolute inset-0 z-10 flex items-center justify-center bg-black/55"
     >
       <div className="w-72 space-y-3 rounded-card bg-panel p-card text-center shadow-2xl">
+        {bot && (
+          <BotAvatar
+            avatarKey={bot.characterId}
+            size={64}
+            className={`mx-auto ${
+              lost
+                ? 'motion-safe:animate-[character-wins_700ms_ease-out_2]'
+                : won
+                  ? 'motion-safe:animate-[character-loses_600ms_ease-out_forwards]'
+                  : ''
+            }`}
+          />
+        )}
         <p
           className={`text-3xl font-bold ${
             won ? 'text-green-400' : lost ? 'text-red-400' : 'text-amber-300'
           }`}
         >
-          {resultHeadline(result, yourColor)}
+          {bot ? botResultHeadline(result, yourColor, bot) : resultHeadline(result, yourColor)}
         </p>
         <p className="text-sm text-stone-300">{resultReason(result, yourColor)}</p>
         {children && <div className="flex flex-col items-center gap-2 pt-1">{children}</div>}

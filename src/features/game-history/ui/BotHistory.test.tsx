@@ -25,6 +25,7 @@ beforeEach(() => {
 });
 
 const LEVEL_5: BotView = { color: 'black', name: 'Stockfish · Level 5', level: 5, elo: 1650 };
+const VERA: BotView = { ...LEVEL_5, name: 'Vera · Level 5', characterId: 'vera' };
 const ELO_1800: BotView = { color: 'black', name: 'Stockfish · 1800', level: null, elo: 1800 };
 const NO_GAMES = { played: 0, wins: 0, losses: 0, draws: 0 };
 
@@ -126,6 +127,28 @@ describe('Past games: a game against the computer', () => {
     expect(within(row).getByRole('img', { name: 'Computer' })).toBeInTheDocument();
     expect(row).toHaveTextContent('vs Stockfish · Level 5 (≈1650)');
     expect(row).toHaveAttribute('href', '/past-games/Bot12345');
+  });
+
+  it('a character (#127): its face and name, from the saved character id', async () => {
+    backend(listAnswer([summary({ bot: VERA, opponent: { name: 'Vera · Level 5' } })]));
+    renderApp('/past-games');
+
+    const row = await screen.findByRole('link', { name: /Vera · Level 5 \(≈1650\)/ });
+    expect(within(row).getByRole('img', { name: 'Computer' })).toHaveAttribute(
+      'data-avatar',
+      'vera',
+    );
+  });
+
+  it('a game from before characters: the neutral face', async () => {
+    backend(listAnswer([summary()]));
+    renderApp('/past-games');
+
+    const row = await screen.findByRole('link', { name: /Stockfish · Level 5/ });
+    expect(within(row).getByRole('img', { name: 'Computer' })).toHaveAttribute(
+      'data-avatar',
+      'fallback',
+    );
   });
 
   it('a custom strength: "vs Stockfish · Elo 1800"', async () => {
@@ -245,6 +268,15 @@ describe('the replay of a game against the computer', () => {
     expect(screen.queryByText(/don't count/)).not.toBeInTheDocument();
   });
 
+  it('a character (#127): "Vera wins" and her face in the header and bar', async () => {
+    openReplay(saved({ bot: VERA, black: { name: 'Vera · Level 5' } }));
+
+    await screen.findByRole('heading', { name: /Game Bot12345/ });
+    expect(screen.getByText('Vera wins')).toBeInTheDocument();
+    const faces = screen.getAllByRole('img', { name: 'Computer' });
+    expect(faces.map((face) => face.getAttribute('data-avatar'))).toEqual(['vera', 'vera']);
+  });
+
   it('assisted: the badge and what was used', async () => {
     openReplay(saved({ assisted: true, takebacks: 2, hintsUsed: 1 }));
 
@@ -295,6 +327,23 @@ describe('the lobby: a game against the computer in progress', () => {
     expect(row).toHaveTextContent('Continue');
     expect(within(row).getByRole('img', { name: 'Computer' })).toBeInTheDocument();
     expect(row).toHaveAttribute('href', '/game/Live2345');
+  });
+
+  it("a character's game: her face and name", async () => {
+    backend((r) =>
+      r.path === '/me/games'
+        ? { status: 200, body: [current({ bot: VERA, opponent: { name: 'Vera · Level 5' } })] }
+        : undefined,
+    );
+    renderApp('/lobby');
+
+    const games = await screen.findByRole('heading', { name: 'Your current games' });
+    const row = within(games.parentElement!).getByRole('link', { name: /Vera/ });
+    expect(row).toHaveTextContent('vs Vera · Level 5 (≈1650)');
+    expect(within(row).getByRole('img', { name: 'Computer' })).toHaveAttribute(
+      'data-avatar',
+      'vera',
+    );
   });
 
   it('a game against a person has no Continue label or computer icon', async () => {

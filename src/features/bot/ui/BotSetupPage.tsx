@@ -2,7 +2,8 @@
  * /play/computer: the bot setup (#59). Everything shown comes from the catalogue (`GET /bots`):
  * the levels, the custom ranges, the time control. The logic is in model/useBotSetup.ts.
  *
- *   level cards   a radio group (arrow keys move between levels)
+ *   opponent      the character picker (#127): a radio group of characters, "About" for a bio;
+ *                 an older server without characters: the plain level cards
  *   colour        White / Random / Black
  *   time control  10 minutes per player (every bot game for now)
  *   Advanced      a disclosure: an exact Elo and a think time instead of a level
@@ -21,6 +22,7 @@ import { ELO_STEP, THINK_STEP_MS, defaultCustom, type BotSettings } from '../mod
 import { useBotSetup } from '../model/useBotSetup.ts';
 import { RefusalNotice } from './RefusalNotice.tsx';
 import { StockfishCredit } from './StockfishCredit.tsx';
+import { CharacterPicker } from './CharacterPicker.tsx';
 
 export function BotSetupPage() {
   const catalog = useBotCatalog();
@@ -63,25 +65,39 @@ function BotSetupForm({ catalog }: { catalog: BotCatalog }) {
         setup.start();
       }}
     >
-      <fieldset disabled={custom} className="space-y-2">
-        <legend className="mb-2 font-semibold">Level</legend>
-        {custom && (
-          <p className="text-sm text-ink-subtle">Using the exact strength from Advanced.</p>
-        )}
-        <div className="grid gap-2 sm:grid-cols-2">
-          {catalog.levels.map((level) => (
-            <LevelCard
-              key={level.level}
-              level={level}
-              checked={
-                settings.strength.kind === 'level' && settings.strength.level === level.level
-              }
-              onChoose={() => update({ strength: { kind: 'level', level: level.level } })}
-            />
-          ))}
-        </div>
-        <FieldError message={fieldErrors.level} />
-      </fieldset>
+      {catalog.characters.length > 0 ? (
+        <CharacterPicker
+          characters={catalog.characters}
+          level={settings.strength.kind === 'level' ? settings.strength.level : null}
+          onChooseLevel={(level) => update({ strength: { kind: 'level', level } })}
+          onChooseCustom={
+            catalog.custom ? () => update({ strength: defaultCustom(catalog.custom!) }) : undefined
+          }
+        />
+      ) : (
+        <fieldset disabled={custom} className="space-y-2">
+          <legend className="mb-2 font-semibold">Level</legend>
+          {custom && (
+            <p className="text-sm text-ink-subtle">Using the exact strength from Advanced.</p>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {catalog.levels.map((level) => (
+              <LevelCard
+                key={level.level}
+                level={level}
+                checked={
+                  settings.strength.kind === 'level' && settings.strength.level === level.level
+                }
+                onChoose={() => update({ strength: { kind: 'level', level: level.level } })}
+              />
+            ))}
+          </div>
+          <FieldError message={fieldErrors.level} />
+        </fieldset>
+      )}
+      {catalog.characters.length > 0 && (
+        <FieldError message={fieldErrors.level ?? fieldErrors.characterId} />
+      )}
 
       <ColorChoiceGroup
         value={settings.color}

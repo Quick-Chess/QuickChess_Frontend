@@ -26,6 +26,28 @@ const CATALOG = {
     { level: 5, name: 'Club', approxElo: 1650, description: 'A relaxed club-night opponent.' },
     { level: 8, name: 'Maximum', approxElo: null, description: 'Full strength.' },
   ],
+  characters: [
+    {
+      id: 'vera',
+      name: 'Vera',
+      level: 5,
+      approxElo: 1650,
+      style: 'aggressive',
+      tagline: 'Straight for your king.',
+      bio: 'Vera pushes pawns at your castle.',
+      avatarKey: 'vera',
+    },
+    {
+      id: 'custom',
+      name: 'Custom',
+      level: null,
+      approxElo: null,
+      style: 'balanced',
+      tagline: 'Pick the strength yourself.',
+      bio: 'An exact Elo.',
+      avatarKey: 'custom',
+    },
+  ],
   custom: { eloMin: 1320, eloMax: 3190, thinkMsMin: 100, thinkMsMax: 3000, thinkMsDefault: 1000 },
   timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
   hintsPerGame: 3,
@@ -45,6 +67,7 @@ describe('GET /bots', () => {
     ['a level without a name', { ...CATALOG, levels: [{ level: 1, approxElo: 800 }] }],
     ['an Elo as text', { ...CATALOG, custom: { ...CATALOG.custom, eloMin: '1320' } }],
     ['no time controls', { ...CATALOG, timeControls: undefined }],
+    ['a character without an avatar key', { ...CATALOG, characters: [{ id: 'x', name: 'X' }] }],
   ])('rejects %s', (_case, data) => {
     expect(botCatalogSchema.safeParse(data).success).toBe(false);
   });
@@ -53,6 +76,27 @@ describe('GET /bots', () => {
     const { hintsPerGame: _hints, ...older } = CATALOG;
     expect(botCatalogSchema.parse(older).hintsPerGame).toBe(3);
     expect(botCatalogSchema.safeParse({ ...CATALOG, hintsPerGame: 'three' }).success).toBe(false);
+  });
+
+  it('characters (#127); an older server without them → none (the level cards)', () => {
+    const { characters: _characters, ...older } = CATALOG;
+    expect(botCatalogSchema.parse(older).characters).toEqual([]);
+  });
+
+  it("a game's bot: its character id; a game from before characters has none", () => {
+    expect(botViewSchema.parse({ ...BOT, characterId: 'vera' }).characterId).toBe('vera');
+    expect(botViewSchema.parse({ ...BOT, characterId: null }).characterId).toBeNull();
+    expect(botViewSchema.parse(BOT).characterId).toBeUndefined();
+  });
+
+  it('a start by character (#127), by level, or by Elo', () => {
+    for (const request of [
+      { characterId: 'vera', color: 'white' },
+      { level: 5, color: 'random' },
+      { elo: 1800, thinkMs: 500, color: 'black' },
+    ]) {
+      expect(botGameRequestSchema.safeParse(request).success).toBe(true);
+    }
   });
 });
 
