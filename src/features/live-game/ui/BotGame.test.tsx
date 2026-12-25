@@ -221,6 +221,54 @@ describe('a draw offer to the computer', () => {
 });
 
 describe('takeback', () => {
+  // #173: the move you played was kept as "pending" by the move count, so a takeback back to
+  // that count brought it back: on the board, with "… is thinking…", and the board locked.
+  // (jsdom draws no pieces: what is checked is what the player can do and read.)
+  const moveSent = (from: string, to: string) => ({ type: 'move', from, to });
+
+  it('on your turn, back to the start: your move, no thinking, and you can move again (#173)', async () => {
+    const { socket } = await openGame();
+    const user = userEvent.setup();
+    await user.click(square('e2'));
+    await user.click(square('e4'));
+    stateIs(botGame({ moves: [E4, E5], turn: 'white' }));
+
+    stateIs(botGame({ moves: [], turn: 'white', takebacks: 1 }));
+
+    expect(thinking()).not.toBeInTheDocument();
+    expect(screen.getByText('Your move.')).toBeInTheDocument();
+    await user.click(square('d2'));
+    await user.click(square('d4'));
+    expect(socket.sent.at(-1)).toEqual(moveSent('d2', 'd4'));
+  });
+
+  it('while the computer thinks (1 ply back): your move is gone, your turn again (#173)', async () => {
+    const { socket } = await openGame();
+    const user = userEvent.setup();
+    await user.click(square('e2'));
+    await user.click(square('e4'));
+    stateIs(botGame({ moves: [E4], turn: 'black' }));
+
+    stateIs(botGame({ moves: [], turn: 'white', takebacks: 1 }));
+
+    expect(thinking()).not.toBeInTheDocument();
+    expect(screen.getByText('Your move.')).toBeInTheDocument();
+    await user.click(square('e2'));
+    await user.click(square('e4'));
+    expect(socket.sent.filter((m) => m.type === 'move')).toEqual([
+      moveSent('e2', 'e4'),
+      moveSent('e2', 'e4'),
+    ]);
+  });
+
+  it('a move after the takeback is shown at once again (thinking straight away)', async () => {
+    await openGame(botGame({ moves: [], turn: 'white', takebacks: 1 }));
+    const user = userEvent.setup();
+    await user.click(square('d2'));
+    await user.click(square('d4'));
+    expect(thinking()).toBeInTheDocument();
+  });
+
   it('nothing of yours to take back → disabled; then it sends, and counts the takebacks', async () => {
     const { socket } = await openGame();
     const user = userEvent.setup();
