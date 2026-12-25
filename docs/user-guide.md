@@ -135,9 +135,9 @@ exact **Elo** (the range Stockfish supports, about 1320–3190) and a **think ti
   record (tick **Don't ask again** to skip the question on this device). If the computer is busy,
   the hint isn't used up: **Try again**.
 - **Assisted** shows next to the game's name once you've used a takeback or a hint.
-- **Offer draw:** the computer decides by itself. If it declines, you can offer again after
-  5 more moves.
-- **Resign** works as in any game.
+- **No draw offers** against the computer. A game can still end in a draw by itself: stalemate,
+  the same position three times, 50 moves without a capture or a pawn move, or too few pieces
+  left to checkmate. **Resign** works as in any game.
 - **Away:** you have **5 minutes** to come back if you leave the page. Your clock keeps running.
 
 ### After the game

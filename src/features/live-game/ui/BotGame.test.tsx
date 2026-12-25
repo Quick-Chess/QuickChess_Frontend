@@ -168,55 +168,53 @@ describe('the computer thinks and moves', () => {
   });
 });
 
-describe('a draw offer to the computer', () => {
-  const opened = { moves: [E4, E5], turn: 'white' as const };
+// No draw offers against the computer (#171; the server refuses them, backend #185).
+describe('no draw offers against the computer', () => {
+  const actions = () => screen.getByRole('toolbar', { name: 'Game actions' });
 
-  it('offered → "Stockfish is considering…"; accepted → the result', async () => {
-    const { socket } = await openGame(botGame(opened));
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Offer draw' }));
-    expect(socket.sent.at(-1)).toEqual({ type: 'offer_draw' });
-    stateIs(botGame({ ...opened, drawOffer: 'white' }));
-    expect(screen.getByText('Stockfish is considering…')).toBeInTheDocument();
-
-    stateIs(
-      botGame({
-        ...opened,
-        status: 'finished',
-        result: { winner: null, reason: 'draw_agreed' },
-      }),
-    );
-    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
-    expect(within(panel).getByText('Draw')).toBeInTheDocument();
+  it.each([
+    ['before the first move', { moves: [] }],
+    ['after moves, on your turn', { moves: [E4, E5], turn: 'white' as const }],
+    ['while the computer thinks', { moves: [E4], turn: 'black' as const }],
+  ])('%s: no Offer draw, Resign is there', async (_case, state) => {
+    await openGame(botGame(state));
+    expect(within(actions()).queryByRole('button', { name: 'Offer draw' })).not.toBeInTheDocument();
+    expect(within(actions()).getByRole('button', { name: /Resign/ })).toBeInTheDocument();
+    expect(screen.queryByText(/offers a draw|offered a draw|declined/)).not.toBeInTheDocument();
   });
 
-  it('declined → said, and Offer draw waits 5 moves (the server would decline at once)', async () => {
-    await openGame(botGame(opened));
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Offer draw' }));
-    stateIs(botGame({ ...opened, drawOffer: 'white' }));
+  it('as Black too', async () => {
+    // The computer plays White here: it has moved, it is your turn.
+    const asBlack = botGame({
+      white: { name: 'Stockfish · Level 5' },
+      black: { name: 'alice' },
+      bot: { ...BOT_BLACK, color: 'white' },
+      moves: [E4],
+      turn: 'black',
+    });
+    await openGame(asBlack, 'black');
+    expect(await screen.findByRole('button', { name: /Resign/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Offer draw' })).not.toBeInTheDocument();
+  });
 
-    stateIs(botGame({ ...opened, drawOffer: null }));
-    expect(screen.getByText('Stockfish declined the draw.')).toBeInTheDocument();
-    const offer = screen.getByRole('button', { name: 'Offer draw' });
-    expect(offer).toBeDisabled();
-    expect(offer).toHaveAttribute(
-      'title',
-      'Stockfish declined your last offer. You can offer again in 5 moves.',
+  it('an old tab that sends one gets the reason, and the game goes on', async () => {
+    const { socket } = await openGame(botGame({ moves: [E4, E5] }));
+    act(() =>
+      socket.receive({ type: 'error', code: 'NO_DRAW_IN_BOT_GAME', message: 'server text' }),
     );
+    expect(screen.getByText('Draw offers are only for games between people.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Resign/ })).toBeInTheDocument();
+  });
 
-    // 4 moves later (8 plies): still waiting, 1 move to go.
-    const later = [E4, E5, NF3, NC6, NF3, NC6, NF3, NC6, NF3, NC6];
-    stateIs(botGame({ moves: later }));
-    expect(screen.queryByText('Stockfish declined the draw.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Offer draw' })).toHaveAttribute(
-      'title',
-      'Stockfish declined your last offer. You can offer again in 1 move.',
-    );
-    // 5 moves after the decline: allowed again.
-    stateIs(botGame({ moves: [...later, NF3, NC6] }));
-    expect(screen.getByRole('button', { name: 'Offer draw' })).toBeEnabled();
+  it.each([
+    ['stalemate', 'Stalemate'],
+    ['threefold_repetition', 'three times'],
+  ] as const)('an automatic draw (%s) still ends the game as a draw', async (reason, words) => {
+    await openGame(botGame({ moves: [E4, E5] }));
+    stateIs(botGame({ moves: [E4, E5], status: 'finished', result: { winner: null, reason } }));
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+    expect(within(panel).getByText('Draw')).toBeInTheDocument();
+    expect(within(panel).getByText(new RegExp(words, 'i'))).toBeInTheDocument();
   });
 });
 

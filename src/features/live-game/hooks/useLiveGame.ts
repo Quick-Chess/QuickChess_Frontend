@@ -56,8 +56,6 @@ const AWAY_LIMIT_MS = 60_000;
  * by default; the catalogue doesn't say it), and the clock keeps running meanwhile.
  */
 export const BOT_AWAY_LIMIT_MS = 5 * 60_000;
-/** A draw offered within this many plies (5 moves) of a declined one is declined at once. */
-export const BOT_DRAW_REPEAT_PLIES = 10;
 
 export interface LiveGameOptions {
   gameId: string;
@@ -175,22 +173,6 @@ export function useLiveGame(options: LiveGameOptions) {
   }
   const backFromAway = backAtPly !== undefined && backAtPly === game.moves.length && !youAreAway;
 
-  // Draw offers to the computer: it answers itself. One it declined blocks offers for 5 moves
-  // (the server would decline at once). A declined offer = yours gone, the game still on.
-  const [lastOffer, setLastOffer] = useState(game.drawOffer);
-  const [declinedAtPly, setDeclinedAtPly] = useState<number>();
-  if (game.drawOffer !== lastOffer) {
-    setLastOffer(game.drawOffer);
-    if (bot && lastOffer === yourColor && game.drawOffer === null && game.status === 'active') {
-      setDeclinedAtPly(game.moves.length);
-    }
-  }
-  const drawBlockedPlies =
-    declinedAtPly === undefined
-      ? 0
-      : Math.max(0, declinedAtPly + BOT_DRAW_REPEAT_PLIES - game.moves.length);
-  const drawDeclinedNow = declinedAtPly !== undefined && declinedAtPly === game.moves.length;
-
   // Takeback (bot games, #94): the game is on and you have a move to take back.
   const canTakeBack =
     bot !== null &&
@@ -252,8 +234,6 @@ export function useLiveGame(options: LiveGameOptions) {
     botThinking,
     awayLimitMs,
     backFromAway,
-    drawBlockedPlies,
-    drawDeclinedNow,
     canTakeBack,
     yourColor,
     opponentColor,

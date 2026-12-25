@@ -1631,3 +1631,15 @@ TOKEN_EXPIRED`, `renewSession()` and its `navigator.locks` lock are gone; any 40
   has one (dark) theme.
 - **The best-move arrow** is the engine's best move in the position shown (the hint's blue arrow,
   #128); the verdict names the better move for the move that led there ("Best was Nc3").
+
+## Step F64 — No draw offers against the computer (GitHub issue #171, part of #9)
+
+- **The maintainer's call:** the bot accepted a draw only in a level endgame (backend #61), so in
+  nearly every game "Offer draw" just said "declined". Draws by agreement are gone from bot games;
+  the backend refuses the three draw messages there (`NO_DRAW_IN_BOT_GAME`, backend #185).
+- **Not rendered at all** in a bot game (not disabled with a reason): a control that can never do
+  anything is noise, and Resign is right there. Automatic draws (stalemate, repetition, 50 moves,
+  too few pieces) still end bot games, with the usual result panel; the user guide says so.
+- **Removed with it:** the "… is considering…" / "… declined the draw." texts and the 5-move wait
+  after a decline (`drawBlockedPlies`, `drawDeclinedNow`, `BOT_DRAW_REPEAT_PLIES`).
+  `NO_DRAW_IN_BOT_GAME` has a message, for a tab opened before the deploy.
