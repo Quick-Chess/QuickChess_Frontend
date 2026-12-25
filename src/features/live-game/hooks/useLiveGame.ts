@@ -40,6 +40,11 @@ interface PendingMove {
   fen: string;
   /** Number of moves in the game when it was made. */
   base: number;
+  /**
+   * The game's takeback count then (bot games, #94): a takeback can bring the move count back to
+   * `base`, and the old move must not come back with it (#173). Like the backend's move token.
+   */
+  takebacks: number;
   /** performance.now() when it was sent. */
   at: number;
 }
@@ -104,6 +109,7 @@ export function useLiveGame(options: LiveGameOptions) {
   const pendingIsCurrent =
     pending &&
     pending.base === game.moves.length &&
+    pending.takebacks === game.takebacks &&
     !(socket.error && socket.error.at > pending.at);
   const displayFen = pendingIsCurrent ? pending.fen : game.fen;
 
@@ -136,7 +142,14 @@ export function useLiveGame(options: LiveGameOptions) {
 
   function onMove(from: string, to: string, promotion?: PromotionPiece) {
     const fen = fenAfter(game.fen, from, to, promotion);
-    if (fen) setPending({ fen, base: game.moves.length, at: performance.now() });
+    if (fen) {
+      setPending({
+        fen,
+        base: game.moves.length,
+        takebacks: game.takebacks,
+        at: performance.now(),
+      });
+    }
     socket.move(from, to, promotion);
   }
 
