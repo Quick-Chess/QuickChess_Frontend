@@ -307,8 +307,9 @@ describe('the result panel', () => {
     botGame({ moves: [E4, E5], status: 'finished', result, ...overrides });
 
   it.each([
-    ['a win', { winner: 'white', reason: 'resignation' }, 'You won'],
-    ['a loss', { winner: 'black', reason: 'checkmate' }, 'You lost'],
+    // A game from before characters (#127): the engine's name.
+    ['a win', { winner: 'white', reason: 'resignation' }, 'You beat Stockfish!'],
+    ['a loss', { winner: 'black', reason: 'checkmate' }, 'Stockfish wins'],
     ['a draw', { winner: null, reason: 'stalemate' }, 'Draw'],
   ] as const)(
     '%s: Play again, Change settings, Review; no rematch',
@@ -642,5 +643,58 @@ describe('hints (#128)', () => {
     expect(screen.getByRole('alertdialog')).toHaveTextContent(
       'Assisted game: not counted (played with 1 takeback and 2 hints).',
     );
+  });
+});
+
+describe('a character (#127)', () => {
+  const VERA: BotView = { ...BOT_BLACK, name: 'Vera · Level 5', characterId: 'vera' };
+  const veraGame = (overrides: Partial<GameView> = {}) =>
+    botGame({ black: { name: 'Vera · Level 5' }, bot: VERA, ...overrides });
+
+  it("the opponent bar shows the character's face and name; a soft pulse while it thinks", async () => {
+    await openGame(
+      veraGame({ moves: [E4], turn: 'black', clock: { ...botGame().clock, running: 'black' } }),
+    );
+    const face = screen.getByRole('img', { name: 'Computer' });
+    expect(face).toHaveAttribute('data-avatar', 'vera');
+    expect(screen.getByText('Vera · Level 5')).toBeInTheDocument();
+    expect(face.parentElement).toHaveAttribute('data-thinking', 'true');
+    expect(screen.getByText(/Vera is thinking…/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['you win', { winner: 'white', reason: 'resignation' }, 'You beat Vera!', 'character-loses'],
+    ['Vera wins', { winner: 'black', reason: 'checkmate' }, 'Vera wins', 'character-wins'],
+  ] as const)('%s: the headline names Vera, with her face', async (_case, result, text, motion) => {
+    await openGame(veraGame({ moves: [E4, E5], status: 'finished', result }));
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+    expect(within(panel).getByText(text)).toBeInTheDocument();
+    const face = panel.querySelector('[data-avatar="vera"]');
+    // The animation only under motion-safe: reduced motion gets none.
+    expect(face?.getAttribute('class')).toContain(`motion-safe:animate-[${motion}`);
+    expect(face?.getAttribute('class')).not.toMatch(/(^|\s)animate-/);
+  });
+
+  it('Play again starts Vera again, by her character id', async () => {
+    const next = { ...veraGame({ gameId: 'Next2345' }), yourColor: 'white' };
+    const { requests } = await openGame(
+      veraGame({
+        moves: [E4, E5],
+        status: 'finished',
+        result: { winner: 'black', reason: 'checkmate' },
+        white: ALICE,
+      }),
+      'white',
+      (r) => (r.path === '/games/bot' ? { status: 201, body: next } : undefined),
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: /Play again/ }));
+    await screen.findByRole('heading', { name: /Game Next2345/ }, { timeout: 5_000 });
+    expect(requests.find((r) => r.path === '/games/bot')?.body).toEqual({
+      characterId: 'vera',
+      color: 'white',
+      timeControl: { initialMs: 600_000, incrementMs: 0 },
+    });
   });
 });

@@ -32,6 +32,7 @@ export {
   useNow,
 } from './lib/clock.ts';
 export { GameBoard } from './ui/GameBoard.tsx';
-export { ComputerIcon } from './ui/ComputerIcon.tsx';
+export { BotAvatar } from './ui/BotAvatar.tsx';
+export { BOT_AVATAR_KEYS, hasBotAvatar } from './ui/botAvatarArt.tsx';
 export { AssistedBadge } from './ui/AssistedBadge.tsx';
-export { botLabel, botShortName, botStrength } from './lib/botText.ts';
+export { botLabel, botResultHeadline, botShortName, botStrength } from './lib/botText.ts';

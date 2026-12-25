@@ -3,11 +3,11 @@
  * or the computer with its strength), and the Assisted badge (from entities/game: the live game
  * shows it too).
  */
-import { botLabel, ComputerIcon, type BotView } from '../../../entities/game/index.ts';
+import { BotAvatar, botLabel, type BotView } from '../../../entities/game/index.ts';
 
 export { AssistedBadge } from '../../../entities/game/index.ts';
 
-/** "vs alice", or the computer's icon and "vs Stockfish · Level 5 (≈1650)". */
+/** "vs alice", or the computer's face (#127) and "vs Vera · Level 5 (≈1650)". */
 export function OpponentName(props: { name: string; bot: BotView | null }) {
   if (!props.bot) {
     return (
@@ -18,7 +18,7 @@ export function OpponentName(props: { name: string; bot: BotView | null }) {
   }
   return (
     <span className="inline-flex items-center gap-2">
-      <ComputerIcon className="h-4 w-4" />
+      <BotAvatar avatarKey={props.bot.characterId} size={24} label="Computer" />
       <span>
         vs <span className="font-medium">{botLabel(props.bot)}</span>
       </span>

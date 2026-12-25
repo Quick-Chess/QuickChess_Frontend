@@ -1516,3 +1516,41 @@ TOKEN_EXPIRED`, `renewSession()` and its `navigator.locks` lock are gone; any 40
   Quick-Chess/QuickChess_Backend#175 first, then #163.
 - **Step number:** first written as F58; renumbered F60 when this PR was rebuilt on a `main`
   that has F59 (#166), since #162 still holds F58.
+
+## Step F61 — Bot characters: faces, the picker and the opponent's identity (GitHub issue #127, part of #9; backend Quick-Chess/QuickChess_Backend#141)
+
+- **Artwork: original SVG, drawn in code.** Nine faces (8 characters and Custom) plus a neutral
+  computer face, as a few shapes each on a 64 × 64 grid in `entities/game/ui/botAvatarArt.tsx`.
+  One vector serves every size (24–160 px); no image files, nothing to download. Rights and the
+  style rules: docs/dev/bot-avatars.md. _Alternative:_ commissioned PNG/SVG files: not needed to
+  ship. A commissioned set can replace the entries later, by key.
+- **In `entities/`, not `features/bot/avatars/`** (the issue's path). The face shows in the live
+  game, Past games, the replay and the lobby as well as the picker, and parts shared by several
+  features belong in `entities/` (AGENTS.md). `ComputerIcon` is gone: the neutral face replaces
+  it, and still answers to the name "Computer" for screen readers.
+- **Chosen by key, never by name.** A setup card uses the catalogue's `avatarKey`; a game uses
+  its bot's `characterId` (the backend makes them the same string). An unknown key gets the
+  neutral face, so a new backend character never breaks the app.
+- **The remembered choice stays a level.** `quickchess.botSettings` keeps `{ kind: 'level' }`:
+  each level has exactly one character, and a level's number is stable while a character can be
+  renamed. Old saved settings keep working. `toRequest` sends the level as its character's id
+  (`{ characterId }`) when the catalogue has one, because the backend keeps `level` for one
+  release only. Play again uses the catalogue's characters, or until it has answered, the game's
+  own character.
+- **An older server** (no `characters` in `GET /bots`): the plain level cards, as before, and
+  `{ level }` requests. The catalogue's `characters` defaults to `[]`.
+- **Custom is a card too.** It turns on Advanced's exact strength (which then opens); choosing a
+  character turns it off. The picker is no longer disabled while Advanced is on, so you can always
+  get back to a character from it.
+- **Screen readers:** each radio's name is "Vera, Level 5, about 1650 Elo" (not the card's
+  whole text) and the tagline is its description. "About" is a separate button next to the radio,
+  so reading a bio never changes the choice.
+- **Headlines name the character:** "You beat Vera!" / "Vera wins" in the result panel and the
+  replay (`botResultHeadline`); a draw or an aborted game reads as in any game. A game from
+  before characters says "Stockfish".
+- **Motion, only for `motion-safe`:** the picker's cards come in one after another; on the
+  result panel the opponent's face nods when it won and sinks (and greys) when it lost; the
+  opponent bar's face pulses while it thinks. With reduced motion there is none of it, and the
+  words ("Vera is thinking…") say the same.
+- **No axe check:** the repository has no axe library, and adding one is a new dependency. The
+  tests check the roles, names and descriptions instead.

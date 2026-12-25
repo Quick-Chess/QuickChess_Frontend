@@ -118,6 +118,7 @@ export function LiveGame(props: LiveGameOptions) {
           connected={socket.opponentConnected}
           showPresence={!bot}
           bot={bot ?? undefined}
+          thinking={botThinking}
         />
         {bot && <BotThinking bot={bot} thinking={botThinking} />}
         <div
@@ -146,6 +147,7 @@ export function LiveGame(props: LiveGameOptions) {
               <GameOverPanel
                 result={game.result}
                 yourColor={yourColor}
+                bot={bot}
                 onClose={closeResult}
                 closeLabel="Review"
                 footer={<BotChangeSettings bot={bot} yourColor={yourColor} primary />}

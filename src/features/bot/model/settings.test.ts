@@ -13,6 +13,8 @@ import {
 const CATALOG: BotCatalog = {
   enabled: true,
   engine: { name: 'Stockfish 17' },
+  // An older server: no characters (the level cards); the characters have their own tests.
+  characters: [],
   levels: [
     { level: 1, name: 'Beginner', approxElo: 800, description: 'a' },
     { level: 5, name: 'Club', approxElo: 1650, description: 'b' },
@@ -146,6 +148,38 @@ describe('settingsOfGame (Play again, Change settings: #60)', () => {
     expect(settingsOfGame(custom, 'white', undefined)).toEqual({
       strength: { kind: 'custom', elo: 2000, thinkMs: 1000 },
       color: 'white',
+    });
+  });
+});
+
+describe('toRequest with characters (#127)', () => {
+  const characters = [
+    { id: 'pip', level: 1 },
+    { id: 'custom', level: null },
+  ];
+
+  it("a level with a character is sent as the character's id", () => {
+    expect(
+      toRequest({ strength: { kind: 'level', level: 1 }, color: 'white' }, characters),
+    ).toEqual({ characterId: 'pip', color: 'white' });
+  });
+
+  it('a level without one (an older server) is sent as the level', () => {
+    expect(
+      toRequest({ strength: { kind: 'level', level: 5 }, color: 'black' }, characters),
+    ).toEqual({ level: 5, color: 'black' });
+    expect(toRequest({ strength: { kind: 'level', level: 1 }, color: 'black' })).toEqual({
+      level: 1,
+      color: 'black',
+    });
+  });
+
+  it('a custom strength stays an Elo and think time', () => {
+    const custom = { kind: 'custom', elo: 1800, thinkMs: 500 } as const;
+    expect(toRequest({ strength: custom, color: 'random' }, characters)).toEqual({
+      elo: 1800,
+      thinkMs: 500,
+      color: 'random',
     });
   });
 });

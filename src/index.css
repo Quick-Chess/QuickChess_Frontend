@@ -168,3 +168,29 @@ html:has(.board-surface) {
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
 }
+
+/*
+ * The bot characters' motion (#127): the picker's cards come in, and the opponent's face at the
+ * end of a game nods (a win for them) or sinks (a loss). Used only through Tailwind's
+ * motion-safe: variant, so a player who asks for reduced motion sees none of it.
+ */
+@keyframes character-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes character-wins {
+  30% {
+    transform: translateY(-6px) scale(1.06);
+  }
+  60% {
+    transform: translateY(0);
+  }
+}
+@keyframes character-loses {
+  to {
+    transform: rotate(-8deg) translateY(4px);
+    filter: grayscale(0.6);
+  }
+}
