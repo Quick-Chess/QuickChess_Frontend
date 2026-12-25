@@ -1591,3 +1591,43 @@ TOKEN_EXPIRED`, `renewSession()` and its `navigator.locks` lock are gone; any 40
   whose lines are the real engine's output; `FakeDeviceEngine` answers scripted results for
   screens (#130). The real engine was checked in Chromium (start ~0.2 s, a queued and a cancelled
   search, MultiPV 3) and offline from the service worker's cache.
+
+## Step F63 — Post-game analysis: graph, classifications, accuracy and key moments (GitHub issue #130, part of #9)
+
+- **A screen of its own, `/past-games/:gameId/analysis`**, loaded lazily (like Insights), from
+  "Analyse this game" on every replay and "Analyse" on a bot game's result panel (and after
+  Review). It reads the saved game (the replay's query); a 404 is asked again twice, a second
+  apart, because a game that just ended may not be saved yet. Human games too: the analysis
+  costs the server nothing.
+- **Win chance and accuracy: Lichess's published formulas.** Win chance from centipawns by its
+  logistic curve (cp clamped to ±1000; a mate is 100 % or 0 %), move accuracy from the win chance
+  lost (100 % for nothing lost, ~64 % for 10 points). _Simplified:_ a player's accuracy is the
+  plain average of their moves' accuracies (Lichess weights by volatility and mixes in a harmonic
+  mean); it is easy to explain on the screen, and the explainer says exactly this.
+- **Classifications by win chance lost:** Best = the engine's own move; Excellent < 2 points,
+  Good < 5, Inaccuracy < 10, Mistake < 20, Blunder ≥ 20. **Book** = one of the first 10 moves,
+  every earlier move Book too, among the engine's top 3 lines (asked for in those positions)
+  and losing under 5 points: there is no opening database (the issue's choice). Key moments:
+  moves losing 10 points or more, the 5 largest, in game order.
+- **Budget per position:** depth 14 or 0.3 s (whichever first), depth 10 or 0.15 s on a weak
+  device (#129's rule), depth 18 or 1 s for "Re-analyse deeper". Measured in Chromium on this PR
+  with a 60-move game (121 positions): 9.1 s, and 51.5 s with Chrome slowing the CPU 4× (a stand-in for a phone; a real
+  mid-range phone still needs measuring). Finished positions (mate, stalemate, draws) are worked out with
+  chess.js; the engine has nothing to say about them.
+- **One effect run per position:** the finished search re-renders the screen, which starts the
+  next one. Stop, leaving, a hidden page or a low battery just end the effect (its `AbortSignal`);
+  Continue and coming back start where it stopped. Results show as they arrive.
+- **Cache: IndexedDB** (`quickchess-analysis`), keyed by game, engine version and budget, written
+  when a run completes. Opening checks the deep run first, then the quick and light ones. Any
+  storage failure only means "run again". _Not taken:_ localStorage (5 MB, synchronous, shared
+  with the settings).
+- **The graph is SVG drawn here**, not the Insights chart library (which would load with it):
+  White's win chance as an area, the middle line, the current move, markers on mistakes and
+  blunders, and a tap target per position. For screen readers it is an image described by the
+  key moments list; the move list's buttons and the verdict (a polite live region) say each
+  move's classification.
+- **Never colour alone:** each classification has a symbol (▤ ★ ! ✓ ?! ? ??) and its word; the
+  colours are the 300 steps, at least 4.5:1 on the panel and the page (a test checks). The app
+  has one (dark) theme.
+- **The best-move arrow** is the engine's best move in the position shown (the hint's blue arrow,
+  #128); the verdict names the better move for the move that led there ("Best was Nc3").

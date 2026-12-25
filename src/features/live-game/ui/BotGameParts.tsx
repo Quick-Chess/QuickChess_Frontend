@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
+  analysisLink,
   botShortName,
   type BotView,
   type Color,
@@ -229,6 +230,18 @@ export function BotPlayAgain(props: { bot: BotView; yourColor: Color }) {
         {starter.starting ? 'Starting…' : '⟳ Play again'}
       </Button>
     </>
+  );
+}
+
+/**
+ * "Analyse" (#130): the finished game on the device's engine. The page waits a moment if the
+ * game isn't saved yet (the server saves it as the game ends).
+ */
+export function BotAnalyse(props: { gameId: string }) {
+  return (
+    <Link to={analysisLink(props.gameId)} className={buttonClassName({ className: 'px-3' })}>
+      Analyse
+    </Link>
   );
 }
 

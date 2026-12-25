@@ -159,6 +159,30 @@ Open **Past games** in the top menu to see:
   takebacks or hints were used.
 - A move-by-move **replay** of any game, with both clocks.
 
+## Analysing a game
+
+**Analyse this game** on any past game's replay (or **Analyse** on the result panel after a game
+against the computer) goes through every move with Stockfish **on your own device**. Nothing is
+sent to the server, and it works for games against people too.
+
+- A bar shows the progress ("Analysing move 23 of 61"); results appear as they come. **Stop**
+  keeps what is done and **Continue** carries on. Analysis pauses while the page is hidden, and
+  when your battery is low and not charging (where the browser tells).
+- Each move gets a mark: **Book** ▤ (an opening move the engine rates among its top three),
+  **Best** ★, **Excellent** !, **Good** ✓, **Inaccuracy** ?!, **Mistake** ? or **Blunder** ??.
+- **Accuracy** for each player, with their inaccuracies, mistakes and blunders.
+- The **evaluation bar** beside the board, the **graph** of the whole game (tap a point to jump
+  there; ← → step through the moves), the engine's best move as an arrow and its main line.
+- **Key moments:** the biggest swings, to jump to.
+- **How accuracy is calculated:** for every position the engine estimates each side's chance of
+  winning. A move's accuracy comes from how much of that chance it gave away (none: 100 %; 10
+  points: about 64 %), and a player's accuracy is the average over their moves. Under 2 points lost
+  is Excellent, under 5 Good, under 10 an Inaccuracy, under 20 a Mistake, more a Blunder.
+
+A game of 60 moves takes up to about a minute on a phone. The result is saved on your device, so
+opening it again is instant; **Re-analyse deeper** runs it again with more time per move. On a
+device that can't run the engine you'll see "Analysis isn't available on this device".
+
 ## Insights
 
 **Insights** (in the header, once you're logged in) shows how QuickChess is doing: players
