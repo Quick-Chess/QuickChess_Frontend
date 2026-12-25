@@ -1,3 +1,7 @@
 # Keep LF line endings in every checkout (Prettier expects LF), even when git is set to
 # convert to CRLF on Windows.
 * text=auto eol=lf
+
+# The analysis engine (#129): stored byte for byte, so the files keep the SHA-256 recorded in
+# src/features/analysis/engine/engineFiles.ts (no line-ending changes, no diffs).
+public/engine/** -text -diff linguist-vendored

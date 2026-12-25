@@ -1554,3 +1554,40 @@ TOKEN_EXPIRED`, `renewSession()` and its `navigator.locks` lock are gone; any 40
   words ("Vera is thinking…") say the same.
 - **No axe check:** the repository has no axe library, and adding one is a new dependency. The
   tests check the roles, names and descriptions instead.
+
+## Step F62 — Stockfish on the device for analysis: the engine, its worker and its licence (GitHub issue #129, part of #9)
+
+- **Stockfish.js 19.0.2, lite single-threaded**, vendored in `public/engine/19.0.2/` (1.9 MB),
+  copied unchanged from the npm package `stockfish@19.0.2`, with the SHA-256 of each file in
+  `engineFiles.ts` (checked by a test). _Not taken:_ the npm package as a dependency (205 MB of
+  builds, for two files); the full network (94 MB); a multi-threaded build (needs cross-origin
+  isolation headers on Amplify and in the Android WebView; a later option behind
+  `crossOriginIsolated`).
+- **The engine code stays out of the main bundle:** `StockfishEngine` comes in only through
+  `loadDeviceEngine()`'s dynamic import, and the engine files are fetched only when the worker
+  starts. Checked on this PR: the scripts `index.html` loads are 576,763 bytes, as on `main`;
+  only the docs chunk grew (422 bytes: the user guide's credit), and no chunk holds the engine code.
+- **A typed `DeviceEngine`:** `analyse(fen, options)` returns a promise of the final result and
+  streams through `onUpdate` (rather than an async iterator), with an `AbortSignal` to cancel.
+  Evaluations are always from White's side. One search at a time; a cancelled search's `bestmove`
+  is awaited before the next is sent (UCI's rule), so late lines never mix positions.
+- **Watchdog:** 15 s without an answer during a search (plus its time limit), 3 s without
+  `bestmove` after `stop`, or 10 s to start: a new worker, the search once more, then
+  `EngineUnavailableError`. The screen shows "Analysis isn't available on this device" and the
+  reason is logged once per page load.
+- **Device budget:** weak = ≤ 4 cores, ≤ 2 GB, or Android with ≤ 4 GB → depth 12, 0.4 s, one line;
+  otherwise depth 18, 1 s, three lines (#130 may tune them). **Battery saver** isn't reported by
+  any browser: low (≤ 20 %) and not charging, from the Battery API where it exists, pauses
+  analysis instead. A hidden page stops the running search too.
+- **Offline:** the service worker caches `/engine/<version>/` on first use, in its own cache that
+  new builds keep (1.9 MB isn't downloaded again on every deploy) and a new engine version
+  replaces. The Android app has the files in the APK.
+- **Licence (GPLv3, distributed to players):** `COPYING.txt` and a README with the exact source
+  links ship next to the files; credit in THIRD_PARTY_NOTICES.md, the README and the user guide's
+  Credits; the engine stays a separate program in a Web Worker that we talk to over UCI messages,
+  unmodified, our code not linked into it. **Confirmed by the maintainers on 25 Dec 2026**, as the
+  issue required before release.
+- **Tests never load WebAssembly:** `StockfishEngine` is tested against a scripted UCI worker
+  whose lines are the real engine's output; `FakeDeviceEngine` answers scripted results for
+  screens (#130). The real engine was checked in Chromium (start ~0.2 s, a queued and a cancelled
+  search, MultiPV 3) and offline from the service worker's cache.

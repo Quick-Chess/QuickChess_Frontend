@@ -1,7 +1,7 @@
 /**
  * QuickChess service worker (GitHub issue #68): the Home Screen app opens instantly and works
  * offline as far as it can. Written to dist/sw.js after each build by
- * scripts/make-service-worker.mjs, which fills in BUILD and PRECACHE.
+ * scripts/make-service-worker.mjs, which fills in BUILD, PRECACHE and ENGINE.
  *
  * Rules:
  * - Only GET requests to this site are handled. The API (its own address), the game WebSocket,
@@ -9,6 +9,10 @@
  * - Pages (navigations): the app is one page, so every address gets this build's cached
  *   index.html; without it, the network; without both, offline.html.
  * - /_next/static/: hashed file names (a new build = new names), so cache first.
+ * - /engine/<version>/ (the analysis engine, #129): cache first, stored on first use in a cache of
+ *   its own (qc-engine-<version>) that survives new builds: the files never change under a
+ *   version, and 1.9 MB shouldn't be downloaded again on every deploy. Analysis then works
+ *   offline. A build with another engine version deletes the old one's cache.
  * - Other files (icons, manifest): network first, the cache when offline.
  * - A new build installs in the background and WAITS: the page shows "Update available →
  *   Reload" and sends SKIP_WAITING when the player chooses. Never swapped in the middle of a game.
@@ -18,6 +22,7 @@ const BUILD = '__BUILD__';
 const PRECACHE = __PRECACHE__;
 const SHELL = `qc-shell-${BUILD}`;
 const RUNTIME = `qc-runtime-${BUILD}`;
+const ENGINE = `qc-engine-__ENGINE__`;
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {
@@ -30,7 +35,9 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => key.startsWith('qc-') && key !== SHELL && key !== RUNTIME)
+          .filter(
+            (key) => key.startsWith('qc-') && key !== SHELL && key !== RUNTIME && key !== ENGINE,
+          )
           .map((key) => caches.delete(key)),
       );
       await self.clients.claim();
@@ -42,7 +49,7 @@ self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
-/** What to do with a request: 'bypass' (not ours: the network, untouched), 'page', 'static', 'file'. */
+/** What to do with a request: 'bypass' (not ours: the network, untouched), 'page', 'static', 'engine', 'file'. */
 function strategyFor(request) {
   if (request.method !== 'GET') return 'bypass';
   const url = new URL(request.url);
@@ -52,6 +59,7 @@ function strategyFor(request) {
   if (path === '/sw.js') return 'bypass';
   if (request.mode === 'navigate') return 'page';
   if (path.startsWith('/_next/static/')) return 'static';
+  if (path.startsWith('/engine/')) return 'engine';
   return 'file';
 }
 self.strategyFor = strategyFor; // for the tests
@@ -72,13 +80,15 @@ async function respond(strategy, request) {
       return (await caches.match(OFFLINE, { cacheName: SHELL })) ?? Response.error();
     }
   }
-  if (strategy === 'static') {
+  if (strategy === 'static' || strategy === 'engine') {
     const cached = await caches.match(request);
     if (cached) return cached;
     const response = await fetch(request);
     if (response.ok) {
       const copy = response.clone();
-      caches.open(RUNTIME).then((cache) => cache.put(request, copy));
+      caches
+        .open(strategy === 'engine' ? ENGINE : RUNTIME)
+        .then((cache) => cache.put(request, copy));
     }
     return response;
   }
