@@ -321,6 +321,11 @@ describe('the result panel', () => {
       expect(within(panel).getByRole('button', { name: /Play again/ })).toBeInTheDocument();
       expect(within(panel).getByRole('link', { name: 'Change settings' })).toBeInTheDocument();
       expect(within(panel).getByRole('button', { name: 'Review' })).toBeInTheDocument();
+      // #130: the analysis of this game on the device.
+      expect(within(panel).getByRole('link', { name: 'Analyse' })).toHaveAttribute(
+        'href',
+        `/past-games/${botGame().gameId}/analysis`,
+      );
       expect(screen.queryByRole('button', { name: /Rematch/ })).not.toBeInTheDocument();
     },
   );

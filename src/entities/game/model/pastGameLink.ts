@@ -6,3 +6,8 @@
 export function pastGameLink(gameId: string): string {
   return `/past-games/${encodeURIComponent(gameId)}`;
 }
+
+/** Its analysis on the device (#130): /past-games/:gameId/analysis. */
+export function analysisLink(gameId: string): string {
+  return `${pastGameLink(gameId)}/analysis`;
+}

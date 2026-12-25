@@ -7,6 +7,8 @@
  * The positions are computed here from the saved moves with chess.js (the server stores the
  * moves, not every position). The clocks show each side's time after its last move so far.
  *
+ * "Analyse this game" (#130) opens /past-games/:gameId/analysis.
+ *
  * A game against the computer (#61): its side shows the computer's icon, name and strength,
  * and the header says who you played and whether it counts (assisted or aborted games don't).
  *
@@ -18,13 +20,14 @@
  * answers 5xx, never on a 404.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import {
   gameKeys,
   gamesApi,
   type Color,
   type BotView,
   type PastGame,
+  analysisLink,
   BotAvatar,
   botResultHeadline,
   botLabel,
@@ -38,7 +41,7 @@ import {
 } from '../../../entities/game/index.ts';
 import { type Player } from '../../../entities/player/index.ts';
 import { ApiError } from '../../../shared/api/index.ts';
-import { Alert, Badge } from '../../../shared/ui/index.ts';
+import { Alert, Badge, buttonClassName } from '../../../shared/ui/index.ts';
 import { AssistedBadge, OpponentName } from './SavedGameParts.tsx';
 
 export default function PastGameRoute() {
@@ -157,6 +160,13 @@ function Replay({ game }: { game: PastGame }) {
               ? "Aborted games don't count in your record."
               : `${helpUsed(game)}, so this game doesn't count in your record.`}
           </p>
+        )}
+
+        {/* #130: the engine on this device goes through every move. */}
+        {hasMoves && (
+          <Link to={analysisLink(game.gameId)} className={buttonClassName({ variant: 'primary' })}>
+            Analyse this game
+          </Link>
         )}
 
         {!hasMoves && <Alert announce={false}>No moves were played in this game.</Alert>}

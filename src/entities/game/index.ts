@@ -9,7 +9,7 @@ export * from './model/socket.ts';
 export * from './model/bot.ts';
 export { joinedGameFrom, joinedGameState, type JoinedGameState } from './model/joinedGame.ts';
 export { GAME_ID_PATTERN, extractGameId, isGameId } from './model/gameId.ts';
-export { pastGameLink } from './model/pastGameLink.ts';
+export { analysisLink, pastGameLink } from './model/pastGameLink.ts';
 export { gamesApi } from './api/gamesApi.ts';
 export { botKeys, gameKeys } from './api/queryKeys.ts';
 export { botsApi } from './api/botsApi.ts';

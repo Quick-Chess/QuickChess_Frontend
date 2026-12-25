@@ -41,6 +41,15 @@ The worker finds its `.wasm` next to its script.
 unmount (leaving the screen cancels everything), stops the running search while the page is
 hidden or the battery is low and not charging (`paused`), and gives the device's budget.
 
+## Analysing a game (#130)
+
+`useGameAnalysis` sends every position of a game, one at a time, at `QUICK_BUDGET` (depth 14 or
+0.3 s), `LIGHT_BUDGET` on a weak device (depth 10 or 0.15 s), or `DEEP_BUDGET` for "Re-analyse
+deeper" (depth 18 or 1 s). The first 10 positions ask for 3 lines (for "Book"); the rest for 1.
+Finished positions (mate, stalemate) are worked out with chess.js. The results are stored in
+IndexedDB (`quickchess-analysis`) by game id, engine version and budget. The formulas and the
+thresholds: `lib/evaluation.ts` and `lib/review.ts`.
+
 ## Device budget
 
 | Device                                                   | Depth | Time per position | Lines |

@@ -35,3 +35,8 @@ export {
   type UseDeviceEngineOptions,
 } from './model/useDeviceEngine.ts';
 export { ANALYSIS_UNAVAILABLE, AnalysisUnavailable } from './ui/AnalysisUnavailable.tsx';
+export { setAnalysisServices, type AnalysisServices } from './model/services.ts';
+export { createMemoryCache, type AnalysisCache } from './model/analysisCache.ts';
+
+/** The analysis screen (#130), loaded only when opened: React.lazy(loadAnalysisPage) in routes.tsx. */
+export const loadAnalysisPage = () => import('./ui/AnalysisPage.tsx');

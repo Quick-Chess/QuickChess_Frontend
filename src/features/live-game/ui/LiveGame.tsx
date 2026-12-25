@@ -33,6 +33,7 @@ import { ResignControl } from './ResignControl.tsx';
 import {
   BackFromAwayNotice,
   BotChangeSettings,
+  BotAnalyse,
   BotPlayAgain,
   BotResultNotes,
   BotThinking,
@@ -154,6 +155,7 @@ export function LiveGame(props: LiveGameOptions) {
               >
                 <BotResultNotes game={game} />
                 <BotPlayAgain bot={bot} yourColor={yourColor} />
+                {game.moves.length > 0 && <BotAnalyse gameId={game.gameId} />}
               </GameOverPanel>
             ) : (
               <GameOverPanel
@@ -224,6 +226,7 @@ export function LiveGame(props: LiveGameOptions) {
         {reviewing && bot && (
           <div className="flex flex-wrap items-center gap-2">
             <BotPlayAgain bot={bot} yourColor={yourColor} />
+            {game.moves.length > 0 && <BotAnalyse gameId={game.gameId} />}
             <BotChangeSettings bot={bot} yourColor={yourColor} />
           </div>
         )}

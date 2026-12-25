@@ -7,6 +7,7 @@
  *   /game/:gameId  the game                                   (needs a login)
  *   /past-games    your finished games, filter + pages        (needs a login)
  *   /past-games/:gameId  replay of one finished game          (needs a login)
+ *   /past-games/:gameId/analysis  its analysis on the device  (needs a login; #130)
  *   /insights      how QuickChess is doing (charts)           (needs a login)
  *   /download      get the Android app / iPhone Home Screen   (anyone)
  *   /docs          documentation overview                     (anyone)
@@ -15,6 +16,7 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { LoginPage, RequireSession, SignupPage } from './features/auth/index.ts';
+import { loadAnalysisPage } from './features/analysis/index.ts';
 import { BotSetupPage } from './features/bot/index.ts';
 import { PastGameRoute, PastGamesPage } from './features/game-history/index.ts';
 import { DocsPage } from './features/docs/index.ts';
@@ -26,6 +28,8 @@ import NotFoundPage from './screens/NotFoundPage.tsx';
 
 // The charts library loads only when the page is opened.
 const InsightsPage = lazy(loadInsightsPage);
+// The analysis screen and its engine load only when a game is analysed (#129, #130).
+const AnalysisPage = lazy(loadAnalysisPage);
 
 /** Every screen, by address. Navigate only with React Router (AGENTS.md: Gotchas). */
 export function AppRoutes() {
@@ -70,6 +74,16 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <PastGameRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/past-games/:gameId/analysis"
+        element={
+          <RequireSession>
+            <Suspense fallback={<p className="text-ink-subtle">Opening the analysis…</p>}>
+              <AnalysisPage />
+            </Suspense>
           </RequireSession>
         }
       />

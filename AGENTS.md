@@ -60,7 +60,8 @@ src/features/game-history/  Past games (filter, pages, your record) and the repl
 src/features/bot/  games against the computer (#9): the lobby card, the setup at /play/computer (the character picker, #127), starting a
                    game (useStartBotGame), the bot queries. The game itself is the live game (its bot
                    parts: live-game/ui/BotGameParts.tsx)
-src/features/analysis/  analysing finished games on the device (#129, screen #130): Stockfish.js (WebAssembly,
+src/features/analysis/  analysing finished games on the device (#129; the screen /past-games/:id/analysis, #130,
+                   lazy: review.ts classifies moves, useGameAnalysis runs every position, IndexedDB cache): Stockfish.js (WebAssembly,
                    public/engine/<version>/, GPLv3: THIRD_PARTY_NOTICES.md) in a Web Worker behind DeviceEngine;
                    loaded only through loadDeviceEngine() (dynamic import), never during a game
 src/features/live-game/  the game page: GameSocketClient (the connection, no React), useGameSocket, useLiveGame
@@ -76,7 +77,7 @@ capacitor.config.ts + android/  the Android app (web build bundled; docs/dev/and
 src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 ```
 
-**Routes:** `/` login · `/signup` · `/lobby` · `/game/:gameId` · `/past-games` (`?result=&page=`) · `/past-games/:gameId` (replay) · `/docs`, `/docs/:slug` (public, lazy-loaded) · anything else → not found.
+**Routes:** `/` login · `/signup` · `/lobby` · `/game/:gameId` · `/past-games` (`?result=&page=`) · `/past-games/:gameId` (replay) · `/past-games/:gameId/analysis` (#130, lazy) · `/docs`, `/docs/:slug` (public, lazy-loaded) · anything else → not found.
 
 ## Key flows
 
