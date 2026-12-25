@@ -66,12 +66,16 @@ they're online.
 
 ## After the game
 
-The result panel shows who won and why. From there:
+The result panel shows who won and why. The game is over: its connection closes. From there:
 
-- **Rematch:** offer another game with colours swapped. Available for **1 minute**, while both
-  players are still on the page.
-- **View board:** step through every move with the buttons or the ← → keys.
-- **New game:** back to the lobby.
+- **View board:** opens the game in **Past games**, where you can step through every move with
+  the buttons or the ← → keys. A click on the dark area around the panel, Escape and the Android
+  back button do the same.
+- **Back to lobby:** start or join another game. To play the same opponent again, create a game
+  and send them the link.
+
+If the game was saved only a moment ago, Past games may say **"Game not found. Try refreshing the
+page."**: refresh and it opens.
 
 ## Playing the computer
 
@@ -132,8 +136,7 @@ exact **Elo** (the range Stockfish supports, about 1320–3190) and a **think ti
 - **Change settings:** back to the setup, filled in with this game's settings.
 - **Review:** step through the moves.
 
-There's no rematch with the computer: use **Play again**. You can play one game against the
-computer at a time; if you already have one, the setup offers to continue it.
+You can play one game against the computer at a time; if you already have one, the setup offers to continue it.
 
 ## Past games
 

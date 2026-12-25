@@ -14,7 +14,7 @@ import {
   type GameView,
   type PromotionPiece,
 } from '../../../entities/game/index.ts';
-import { apiClient, socketUrl } from '../../../shared/api/index.ts';
+import { socketUrl } from '../../../shared/api/index.ts';
 import { onAppActiveChange } from '../../../shared/native/index.ts';
 import type { SignOutReason } from '../../auth/index.ts';
 import { GameSocketClient, type ConnectionStatus, type HintEvent } from './GameSocketClient.ts';
@@ -62,9 +62,6 @@ export interface GameSocket {
   offerDraw(): void;
   acceptDraw(): void;
   declineDraw(): void;
-  offerRematch(): void;
-  acceptRematch(): void;
-  declineRematch(): void;
   /** Bot games only (#94): on your turn, take back the bot's last move and yours. */
   takeback(): void;
   /** Bot games only (#128): ask for a hint (answered with `hint` or an error). */
@@ -102,7 +99,6 @@ export function useGameSocket(options: {
   useEffect(() => {
     const client = new GameSocketClient({
       url: socketUrl(gameId),
-      renewSession: () => apiClient.renewSession(),
       isActive: () => activeRef.current,
       watchVisibility: onAppActiveChange,
     });
@@ -158,9 +154,6 @@ export function useGameSocket(options: {
     offerDraw: () => send({ type: 'offer_draw' }),
     acceptDraw: () => send({ type: 'accept_draw' }),
     declineDraw: () => send({ type: 'decline_draw' }),
-    offerRematch: () => send({ type: 'offer_rematch' }),
-    acceptRematch: () => send({ type: 'accept_rematch' }),
-    declineRematch: () => send({ type: 'decline_rematch' }),
     takeback: () => send({ type: 'takeback' }),
     requestHint: () => send({ type: 'request_hint' }),
   };

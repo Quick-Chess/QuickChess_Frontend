@@ -5,7 +5,7 @@
 ![React 19](https://img.shields.io/badge/React-19-61dafb)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000)
 
-**QuickChess** is a real-time online chess game. Create a game, share the link, and play a timed game against a friend in the browser, with moves, clocks, draw offers and rematches synced instantly.
+**QuickChess** is a real-time online chess game. Create a game, share the link, and play a timed game against a friend in the browser, with moves, clocks and draw offers synced instantly.
 
 This repository is the **web app** (React + TypeScript, built with Next.js as static files). It talks to the game server in [QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend) over HTTP and a WebSocket.
 
@@ -44,7 +44,7 @@ This repository is the **web app** (React + TypeScript, built with Next.js as st
 | `/`                    | Log in, link to sign-up                              | Visitors (logged-in users go to the lobby) |
 | `/signup`              | Sign-up: username, email, password                   | Visitors                                   |
 | `/lobby`               | Create or join a game; your current games and record | Logged in                                  |
-| `/game/:gameId`        | The live game: board, clocks, draw, resign, rematch  | Logged in                                  |
+| `/game/:gameId`        | The live game: board, clocks, draw, resign           | Logged in                                  |
 | `/past-games`          | Finished games: win/loss/draw filter, pages          | Logged in                                  |
 | `/past-games/:gameId`  | Move-by-move replay of a finished game               | Logged in                                  |
 | `/docs`, `/docs/:slug` | Player guides, rules, FAQ (from [`docs/`](docs/))    | Everyone                                   |

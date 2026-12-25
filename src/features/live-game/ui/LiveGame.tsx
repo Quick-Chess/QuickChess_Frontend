@@ -4,22 +4,22 @@
  * (hooks/useLiveGame.ts); this file only lays it out.
  */
 import type { KeyboardEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   AssistedBadge,
   botShortName,
   describeHint,
   GameBoard,
   MoveReplay,
+  pastGameLink,
   statusText,
   youAreInCheck,
 } from '../../../entities/game/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
 import { Alert } from '../../../shared/ui/index.ts';
-import { CreateGameForm } from '../../lobby/index.ts';
 import { useLiveGame, type LiveGameOptions, type LiveGameState } from '../hooks/useLiveGame.ts';
 import { Confetti } from './Confetti.tsx';
-import { DrawControls, RematchControls } from './GameControls.tsx';
+import { DrawControls } from './GameControls.tsx';
 import {
   ConnectionBadge,
   CopyLinkButton,
@@ -79,6 +79,10 @@ export function LiveGame(props: LiveGameOptions) {
     requestHint,
   } = live;
   const botName = bot ? botShortName(bot) : undefined;
+  // A game between people (Quick-Chess/QuickChess_Backend#177): "View board" opens the saved game
+  // from Past games. The connection has closed with the end; the server holds only live games.
+  const navigate = useNavigate();
+  const viewSavedGame = () => navigate(pastGameLink(game.gameId));
   // Backspace on the board takes back, in a bot game (#60).
   function onBoardKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Backspace' && canTakeBack) {
@@ -150,14 +154,12 @@ export function LiveGame(props: LiveGameOptions) {
                 <BotPlayAgain bot={bot} yourColor={yourColor} />
               </GameOverPanel>
             ) : (
-              <GameOverPanel result={game.result} yourColor={yourColor} onClose={closeResult}>
-                <RematchControls
-                  game={game}
-                  yourColor={yourColor}
-                  socket={socket}
-                  connectionEnded={connectionEnded}
-                />
-              </GameOverPanel>
+              <GameOverPanel
+                result={game.result}
+                yourColor={yourColor}
+                onClose={viewSavedGame}
+                closeOnBackdrop
+              />
             ))}
         </div>
         <PlayerBar
@@ -216,26 +218,12 @@ export function LiveGame(props: LiveGameOptions) {
             : statusText(game, yourColor)}
         </Alert>
 
-        {/* After "View board": under the result, Rematch and the New game form (the lobby's),
-            so the next game starts from here without going through the lobby. */}
+        {/* A bot game after "Review": Play again and Change settings under the result. */}
         {reviewing && bot && (
           <div className="flex flex-wrap items-center gap-2">
             <BotPlayAgain bot={bot} yourColor={yourColor} />
             <BotChangeSettings bot={bot} yourColor={yourColor} />
           </div>
-        )}
-        {reviewing && !bot && (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <RematchControls
-                game={game}
-                yourColor={yourColor}
-                socket={socket}
-                connectionEnded={connectionEnded}
-              />
-            </div>
-            <CreateGameForm onAuthFailed={props.onAuthFailed} />
-          </>
         )}
 
         {firstMoveLeft !== undefined && !bot && (

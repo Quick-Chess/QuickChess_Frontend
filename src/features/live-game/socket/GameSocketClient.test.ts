@@ -1,9 +1,8 @@
 /**
- * GameSocketClient without React (#51): messages, reconnects, close codes, renewal, the
+ * GameSocketClient without React (#51): messages, reconnects, close codes, the
  * hidden-page rule and sending.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../../../shared/api/ApiError.ts';
 import { getUpgradeRequired, resetUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
 import { sampleGame } from '../../../test/helpers.tsx';
 import {
@@ -53,14 +52,12 @@ class FakeSocket {
 const latest = () => FakeSocket.all.at(-1)!;
 
 /** A client on the fake socket, recording every event; `active` and visibility under control. */
-function setUp(options: { active?: boolean; renew?: () => Promise<unknown> } = {}) {
+function setUp(options: { active?: boolean } = {}) {
   let active = options.active ?? true;
   let visibility: ((visible: boolean) => void) | undefined;
   const stopWatching = vi.fn();
-  const renewSession = vi.fn(options.renew ?? (() => Promise.resolve()));
   const client = new GameSocketClient({
     url: 'ws://test/ws/games/AbCd2345',
-    renewSession,
     isActive: () => active,
     watchVisibility: (listener) => {
       visibility = listener;
@@ -83,7 +80,6 @@ function setUp(options: { active?: boolean; renew?: () => Promise<unknown> } = {
   return {
     client,
     events,
-    renewSession,
     stopWatching,
     setActive: (value: boolean) => {
       active = value;
@@ -97,8 +93,6 @@ function accept(socket = latest()) {
   socket.open();
   socket.receive({ type: 'authenticated', player: { playerId: 'p1', name: 'alice' } });
 }
-
-const settle = () => Promise.resolve().then(() => Promise.resolve());
 
 beforeEach(() => {
   FakeSocket.all = [];
@@ -207,57 +201,24 @@ describe('close codes', () => {
     expect(FakeSocket.all).toHaveLength(1);
   });
 
-  it('4409 → renews the session, then reconnects', async () => {
-    const { events, renewSession } = setUp();
-    latest().drop(4409, 'Session expired');
-    await settle();
-    expect(renewSession).toHaveBeenCalledTimes(1);
-    expect(events.status).toEqual(['reconnecting']);
-
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(FakeSocket.all).toHaveLength(2);
-  });
-
   it.each([
-    ['refused', new ApiError(401, 'INVALID_TOKEN', 'Log in'), undefined],
-    [
-      'refused with SIGNED_IN_ELSEWHERE',
-      new ApiError(401, 'SIGNED_IN_ELSEWHERE', 'Signed in on another device'),
-      'signed-in-elsewhere',
-    ],
-  ])('4409, the renewal %s → authFailed(%s), no reconnect', async (_case, refusal, reason) => {
-    const { events } = setUp({ renew: () => Promise.reject(refusal) });
-    latest().drop(4409, 'Signed out');
-    await settle();
-    await vi.advanceTimersByTimeAsync(60_000);
+    ['Signed out', undefined],
+    ['Session ended', undefined],
+    ['Account suspended', undefined],
+    ['Signed in on another device', 'signed-in-elsewhere'],
+  ])(
+    '4409 "%s" (session ended) → authFailed(%s) at once, no reconnect, ended',
+    async (why, reason) => {
+      const { client, events } = setUp();
+      accept();
+      latest().drop(4409, why);
+      await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(events.authFailed).toEqual([reason]);
-    expect(FakeSocket.all).toHaveLength(1);
-  });
-
-  it('4409, the server unreachable during renewal → keeps trying', async () => {
-    const { events } = setUp({
-      renew: () => Promise.reject(new ApiError(0, 'NETWORK_ERROR', 'offline')),
-    });
-    latest().drop(4409, 'Session expired');
-    await settle();
-    await vi.advanceTimersByTimeAsync(1000);
-
-    expect(events.authFailed).toEqual([]);
-    expect(FakeSocket.all).toHaveLength(2);
-  });
-
-  it('4409 "Signed in on another device" → authFailed(signed-in-elsewhere) at once; no renewal; ended', async () => {
-    const { client, events, renewSession } = setUp();
-    accept();
-    latest().drop(4409, 'Signed in on another device');
-    await vi.advanceTimersByTimeAsync(60_000);
-
-    expect(events.authFailed).toEqual(['signed-in-elsewhere']);
-    expect(renewSession).not.toHaveBeenCalled();
-    expect(FakeSocket.all).toHaveLength(1);
-    expect(client.send({ type: 'resign' })).toBe('ended');
-  });
+      expect(events.authFailed).toEqual([reason]);
+      expect(FakeSocket.all).toHaveLength(1);
+      expect(client.send({ type: 'resign' })).toBe('ended');
+    },
+  );
 
   it.each([
     [4000, 'ended'],

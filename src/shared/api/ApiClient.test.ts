@@ -80,7 +80,7 @@ describe('ApiClient', () => {
     }));
 
     const error = (await client()
-      .api.post('/auth/signup')
+      .api.post('/api/auth/sign-up/email')
       .catch((e: unknown) => e)) as ApiError;
 
     expect(error.fieldErrors).toEqual({ password: 'Too short', email: 'Bad email' });
@@ -111,55 +111,17 @@ describe('ApiClient', () => {
     );
   });
 
-  it('TOKEN_EXPIRED → renews the session once, then repeats the call', async () => {
-    let expired = true;
-    const requests = fakeBackend(({ path }) => {
-      if (path === '/auth/refresh') {
-        expired = false;
-        return { status: 204 };
-      }
-      return expired
-        ? { status: 401, body: errorBody('TOKEN_EXPIRED', 'Expired') }
-        : { status: 200, body: { ok: true } };
-    });
-
-    await expect(client().api.get('/me', { schema: okSchema })).resolves.toEqual({ ok: true });
-    expect(requests.map((r) => r.path)).toEqual(['/me', '/auth/refresh', '/me']);
-  });
-
-  it('calls that expire together share ONE renewal (a refresh token works only once)', async () => {
-    let expired = true;
-    const requests = fakeBackend(({ path }) => {
-      if (path === '/auth/refresh') {
-        expired = false;
-        return { status: 204 };
-      }
-      return expired
-        ? { status: 401, body: errorBody('TOKEN_EXPIRED', 'Expired') }
-        : { status: 200, body: { ok: true } };
-    });
-    const { api } = client();
-
-    await Promise.all([
-      api.get('/a', { schema: okSchema }),
-      api.get('/b', { schema: okSchema }),
-      api.get('/c', { schema: okSchema }),
-    ]);
-
-    expect(requests.filter((r) => r.path === '/auth/refresh')).toHaveLength(1);
-  });
-
-  it('a failed renewal → ApiError 401 (log in again), without a second attempt', async () => {
-    const requests = fakeBackend(({ path }) =>
-      path === '/auth/refresh'
-        ? { status: 401, body: errorBody('INVALID_REFRESH_TOKEN', 'Log in again') }
-        : { status: 401, body: errorBody('TOKEN_EXPIRED', 'Expired') },
-    );
+  it('a 401 → ApiError 401 (sign in again), with no renewal and no second attempt', async () => {
+    const requests = fakeBackend(() => ({
+      status: 401,
+      body: errorBody('MISSING_TOKEN', 'Not logged in'),
+    }));
 
     await expect(client().api.get('/me', { schema: okSchema })).rejects.toMatchObject({
       status: 401,
+      code: 'MISSING_TOKEN',
     });
-    expect(requests.map((r) => r.path)).toEqual(['/me', '/auth/refresh']);
+    expect(requests.map((r) => r.path)).toEqual(['/me']);
   });
 
   it('a request with no answer gives up after the time limit → NETWORK_ERROR (#93)', async () => {
@@ -219,6 +181,59 @@ describe('ApiClient', () => {
 
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(init.headers).toMatchObject({ 'x-quickchess-surface': 'home-screen' });
+  });
+});
+
+describe('ApiClient: the two error bodies (readErrorBody)', () => {
+  it("better-auth's own body { code, message } → its code and message", async () => {
+    fakeBackend(() => ({
+      status: 401,
+      body: { code: 'INVALID_USERNAME_OR_PASSWORD', message: 'Invalid username or password' },
+    }));
+
+    await expect(client().api.post('/api/auth/sign-in/username')).rejects.toMatchObject({
+      status: 401,
+      code: 'INVALID_USERNAME_OR_PASSWORD',
+      message: 'Invalid username or password',
+    });
+  });
+
+  it("better-auth's VALIDATION_ERROR with details → the message under its field", async () => {
+    fakeBackend(() => ({
+      status: 400,
+      body: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid email',
+        details: [{ path: 'email', message: 'Invalid email address' }],
+      },
+    }));
+
+    const error = (await client()
+      .api.post('/api/auth/sign-up/email')
+      .catch((e: unknown) => e)) as ApiError;
+
+    expect(error).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+    expect(error.fieldErrors).toEqual({ email: 'Invalid email address' });
+  });
+
+  it("the backend's wrapped body { error: { code, message } } → its code and message", async () => {
+    fakeBackend(() => ({ status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') }));
+
+    await expect(client().api.get('/games/x')).rejects.toMatchObject({
+      status: 404,
+      code: 'GAME_NOT_FOUND',
+      message: 'Game not found',
+    });
+  });
+
+  it.each([
+    ['an HTML page (the proxy, 502)', 502, '<html><body>Bad gateway</body></html>'],
+    ['a message without a code (502)', 502, JSON.stringify({ message: 'Bad gateway' })],
+    ['an error that is only a string (500)', 500, JSON.stringify({ error: 'boom' })],
+  ])('%s → NETWORK_ERROR, nothing raw shown', async (_case, status, text) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(text, { status })));
+
+    await expect(client().api.get('/x')).rejects.toMatchObject({ status, code: 'NETWORK_ERROR' });
   });
 });
 

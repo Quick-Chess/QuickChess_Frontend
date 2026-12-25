@@ -2,7 +2,7 @@
  * F3 and later: the live game page. The test plays the server's part through a fake WebSocket:
  * it sends `game_state` messages and checks what the page shows and what it sends back.
  */
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -111,15 +111,17 @@ describe('opening the page', () => {
     expect(socket.sent).toEqual([]);
   });
 
-  it('a game that does not exist → explained (the header has the way back)', async () => {
-    backend(sampleGame(), 'white', (request) =>
-      request.path.endsWith('/join')
+  it('a game that is not live and not saved → "Game not found. Try refreshing the page." (the header has the way back)', async () => {
+    const requests = backend(sampleGame(), 'white', (request) =>
+      request.path.endsWith('/join') || request.path === '/me/past-games/AbCd2345'
         ? { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') }
         : undefined,
     );
     renderApp('/game/AbCd2345');
 
-    expect(await screen.findByText('No live game with this ID.')).toBeInTheDocument();
+    expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
+    // Asked once: a 404 is never retried (backend #177).
+    expect(requests.filter((r) => r.path === '/me/past-games/AbCd2345')).toHaveLength(1);
     expect(screen.queryByRole('link', { name: /Back to/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   });
@@ -596,63 +598,76 @@ describe('game over', () => {
     expect(panel).not.toHaveTextContent(/60 seconds|opening move/);
   });
 
-  it('"View board" closes it; the buttons move to the side; no "Show result"', async () => {
-    await openGame();
+  it('"View board" opens the saved game from Past games (backend #177)', async () => {
+    await openGame(sampleGame(), 'white', (request) =>
+      request.path === '/me/past-games/AbCd2345' ? { status: 200, body: savedGame() } : undefined,
+    );
     const user = userEvent.setup();
     stateIs(won());
 
     await user.click(screen.getByRole('button', { name: 'View board' }));
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'New game' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create game' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show result' })).not.toBeInTheDocument();
+
+    // The saved game's page (its move strip), read from the database.
+    expect(await screen.findByText('Move 1 of 1')).toBeInTheDocument();
   });
 
-  it('after "View board": the New game form creates the next game here, with the chosen color', async () => {
-    const game = won();
-    const requests = backend(game, 'white', (request) =>
-      request.method === 'POST' && request.path === '/games'
-        ? { status: 201, body: { ...sampleGame({ gameId: 'Next2345' }), yourColor: 'black' } }
-        : undefined,
-    );
-    renderApp(`/game/${game.gameId}`);
-    await screen.findByRole('heading', { name: /Game/ });
-    await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
-    act(() => lastSocket().open());
-    act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
-    stateIs(game);
-    const user = userEvent.setup();
-
-    // Not shown while the result panel is open.
-    expect(screen.queryByRole('button', { name: 'Create game' })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'View board' }));
-    await user.click(screen.getByRole('button', { name: /Black$/ }));
-    await user.click(screen.getByRole('button', { name: 'Create game' }));
-
-    expect(await screen.findByRole('heading', { name: /Game Next2345/ })).toBeInTheDocument();
-    const created = requests.find((r) => r.method === 'POST' && r.path === '/games');
-    expect(created?.body).toEqual({ color: 'black' });
-  });
-
-  it('after "View board": the move strip and steps under the board, as in a past game', async () => {
+  it('the panel offers "View board" and "Back to lobby" only: no rematch, no new game (backend #177)', async () => {
     await openGame();
+
+    stateIs(won());
+
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+    expect(
+      within(panel)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['View board']);
+    expect(within(panel).getByRole('link', { name: 'Back to lobby' })).toHaveAttribute(
+      'href',
+      '/lobby',
+    );
+  });
+
+  it('a click on the dark area around the panel opens the saved game; a click inside the panel does not', async () => {
+    await openGame(sampleGame(), 'white', (request) =>
+      request.path === '/me/past-games/AbCd2345' ? { status: 200, body: savedGame() } : undefined,
+    );
     const user = userEvent.setup();
-    stateIs(won({ moves: [E4, E5] }));
-    expect(screen.queryByRole('list', { name: 'Moves' })).not.toBeInTheDocument();
+    stateIs(won());
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+
+    await user.click(within(panel).getByText('Checkmate.'));
+    expect(screen.getByRole('alertdialog', { name: 'Game over' })).toBeInTheDocument();
+
+    await user.click(panel);
+    expect(await screen.findByText('Move 1 of 1')).toBeInTheDocument();
+  });
+
+  it('Escape on the panel (what the Android back button sends) opens the saved game', async () => {
+    await openGame(sampleGame(), 'white', (request) =>
+      request.path === '/me/past-games/AbCd2345' ? { status: 200, body: savedGame() } : undefined,
+    );
+    stateIs(won());
+
+    fireEvent.keyDown(screen.getByRole('alertdialog', { name: 'Game over' }), { key: 'Escape' });
+
+    expect(await screen.findByText('Move 1 of 1')).toBeInTheDocument();
+  });
+
+  it('"View board" on a game that is not saved → "Game not found. Try refreshing the page." after one request', async () => {
+    let asked = 0;
+    await openGame(sampleGame(), 'white', (request) => {
+      if (request.path !== '/me/past-games/AbCd2345') return undefined;
+      asked += 1;
+      return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
+    });
+    const user = userEvent.setup();
+    stateIs(won());
 
     await user.click(screen.getByRole('button', { name: 'View board' }));
 
-    expect(screen.getByRole('list', { name: 'Moves' })).toHaveTextContent('1.e4e5');
-    expect(screen.getByText('Move 2 of 2')).toBeInTheDocument();
-    expect(screen.getByText('Black: Pawn e7 to e5')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Previous move' }));
-    expect(screen.getByText('Move 1 of 2')).toBeInTheDocument();
-    expect(screen.getByText('White: Pawn e2 to e4')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'First position' }));
-    expect(screen.getByText('Start')).toBeInTheDocument();
+    expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
+    expect(asked).toBe(1);
   });
 
   it('absent player endings say who was absent', async () => {
@@ -664,65 +679,7 @@ describe('game over', () => {
   });
 });
 
-describe('rematch', () => {
-  const finished = (rematch: Partial<GameView['rematch']> = {}) =>
-    sampleGame({
-      status: 'finished',
-      result: { winner: 'black', reason: 'resignation' },
-      firstMoveMsLeft: null,
-      rematch: { offeredBy: null, declinedBy: null, nextGameId: null, closed: false, ...rematch },
-    });
-
-  it('offer → sent; then "waiting for your opponent"', async () => {
-    const socket = await openGame();
-    const user = userEvent.setup();
-    stateIs(finished());
-
-    await user.click(screen.getByRole('button', { name: /Rematch/ }));
-    expect(socket.sent.at(-1)).toEqual({ type: 'offer_rematch' });
-
-    stateIs(finished({ offeredBy: 'white' }));
-    expect(screen.getByText('Rematch offered. Waiting for your opponent…')).toBeInTheDocument();
-  });
-
-  it("the opponent's offer → Accept / Decline; a decline is shown to the offerer", async () => {
-    const socket = await openGame();
-    const user = userEvent.setup();
-
-    stateIs(finished({ offeredBy: 'black' }));
-    await user.click(screen.getByRole('button', { name: 'Decline' }));
-    expect(socket.sent.at(-1)).toEqual({ type: 'decline_rematch' });
-
-    stateIs(finished({ declinedBy: 'black' }));
-    expect(screen.getByText('Your opponent declined the rematch.')).toBeInTheDocument();
-  });
-
-  it('the window closed (1 minute, or a player left) → no Rematch button; a link to the saved game', async () => {
-    await openGame();
-    stateIs(finished({ offeredBy: 'white' }));
-
-    stateIs(finished({ closed: true }));
-
-    expect(screen.getAllByRole('link', { name: 'View in past games' })[0]).toHaveAttribute(
-      'href',
-      '/past-games/AbCd2345',
-    );
-    expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Rematch/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Waiting for your opponent/)).not.toBeInTheDocument();
-  });
-
-  it('once the new game exists, the page goes there', async () => {
-    await openGame();
-    stateIs(finished({ offeredBy: 'black' }));
-
-    stateIs(finished({ nextGameId: 'Next2345' }));
-
-    expect(await screen.findByRole('heading', { name: /Game Next2345/ })).toBeInTheDocument();
-  });
-});
-
-describe('Offer draw and Rematch: one request per click', () => {
+describe('Offer draw: one request per click', () => {
   const count = (socket: FakeWebSocket, type: string) =>
     socket.sentTypes().filter((sent) => sent === type).length;
   const opened = { moves: [E4], turn: 'black' as const, firstMoveMsLeft: null };
@@ -736,23 +693,6 @@ describe('Offer draw and Rematch: one request per click', () => {
 
     expect(count(socket, 'offer_draw')).toBe(1);
     expect(screen.getByRole('button', { name: 'Offer draw' })).toBeDisabled();
-  });
-
-  it('a double click on "Rematch" sends one offer', async () => {
-    const socket = await openGame();
-    const user = userEvent.setup();
-    stateIs(
-      sampleGame({
-        status: 'finished',
-        result: { winner: 'black', reason: 'resignation' },
-        firstMoveMsLeft: null,
-      }),
-    );
-
-    await user.dblClick(screen.getByRole('button', { name: /Rematch/ }));
-
-    expect(count(socket, 'offer_rematch')).toBe(1);
-    expect(screen.getByRole('button', { name: /Rematch/ })).toBeDisabled();
   });
 
   it('an error reply (e.g. the server refused) makes the button usable again', async () => {
@@ -823,7 +763,7 @@ describe('switching to another tab or app during the game', () => {
   it.each([
     ['waiting for an opponent (sharing the link)', { status: 'waiting', black: null }],
     [
-      'after the game (the rematch offer stays open)',
+      'after the game (nothing to be away from)',
       { status: 'finished', result: { winner: 'white', reason: 'resignation' } },
     ],
   ] as const)('not while %s: the connection stays open', async (_, overrides) => {
@@ -888,7 +828,7 @@ describe('connection', () => {
     act(() => lastSocket().drop(4401, 'Unknown or expired session'));
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-    expect(requests.some((r) => r.method === 'POST' && r.path === '/auth/logout')).toBe(true);
+    expect(requests.some((r) => r.method === 'POST' && r.path === '/api/auth/sign-out')).toBe(true);
   });
 
   it('a server restart (1001) still reconnects, after 1 s', async () => {
@@ -905,12 +845,11 @@ describe('connection', () => {
 
 // Backend #86: close codes after which the page never connects to this game again.
 describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
-  const finished = (rematch: Partial<GameView['rematch']> = {}) =>
+  const finished = () =>
     sampleGame({
       status: 'finished',
       result: { winner: 'white', reason: 'resignation' },
       firstMoveMsLeft: null,
-      rematch: { offeredBy: null, declinedBy: null, nextGameId: null, closed: false, ...rematch },
     });
 
   /** Sockets opened to the game AbCd2345, after every retry delay has passed. */
@@ -920,24 +859,19 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
     return FakeWebSocket.instances.filter((s) => s.url.endsWith('/ws/games/AbCd2345')).length;
   }
 
-  it('4000 after a rematch started → the page goes to the new game; the old one is not reconnected', async () => {
-    const old = await openGame();
-    stateIs(finished({ nextGameId: 'Next2345', closed: true }));
-    act(() => old.drop(4000, 'Game ended'));
-
-    expect(await screen.findByRole('heading', { name: /Game Next2345/ })).toBeInTheDocument();
-    await waitFor(() => expect(lastSocket().url).toMatch(/\/ws\/games\/Next2345$/));
-    expect(socketsToFirstGameLater()).toBe(1);
-  });
-
-  it('4000 after the rematch window closed → the result stays, no "Reconnecting…", no reconnect', async () => {
+  it('4000 at the end → the result stays (View board, Back to lobby), no "Reconnecting…", no reconnect', async () => {
     const socket = await openGame();
-    stateIs(finished({ closed: true }));
+    stateIs(finished());
 
     act(() => socket.drop(4000, 'Game ended'));
 
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('You won');
-    expect(screen.getAllByRole('link', { name: 'View in past games' }).length).toBeGreaterThan(0);
+    const panel = screen.getByRole('alertdialog');
+    expect(panel).toHaveTextContent('You won');
+    expect(within(panel).getByRole('button', { name: 'View board' })).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: 'Back to lobby' })).toHaveAttribute(
+      'href',
+      '/lobby',
+    );
     expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
     expect(socketsToFirstGameLater()).toBe(1);
   });
@@ -972,16 +906,18 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
     expect(socketsToFirstGameLater()).toBe(1);
   });
 
-  it('4404 and the game is not saved → "No live game with this ID."', async () => {
-    const socket = await openGame(sampleGame(), 'white', (request) =>
-      request.path === '/me/past-games/AbCd2345'
-        ? { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') }
-        : undefined,
-    );
+  it('4404 and the game is not saved → "Game not found. Try refreshing the page." after one request', async () => {
+    let asked = 0;
+    const socket = await openGame(sampleGame(), 'white', (request) => {
+      if (request.path !== '/me/past-games/AbCd2345') return undefined;
+      asked += 1;
+      return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
+    });
 
     act(() => socket.drop(4404, 'Game not found'));
 
-    expect(await screen.findByText('No live game with this ID.')).toBeInTheDocument();
+    expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
+    expect(asked).toBe(1);
     expect(socketsToFirstGameLater()).toBe(1);
   });
 
@@ -1026,13 +962,12 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
     expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
   });
 
-  it('4429 after the game → no rematch buttons and no 1-minute warning', async () => {
+  it('4429 after the game → no 1-minute warning', async () => {
     const socket = await openGame();
     stateIs(finished());
 
     act(() => socket.drop(4429, 'Too many messages'));
 
-    expect(screen.queryByRole('button', { name: /Rematch/ })).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Too many actions or open tabs.');
     expect(screen.getByRole('alert')).not.toHaveTextContent('1 minute');
   });
@@ -1055,7 +990,7 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
 describe('signed in on another device during a game (one device per account, backend #163)', () => {
   it('4409 "Signed in on another device" → straight to the login screen, saying so; no reconnect', async () => {
     const requests = backend(sampleGame(), 'white', (request) =>
-      request.path === '/auth/logout' ? { status: 204 } : undefined,
+      request.path === '/api/auth/sign-out' ? { status: 204 } : undefined,
     );
     renderApp('/game/AbCd2345', ['/lobby']);
     await screen.findByRole('heading', { name: /Game AbCd2345/ });
@@ -1069,9 +1004,9 @@ describe('signed in on another device during a game (one device per account, bac
 
     expect(await screen.findByText(/You signed in on another device/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
-    // Not held up by the "Leave the game?" question, and nothing renewed.
+    // Not held up by the "Leave the game?" question; the cookies are removed.
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(requests.some((r) => r.path === '/auth/refresh')).toBe(false);
+    expect(requests.some((r) => r.path === '/api/auth/sign-out')).toBe(true);
     expect(FakeWebSocket.instances).toHaveLength(sockets);
   });
 });

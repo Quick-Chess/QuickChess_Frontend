@@ -1,7 +1,7 @@
 /**
  * Stepping through a finished game's moves: the positions, the current step ("ply"), the
- * clocks at that step, and the ← → Home End keys. Used by the replay of a past game and by a
- * finished live game after "View board".
+ * clocks at that step, and the ← → Home End keys. Used by the replay of a past game (also where
+ * "View board" goes) and by a finished game against the computer after "Review".
  *
  * ply = how many moves have been played on the board shown: 0 = the start position,
  * moves.length = the final position.

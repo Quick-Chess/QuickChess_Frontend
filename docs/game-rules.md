@@ -63,10 +63,10 @@ Automatic draws end the game immediately; you don't need to claim them.
 - If your opponent has already offered a draw, offering one yourself accepts it.
 - Any move by either player cancels an open offer.
 
-## Rematch
+## After the game
 
-Either player can offer a rematch within **1 minute** of the end. If accepted, a new game starts
-at once with **colours swapped**. The option closes as soon as either player leaves the page.
+The game is over as soon as it ends: there is no rematch. Every finished game is saved in
+**Past games**. To play again, start a new game from the lobby.
 
 ## Games against the computer
 
@@ -79,7 +79,6 @@ Games against the computer follow the same chess rules and clocks, with these di
 | **Takebacks**          | Allowed, one per second. The game then doesn't count in your record.                                                         |
 | **Hints**              | 3 per game, on your move. Your clock keeps running while the computer finds one. The game then doesn't count in your record. |
 | **Draw offers**        | The computer accepts only in an endgame it isn't winning. After it declines, wait 5 moves.                                   |
-| **Rematch**            | None: use **Play again**.                                                                                                    |
 
 The computer is never "away", and it never offers a draw itself. If its clock runs out, you win
 on time.

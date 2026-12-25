@@ -10,15 +10,24 @@
  *    Every change (opponent joined, moves, clocks, the end) arrives by itself; no reloading.
  *    If the connection says the game isn't live (4404) or isn't yours (4403), this page shows
  *    that instead (onGone).
+ *
+ * The server holds only waiting and active games (Quick-Chess/QuickChess_Backend#177): a finished
+ * game is read only from the database. So a game that isn't live (the join's GAME_NOT_FOUND, or
+ * 4404) opens its Past games page, which says "Game not found" if it isn't one of yours.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { LiveGame } from './LiveGame.tsx';
 import type { GameSnapshot } from '../socket/useGameSocket.ts';
 import { useSession, signOutReasonOf } from '../../auth/index.ts';
-import { gamesApi, joinedGameFrom, type GameWithColor } from '../../../entities/game/index.ts';
+import {
+  gamesApi,
+  joinedGameFrom,
+  pastGameLink,
+  type GameWithColor,
+} from '../../../entities/game/index.ts';
 import { ApiError, isSessionRejected } from '../../../shared/api/index.ts';
-import { messageForCode, toUserMessage } from '../../../shared/lib/errors.ts';
+import { toUserMessage } from '../../../shared/lib/errors.ts';
 import { Alert, Spinner } from '../../../shared/ui/index.ts';
 
 type Load =
@@ -27,8 +36,8 @@ type Load =
   | { state: 'ready'; snapshot: GameSnapshot };
 
 /**
- * A fresh page for each game id: going from a finished game to its rematch (/game/A →
- * /game/B) starts again from "Opening game…", with new state, connection and sounds.
+ * A fresh page for each game id: going from one game to another (/game/A → /game/B) starts again
+ * from "Opening game…", with new state, connection and sounds.
  */
 export default function GameRoute() {
   const { gameId = '' } = useParams();
@@ -51,22 +60,17 @@ function GamePage({ gameId }: { gameId: string }) {
 
   /**
    * No live game with this id (the join said so, or later the connection: 4404, e.g. after a
-   * server restart). If it's one of this account's saved games, show its replay instead.
+   * server restart, or a reload after the end): open it from Past games, which says "Game not
+   * found. Try refreshing the page." if it isn't one of your saved games.
    */
-  const showNotLive = useCallback(
-    async (isCancelled: () => boolean = () => false) => {
-      const saved = await gamesApi.pastGame(gameId).catch(() => undefined);
-      if (isCancelled()) return;
-      if (saved) navigate(`/past-games/${gameId}`, { replace: true });
-      else setLoad({ state: 'error', message: messageForCode('GAME_NOT_FOUND') });
-    },
-    [gameId, navigate],
-  );
+  const showNotLive = useCallback(() => {
+    navigate(pastGameLink(gameId), { replace: true });
+  }, [gameId, navigate]);
 
   /** The connection ended for good because the game isn't live, or isn't yours. */
   const onGone = useCallback(
     (reason: 'not-found' | 'forbidden') => {
-      if (reason === 'not-found') void showNotLive();
+      if (reason === 'not-found') showNotLive();
       else {
         setLoad({
           state: 'error',
@@ -85,15 +89,15 @@ function GamePage({ gameId }: { gameId: string }) {
       (joined) => {
         if (!cancelled) setLoad(ready(joined));
       },
-      async (error: unknown) => {
+      (error: unknown) => {
         if (cancelled) return;
         if (isSessionRejected(error)) {
           logout(signOutReasonOf(error)); // back to the login screen, then here again
           return;
         }
-        // Not live any more (e.g. the rematch time is over).
+        // Not live: finished (then it's in Past games), or no such game.
         if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') {
-          await showNotLive(() => cancelled);
+          showNotLive();
           return;
         }
         setLoad({ state: 'error', message: toUserMessage(error) });

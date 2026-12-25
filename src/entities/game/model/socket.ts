@@ -25,9 +25,6 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('offer_draw') }),
   z.object({ type: z.literal('accept_draw') }),
   z.object({ type: z.literal('decline_draw') }),
-  z.object({ type: z.literal('offer_rematch') }),
-  z.object({ type: z.literal('accept_rematch') }),
-  z.object({ type: z.literal('decline_rematch') }),
   /** Bot games only (#94): on your turn, take back the bot's last move and yours. */
   z.object({ type: z.literal('takeback') }),
   /** Bot games only (#128, backend #142): on your turn, the engine's best move for you. */
@@ -75,8 +72,12 @@ export const CLOSE_CODES = {
   NOT_A_PLAYER: 4403,
   /** No such game in server memory (never existed, or removed). Don't reconnect. */
   GAME_NOT_FOUND: 4404,
-  /** The access token has expired (or you logged out): renew the session, then connect again. */
-  TOKEN_EXPIRED: 4409,
+  /**
+   * The session ended (signed out, signed in on another device, ended by an admin, account
+   * suspended; the reason says which). Sign in again; don't reconnect. A session that only runs
+   * out never closes a game connection (Quick-Chess/QuickChess_Backend#177).
+   */
+  SESSION_ENDED: 4409,
   /** Too many messages, or too many connections. Don't reconnect automatically. */
   TOO_MANY_REQUESTS: 4429,
   /** This app version is too old for the server (backend #100); the reason is the minimum. */

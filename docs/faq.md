@@ -73,14 +73,15 @@ little on each move.
 
 ### Where's the move list?
 
-It appears after the game (**View board**) and in **Past games**. A live move list is
+It appears after the game, in **Past games** (**View board** opens it). A live move list is
 [planned](https://github.com/Quick-Chess/QuickChess_Frontend/issues/4).
 
 ## After a game
 
-### The Rematch button disappeared
+### How do I play the same opponent again?
 
-Rematches are available for one minute, and only while both players stay on the page.
+There is no rematch: a game is over when it ends. Create a new game in the lobby and send your
+opponent the link.
 
 ### My game isn't in Past games
 

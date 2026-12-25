@@ -21,7 +21,7 @@ describe('toUserMessage', () => {
       "It's your opponent's turn.",
     );
     expect(toUserMessage({ code: 'GAME_NOT_FOUND', message: 'x' }, action)).toBe(
-      'This game is no longer live (the rematch time is over).',
+      'This game is no longer live.',
     );
     expect(toUserMessage({ code: 'ILLEGAL_MOVE', message: 'e2-e5 is not legal' }, action)).toBe(
       'e2-e5 is not legal',
@@ -69,7 +69,6 @@ describe('games against the computer (#58)', () => {
     ['TAKEBACK_TOO_SOON', 'One takeback per second. Try again.'],
     ['NOT_A_BOT_GAME', 'Takebacks and hints are only for games against the computer.'],
     ['HINT_LIMIT_REACHED', "You've used all your hints in this game."],
-    ['NOT_ALLOWED_IN_BOT_GAME', 'Not in a game against the computer: use Play again instead.'],
   ])('in the game: %s', (code, text) => {
     expect(toUserMessage({ code, message: 'server text' }, { context: 'action' })).toBe(text);
   });

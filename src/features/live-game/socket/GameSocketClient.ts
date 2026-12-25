@@ -14,16 +14,15 @@
  *   network); 'authenticated' resets the delay. The server sends the full state again.
  * - **Close codes** (entities/game CLOSE_CODES):
  *   - 4401 (no session): `authFailed`, no retry;
- *   - 4409 (the session ended: signed out, or it ran out): renew the session, then reconnect;
- *     renewing fails when it really ended → `authFailed`;
- *   - 4409 "Signed in on another device" (one device per account, backend #163): `authFailed`
- *     with that reason at once, no renewal, never again;
+ *   - 4409 (the session ended: signed out, ended by an admin, account suspended):
+ *     `authFailed`, never again; there is nothing to renew. "Signed in on another device" (one
+ *     device per account, backend #163) keeps that reason for the login screen;
  *   - final codes (FINAL_STATUSES: 4000, 4404, 4403, 4429, 4426): that status, never again;
  *   - anything else: reconnect.
  * - **Hidden page during an active game** (another tab or app; on phones the app in the
  *   background, GitHub issue #74): the connection is closed on purpose, so the server's 1-minute
  *   away rule starts and the opponent sees it; shown again → reconnect at once. Not while waiting
- *   (you may need another app to share the link) or after the game (the rematch offer stays open).
+ *   (you may need another app to share the link) or after the game (the connection has closed).
  */
 import {
   CLOSE_CODES,
@@ -34,16 +33,12 @@ import {
   type GameView,
   type PromotionPiece,
 } from '../../../entities/game/index.ts';
-import {
-  isSessionRejected,
-  isSignedInElsewhere,
-  SIGNED_IN_ELSEWHERE_CLOSE_REASON,
-} from '../../../shared/api/index.ts';
+import { SIGNED_IN_ELSEWHERE_CLOSE_REASON } from '../../../shared/api/index.ts';
 import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
 
 /**
  * Why the connection ended for good (no more retries):
- *   ended      the game left server memory (rematch started, rematch window over, removed)
+ *   ended      the game left server memory (it ended: the result came first; or it was removed)
  *   not-found  no such game (e.g. the server restarted and live games were lost)
  *   forbidden  you don't play in this game
  *   limited    too many messages or connections
@@ -111,8 +106,6 @@ export type SendResult = 'sent' | 'not-connected' | 'ended';
 export interface GameSocketClientOptions {
   /** The game's WebSocket address (shared/api socketUrl). */
   url: string;
-  /** Get new session cookies (ApiClient.renewSession); rejects with 401 when that's impossible. */
-  renewSession(): Promise<unknown>;
   /** Whether the game is being played now (the hidden-page rule applies only then). */
   isActive(): boolean;
   /**
@@ -275,28 +268,18 @@ export class GameSocketClient {
       this.#emit('presence', undefined);
       return;
     }
-    if (
-      event.code === CLOSE_CODES.TOKEN_EXPIRED &&
-      event.reason === SIGNED_IN_ELSEWHERE_CLOSE_REASON
-    ) {
-      // Another device took over this account (and this game): nothing to renew or retry.
+    if (event.code === CLOSE_CODES.SESSION_ENDED) {
+      // The session is gone for good (better-auth sessions aren't renewed by the page;
+      // Quick-Chess/QuickChess_Backend#131): sign in again. Another device taking over the
+      // account keeps its own reason, so the login screen can say so.
       this.#stop();
-      this.#emit('authFailed', 'signed-in-elsewhere');
-      return;
-    }
-    this.#setStatus('reconnecting');
-    if (event.code === CLOSE_CODES.TOKEN_EXPIRED) {
-      this.#options.renewSession().then(
-        () => this.#reconnectLater(),
-        (error: unknown) => {
-          if (this.#disposed) return;
-          if (isSignedInElsewhere(error)) this.#emit('authFailed', 'signed-in-elsewhere');
-          else if (isSessionRejected(error)) this.#emit('authFailed', undefined);
-          else this.#reconnectLater(); // e.g. the server can't be reached
-        },
+      this.#emit(
+        'authFailed',
+        event.reason === SIGNED_IN_ELSEWHERE_CLOSE_REASON ? 'signed-in-elsewhere' : undefined,
       );
       return;
     }
+    this.#setStatus('reconnecting');
     this.#emit('presence', undefined);
     if (this.#away) return; // closed on purpose; reconnects when the page is shown again
     this.#reconnectLater();

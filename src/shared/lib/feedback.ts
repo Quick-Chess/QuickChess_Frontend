@@ -6,7 +6,7 @@
  *   move       a move was played (yours or the opponent's)   light tap
  *   capture    a capture                                      medium tap
  *   check      a check                                        warning pattern
- *   start      the opponent joined / asks for a rematch       medium tap
+ *   start      the opponent joined                            medium tap
  *   end        the game is over                               success (win) / error (loss) / warning (draw)
  *   refused    an illegal or refused move                     error buzz (no sound)
  *   attention  something needs a look (opponent left)        warning pattern

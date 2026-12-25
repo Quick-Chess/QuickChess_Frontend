@@ -50,12 +50,15 @@ export default function SignupPage() {
       // The session is now a user: the <Navigate> above takes the player on (once).
     } catch (e) {
       setBusy(false);
+      // better-auth's codes: sign-up is its route (Quick-Chess/QuickChess_Backend#131).
       if (!(e instanceof ApiError)) {
         setError(toUserMessage(e));
-      } else if (e.code === 'USERNAME_TAKEN') {
+      } else if (e.code === 'USERNAME_IS_ALREADY_TAKEN') {
         setFieldErrors({ username: e.message });
-      } else if (e.code === 'EMAIL_TAKEN') {
+      } else if (e.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') {
         setFieldErrors({ email: e.message });
+      } else if (e.code === 'PASSWORD_TOO_LONG') {
+        setFieldErrors({ password: e.message });
       } else if (e.code === 'VALIDATION_ERROR') {
         setFieldErrors(e.fieldErrors);
       } else {

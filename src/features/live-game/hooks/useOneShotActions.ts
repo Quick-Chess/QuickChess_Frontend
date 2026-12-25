@@ -2,10 +2,10 @@ import { useState } from 'react';
 import type { useGameSocket } from '../socket/useGameSocket.ts';
 
 /** The requests whose button is disabled from the click until the server's reply. */
-type OneShotAction = 'offerDraw' | 'offerRematch' | 'takeback';
+type OneShotAction = 'offerDraw' | 'takeback';
 
 /**
- * The game socket, where Offer draw and Rematch send at most one request per click: from the
+ * The game socket, where Offer draw and Take back send at most one request per click: from the
  * click until the server's next reply (a new game state, or an error such as "not
  * connected"), the button is disabled (`waitingFor[action]`). Without this a double click
  * sends two requests and the second is refused (e.g. "You have already offered a draw").
@@ -30,11 +30,9 @@ export function useOneShotActions(socket: ReturnType<typeof useGameSocket>): Soc
   return {
     ...socket,
     offerDraw: once('offerDraw'),
-    offerRematch: once('offerRematch'),
     takeback: once('takeback'),
     waitingFor: {
       offerDraw: waiting('offerDraw'),
-      offerRematch: waiting('offerRematch'),
       takeback: waiting('takeback'),
     },
   };

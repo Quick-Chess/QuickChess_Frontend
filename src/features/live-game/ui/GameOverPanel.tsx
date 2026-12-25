@@ -8,28 +8,48 @@ import {
 } from '../../../entities/game/index.ts';
 import { Button, buttonClassName } from '../../../shared/ui/index.ts';
 
-/** Shown over the board when the game ends; "View board" closes it to see the final position. */
+/**
+ * Shown over the board when the game ends.
+ *
+ * A game between people (Quick-Chess/QuickChess_Backend#177): the result, "View board" (opens the
+ * saved game from Past games) and "Back to lobby". The connection has closed; there is no rematch.
+ * A bot game: "Review" (the moves on this page), Play again and Change settings.
+ */
 export function GameOverPanel(props: {
   result: GameResult;
   yourColor: Color;
   onClose(): void;
-  /** The rematch controls (a bot game: Play again, the notes). */
-  children: ReactNode;
+  /** Under the result (a bot game: the notes and Play again). */
+  children?: ReactNode;
   /** The close button's label: "View board" (default), or "Review" in a bot game. */
   closeLabel?: string;
-  /** Next to it: "New game" (the lobby) by default; a bot game puts Change settings there. */
+  /** Next to it: "Back to lobby" by default; a bot game puts Change settings there. */
   footer?: ReactNode;
+  /** A click on the dark area around the panel does what the close button does. */
+  closeOnBackdrop?: boolean;
 }) {
-  const { result, yourColor, onClose, children, closeLabel = 'View board', footer } = props;
+  const {
+    result,
+    yourColor,
+    onClose,
+    children,
+    closeLabel = 'View board',
+    footer,
+    closeOnBackdrop = false,
+  } = props;
   const won = result.winner === yourColor;
   const lost = result.winner !== null && !won;
   return (
     <div
       role="alertdialog"
       aria-label="Game over"
-      // Escape (and the Android back button, which sends it) closes it like "View board".
+      // Escape (and the Android back button, which sends it) does what the close button does.
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose();
+      }}
+      // Only the dark area itself: a click inside the panel (its buttons) is not "outside".
+      onClick={(event) => {
+        if (closeOnBackdrop && event.target === event.currentTarget) onClose();
       }}
       className="absolute inset-0 z-10 flex items-center justify-center bg-black/55"
     >
@@ -42,7 +62,7 @@ export function GameOverPanel(props: {
           {resultHeadline(result, yourColor)}
         </p>
         <p className="text-sm text-stone-300">{resultReason(result, yourColor)}</p>
-        <div className="flex flex-col items-center gap-2 pt-1">{children}</div>
+        {children && <div className="flex flex-col items-center gap-2 pt-1">{children}</div>}
         <div className="flex justify-center gap-2 pt-1">
           <Button onClick={onClose} className="px-3">
             {closeLabel}
@@ -52,7 +72,7 @@ export function GameOverPanel(props: {
               to="/lobby"
               className={buttonClassName({ variant: 'primary', className: 'px-3' })}
             >
-              New game
+              Back to lobby
             </Link>
           )}
         </div>
