@@ -103,6 +103,7 @@ export function LiveGame(props: LiveGameOptions) {
         waiting={game.status === 'waiting' && !closedWhileWaiting}
         active={game.status === 'active' && !connectionEnded}
         awayLimit={awayText(awayLimitMs)}
+        clockRuns={bot !== null}
       />
       {/* ── Board ─────────────────────────────────────────────────────── */}
       {/* Sideways phones: the board column as wide as the height allows (bars included). */}
@@ -243,7 +244,9 @@ export function LiveGame(props: LiveGameOptions) {
             off.
           </p>
         )}
-        {backFromAway && <BackFromAwayNotice awayLimitMs={awayLimitMs} />}
+        {backFromAway && bot && (
+          <BackFromAwayNotice awayLimitMs={awayLimitMs} bot={bot} botMove={backFromAway.botMove} />
+        )}
 
         {error && <Alert tone="error">{toUserMessage(error, { context: 'action' })}</Alert>}
 

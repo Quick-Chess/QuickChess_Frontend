@@ -138,7 +138,10 @@ exact **Elo** (the range Stockfish supports, about 1320–3190) and a **think ti
 - **No draw offers** against the computer. A game can still end in a draw by itself: stalemate,
   the same position three times, 50 moves without a capture or a pawn move, or too few pieces
   left to checkmate. **Resign** works as in any game.
-- **Away:** you have **5 minutes** to come back if you leave the page. Your clock keeps running.
+- **Away:** you have **5 minutes** to come back if you leave the page (or, in the app, switch to
+  another app or lock the phone). Your clock keeps running. When you're back, a note says what the
+  computer played meanwhile; if the game ended while you were away, you see how it finished in
+  **Past games**.
 
 ### After the game
 

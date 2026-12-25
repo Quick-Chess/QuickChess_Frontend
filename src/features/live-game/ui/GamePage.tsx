@@ -25,6 +25,7 @@ import {
   joinedGameFrom,
   pastGameLink,
   type GameWithColor,
+  type PastGameState,
 } from '../../../entities/game/index.ts';
 import { ApiError, isSessionRejected } from '../../../shared/api/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
@@ -63,14 +64,21 @@ function GamePage({ gameId }: { gameId: string }) {
    * server restart, or a reload after the end): open it from Past games, which says "Game not
    * found. Try refreshing the page." if it isn't one of your saved games.
    */
-  const showNotLive = useCallback(() => {
-    navigate(pastGameLink(gameId), { replace: true });
-  }, [gameId, navigate]);
+  const showNotLive = useCallback(
+    (endedWhileAway = false) => {
+      navigate(pastGameLink(gameId), {
+        replace: true,
+        ...(endedWhileAway && { state: { endedWhileAway: true } satisfies PastGameState }),
+      });
+    },
+    [gameId, navigate],
+  );
 
   /** The connection ended for good because the game isn't live, or isn't yours. */
   const onGone = useCallback(
-    (reason: 'not-found' | 'forbidden') => {
-      if (reason === 'not-found') showNotLive();
+    (reason: 'not-found' | 'forbidden', whileAway: boolean) => {
+      // Not live after the connection had dropped: it ended while you were away (#131).
+      if (reason === 'not-found') showNotLive(whileAway);
       else {
         setLoad({
           state: 'error',
@@ -97,7 +105,7 @@ function GamePage({ gameId }: { gameId: string }) {
         }
         // Not live: finished (then it's in Past games), or no such game.
         if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') {
-          showNotLive();
+          showNotLive(false);
           return;
         }
         setLoad({ state: 'error', message: toUserMessage(error) });

@@ -169,13 +169,23 @@ function isRetryable(error: SocketError | undefined): boolean {
   );
 }
 
-/** After coming back to a bot game: what happens while you're away. */
-export function BackFromAwayNotice(props: { awayLimitMs: number }) {
+/**
+ * After coming back to a bot game (#61, #131): what the computer played meanwhile, if it moved,
+ * and the away rule. Shown until your next move.
+ */
+export function BackFromAwayNotice(props: { awayLimitMs: number; bot: BotView; botMove?: string }) {
   const minutes = Math.round(props.awayLimitMs / 60_000);
   return (
     <Alert tone="neutral">
-      Welcome back. A game against the computer ends if you&apos;re away for {minutes} minutes, and
-      your clock keeps running while you&apos;re gone.
+      Welcome back.
+      {props.botMove && (
+        <>
+          {' '}
+          {botShortName(props.bot)} played <strong>{props.botMove}</strong> while you were away.
+        </>
+      )}{' '}
+      A game against the computer ends if you&apos;re away for {minutes} minutes, and your clock
+      keeps running while you&apos;re gone.
     </Alert>
   );
 }
