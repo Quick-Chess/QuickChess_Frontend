@@ -20,12 +20,12 @@ one out (and moves a game you're playing there).
 
 ## The lobby
 
-| Section                | What it does                                                         |
-| ---------------------- | -------------------------------------------------------------------- |
-| **New game**           | Pick White, Black or Random, Private or Public, then **Create game** |
-| **Join a game**        | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)       |
-| **Your current games** | Return to a game you're waiting in or still playing                  |
-| **Play vs computer**   | Play a computer character at the level you choose (see below)        |
+| Section               | What it does                                                         |
+| --------------------- | -------------------------------------------------------------------- |
+| **New game**          | Pick White, Black or Random, Private or Public, then **Create game** |
+| **Join a game**       | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)       |
+| **Your current game** | Return to the game you're waiting in or still playing                |
+| **Play vs computer**  | Play a computer character at the level you choose (see below)        |
 
 ## Inviting a friend
 
@@ -36,6 +36,13 @@ one out (and moves a game you're playing there).
 > [!WARNING]
 > If you leave the waiting page for more than **1 minute**, the game is cancelled. Leaving with
 > the Back button or a menu link asks you first.
+
+## One game at a time
+
+You can have **one game** at a time: one waiting for an opponent, or one being played, against a
+person or the computer. While you have one, **Create game**, joining another game and starting a
+game against the computer say so. Finish your game (or cancel it while nobody has joined), then
+start the next one. **Your current game** in the lobby takes you back to it.
 
 ## Public and private games
 

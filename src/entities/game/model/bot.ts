@@ -6,7 +6,6 @@
  * Every level, range and label comes from the server: nothing about levels is written in the app.
  */
 import { z } from 'zod';
-import { ApiError } from '../../../shared/api/ApiError.ts';
 import { timeControlSchema, type TimeControl, visibilitySchema } from './game.ts';
 
 export const botLevelSchema = z.object({
@@ -92,16 +91,3 @@ export const botGameRequestSchema = z.union([
   }),
 ]);
 export type BotGameRequest = z.infer<typeof botGameRequestSchema>;
-
-/** 409 BOT_GAME_LIMIT's details: the bot game you're already playing. */
-const botGameLimitDetailsSchema = z.object({ gameId: z.string() });
-
-/**
- * The bot game you're already playing, from a refused start (409 BOT_GAME_LIMIT), for
- * "Continue that game". Undefined for any other error, or details that don't match.
- */
-export function botGameInProgress(error: unknown): string | undefined {
-  if (!(error instanceof ApiError) || error.code !== 'BOT_GAME_LIMIT') return undefined;
-  const details = botGameLimitDetailsSchema.safeParse(error.details);
-  return details.success ? details.data.gameId : undefined;
-}

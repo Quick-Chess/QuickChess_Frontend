@@ -25,7 +25,8 @@ const TEXTS: Record<ErrorContext, Record<string, string>> = {
     // Games against the computer (#58). BOT_BUSY adds the wait when the server gives one.
     BOT_BUSY: 'The computer is busy with other games. Try again in a moment.',
     BOT_UNAVAILABLE: "Games against the computer aren't available right now.",
-    BOT_GAME_LIMIT: "You're already playing the computer. Finish that game first.",
+    // One game per player (backend #175); toUserMessage picks the sentence by details.status.
+    GAME_IN_PROGRESS: 'You already have a game. Finish it first.',
   },
   action: {
     NOT_YOUR_TURN: "It's your opponent's turn.",
@@ -79,6 +80,12 @@ export function toUserMessage(error: unknown, options: ToUserMessageOptions = {}
   if (preferFieldError && error instanceof ApiError) {
     const firstField = Object.values(error.fieldErrors)[0];
     if (firstField) return firstField;
+  }
+  if (error instanceof ApiError && error.code === 'GAME_IN_PROGRESS' && context === 'request') {
+    const status = (error.details as { status?: unknown } | undefined)?.status;
+    if (status === 'waiting')
+      return 'You already have a game waiting for an opponent. Cancel it first.';
+    if (status === 'active') return "You're already playing a game. Finish it first.";
   }
   if (error instanceof ApiError && error.code === 'BOT_BUSY' && error.retryAfterSeconds) {
     return `The computer is busy with other games. Try again in ${error.retryAfterSeconds} s.`;

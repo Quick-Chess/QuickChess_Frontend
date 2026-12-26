@@ -120,9 +120,9 @@ describe('the session as a query (#49)', () => {
         who = (body as { username: 'alice' | 'bob' }).username;
         return { status: 200, body: { user: users[who] } };
       }
-      if (path === '/me/games') {
+      if (path === '/me/game') {
         return who
-          ? { status: 200, body: [opponent(who)] }
+          ? { status: 200, body: opponent(who) }
           : { status: 401, body: { error: { code: 'INVALID_TOKEN', message: 'Log in' } } };
       }
       return undefined;
@@ -135,7 +135,7 @@ describe('the session as a query (#49)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (String(url).endsWith('/me/games') && who === 'bob') await bobAnswered;
+        if (String(url).endsWith('/me/game') && who === 'bob') await bobAnswered;
         return fetchBefore(url, init);
       }),
     );

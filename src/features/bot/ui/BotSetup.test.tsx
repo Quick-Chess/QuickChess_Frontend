@@ -38,13 +38,13 @@ const TEN_MINUTES = { initialMs: 600_000, incrementMs: 0 };
 /** alice is logged in, bot games are on; `extra` answers the requests a test is about. */
 function backend(
   extra: (request: SentRequest) => FakeResponse | undefined = () => undefined,
-  options: { catalog?: unknown; currentGames?: unknown[] } = {},
+  options: { catalog?: unknown; currentGame?: unknown } = {},
 ) {
   return fakeBackend((request) => {
     const answer = extra(request);
     if (answer) return answer;
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
-    if (request.path === '/me/games') return { status: 200, body: options.currentGames ?? [] };
+    if (request.path === '/me/game') return { status: 200, body: options.currentGame ?? null };
     if (request.path === '/bots') return { status: 200, body: options.catalog ?? CATALOG };
     if (request.method === 'POST' && request.path === '/games/bot') {
       return { status: 201, body: STARTED };
@@ -94,21 +94,31 @@ describe('the lobby card', () => {
     expect(screen.queryByRole('heading', { name: 'Play vs computer' })).not.toBeInTheDocument();
   });
 
-  it('a bot game in progress → Continue opens it', async () => {
+  const yourGame = (overrides: object = {}) => ({
+    gameId: 'Bot23456',
+    status: 'active',
+    yourColor: 'white',
+    opponent: { name: 'Stockfish · Level 5' },
+    movesPlayed: 6,
+    bot: BOT,
+    takebacks: 0,
+    createdAt: '2026-12-23T10:00:00.000Z',
+    ...overrides,
+  });
+
+  it('your game is against a person → no Continue here; the lobby shows that game', async () => {
     backend(undefined, {
-      currentGames: [
-        {
-          gameId: 'Bot23456',
-          status: 'active',
-          yourColor: 'white',
-          opponent: { name: 'Stockfish · Level 5' },
-          movesPlayed: 6,
-          bot: BOT,
-          takebacks: 0,
-          createdAt: '2026-12-23T10:00:00.000Z',
-        },
-      ],
+      currentGame: yourGame({ gameId: 'Ppl23456', bot: null, opponent: { name: 'bob' } }),
     });
+    renderApp('/lobby');
+
+    const card = (await screen.findByRole('heading', { name: 'Play vs computer' })).parentElement!;
+    expect(await within(card).findByRole('link', { name: 'Choose a level' })).toBeInTheDocument();
+    expect(within(card).queryByRole('link', { name: 'Continue' })).not.toBeInTheDocument();
+  });
+
+  it('a bot game in progress → Continue opens it', async () => {
+    backend(undefined, { currentGame: yourGame() });
     renderApp('/lobby');
 
     const card = (await screen.findByRole('heading', { name: 'Play vs computer' })).parentElement!;
@@ -333,21 +343,47 @@ describe('a refused start', () => {
     expect(starts(requests)).toHaveLength(2);
   });
 
-  it('BOT_GAME_LIMIT: "Continue that game" opens the game in progress', async () => {
-    backend((r) =>
-      r.path === '/games/bot'
-        ? { status: 409, body: errorBody('BOT_GAME_LIMIT', 'x', { gameId: 'Bot23456' }) }
+  it.each([
+    ['active', "You're already playing a game. Finish it first."],
+    ['waiting', 'You already have a game waiting for an opponent. Cancel it first.'],
+  ])(
+    'GAME_IN_PROGRESS (%s, backend #175): what to do, and "Go to your game"',
+    async (status, text) => {
+      backend((r) =>
+        r.path === '/games/bot'
+          ? {
+              status: 409,
+              body: errorBody('GAME_IN_PROGRESS', 'x', { gameId: 'Your2345', status }),
+            }
+          : undefined,
+      );
+      const user = userEvent.setup();
+      renderApp('/play/computer');
+
+      await user.click(await screen.findByRole('button', { name: 'Start game' }));
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Go to your game' })).toHaveAttribute(
+        'href',
+        '/game/Your2345',
+      );
+    },
+  );
+
+  it('TOO_MANY_LIVE_GAMES (a full server): its message, no countdown; Start works again', async () => {
+    const requests = backend((r) =>
+      r.path === '/games/bot' && starts(requests).length === 1
+        ? { status: 503, body: errorBody('TOO_MANY_LIVE_GAMES', 'Too many live games right now.') }
         : undefined,
     );
     const user = userEvent.setup();
     renderApp('/play/computer');
 
     await user.click(await screen.findByRole('button', { name: 'Start game' }));
-    expect(await screen.findByText(/already playing the computer/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Continue that game' })).toHaveAttribute(
-      'href',
-      '/game/Bot23456',
-    );
+    expect(await screen.findByText('Too many live games right now.')).toBeInTheDocument();
+    expect(screen.queryByText(/Try again in \d+ s/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start game' }));
+
+    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
   });
 
   it('BOT_UNAVAILABLE: a message; the catalogue is asked again and the setup closes', async () => {

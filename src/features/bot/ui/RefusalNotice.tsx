@@ -20,7 +20,7 @@ export function RefusalNotice(props: { refusal: Refusal | undefined; busySeconds
         {refusal.message}{' '}
         {refusal.gameId && (
           <Link to={`/game/${refusal.gameId}`} className="text-accent-strong underline">
-            Continue that game
+            Go to your game
           </Link>
         )}
       </Alert>

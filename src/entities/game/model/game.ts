@@ -205,7 +205,7 @@ export const gameAccessSchema = z.union([
 ]);
 export type GameAccess = z.infer<typeof gameAccessSchema>;
 
-/** GET /me/games: your games waiting for an opponent or in progress, newest first. */
+/** GET /me/game: your game waiting for an opponent or in progress (one at most, backend #175). */
 export const gameSummarySchema = z
   .object({
     gameId: z.string(),

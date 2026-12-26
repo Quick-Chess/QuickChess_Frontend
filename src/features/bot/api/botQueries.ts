@@ -5,9 +5,9 @@
  * - **The catalogue** (`useBotCatalog`) is kept for 5 minutes, as long as the server lets it be
  *   cached (Cache-Control max-age=300 while bot games are on).
  * - **Your bot game in progress** (`useActiveBotGame`) comes from the lobby's "your current
- *   games" query (same key and settings), so the lobby asks once for both.
+ *   game" query (same key and settings), so the lobby asks once for both.
  * - **Starting a game** (`useCreateBotGame`) is a mutation: on success the lobby's "your current
- *   games" is out of date, so it is invalidated. Every game is 10+0 for now (botsApi).
+ *   game" is out of date, so it is invalidated. Every game is 10+0 for now (botsApi).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -37,13 +37,16 @@ export function useCreateBotGame() {
   });
 }
 
-/** Your bot game being played now, if any (one at a time, #62): its id for "Continue". */
+/**
+ * Your game, if it's against the computer and being played: its id for "Continue". One game per
+ * player (backend #175): a game against a person is the lobby's "Your current game" instead.
+ */
 export function useActiveBotGame(): string | undefined {
-  const { data: games } = useQuery({
+  const { data: game } = useQuery({
     queryKey: gameKeys.current(),
-    queryFn: () => gamesApi.currentGames(),
+    queryFn: () => gamesApi.currentGame(),
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  return games?.find((game) => game.bot !== null && game.status === 'active')?.gameId;
+  return game?.bot && game.status === 'active' ? game.gameId : undefined;
 }
