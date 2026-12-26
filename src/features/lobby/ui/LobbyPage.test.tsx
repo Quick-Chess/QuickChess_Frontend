@@ -1,7 +1,7 @@
 /**
  * F2: the lobby — create a game, join one by ID or link, your recent games.
  */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -221,7 +221,7 @@ describe('your current games', () => {
     },
   );
 
-  it('creating while you have a game (409 GAME_IN_PROGRESS) → what to do', async () => {
+  it('creating while you have a game in progress (409 GAME_IN_PROGRESS) → the popup: Go back to it', async () => {
     backend((request) =>
       request.method === 'POST' && request.path === '/games'
         ? {
@@ -231,13 +231,13 @@ describe('your current games', () => {
         : undefined,
     );
     const user = userEvent.setup();
-    renderApp('/lobby');
+    const { router } = renderApp('/lobby');
 
     await user.click(await screen.findByRole('button', { name: 'Create game' }));
 
-    expect(
-      await screen.findByText("You're already playing a game. Finish it first."),
-    ).toBeInTheDocument();
+    const dialog = await screen.findByRole('alertdialog', { name: 'You have a game in progress' });
+    await user.click(within(dialog).getByRole('button', { name: 'Go back to it' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/game/Play2345'));
   });
 
   it('no Past games link or record in the lobby (both live on Past games, in the header)', async () => {

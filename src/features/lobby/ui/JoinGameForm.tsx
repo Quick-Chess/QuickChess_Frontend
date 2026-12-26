@@ -5,7 +5,14 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { extractGameId, gamesApi, joinedGameState } from '../../../entities/game/index.ts';
+import {
+  extractGameId,
+  gameInProgress,
+  type GameInProgress,
+  GameInProgressDialog,
+  gamesApi,
+  joinedGameState,
+} from '../../../entities/game/index.ts';
 import { signOutReasonOf, type SignOutReason } from '../../auth/index.ts';
 import { isSessionRejected } from '../../../shared/api/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
@@ -17,6 +24,8 @@ export function JoinGameForm(props: { onAuthFailed(reason?: SignOutReason): void
   const [input, setInput] = useState('');
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string>();
+  // You already have a game (409 GAME_IN_PROGRESS, backend #175): the popup leads to it (#163).
+  const [yourGame, setYourGame] = useState<GameInProgress>();
 
   async function onJoin(event: FormEvent) {
     event.preventDefault();
@@ -36,6 +45,7 @@ export function JoinGameForm(props: { onAuthFailed(reason?: SignOutReason): void
       setJoining(false);
       // A rejected session (expired login): log in again. RequireSession shows the login screen.
       if (isSessionRejected(caught)) onAuthFailed(signOutReasonOf(caught));
+      else if (gameInProgress(caught)) setYourGame(gameInProgress(caught));
       else setError(toUserMessage(caught));
     }
   }
@@ -53,6 +63,7 @@ export function JoinGameForm(props: { onAuthFailed(reason?: SignOutReason): void
         className="font-mono"
       />
       <Alert tone="error">{error}</Alert>
+      <GameInProgressDialog game={yourGame} onClose={() => setYourGame(undefined)} />
       <Button type="submit" variant="primary" fullWidth busy={joining}>
         {joining ? 'Joining…' : 'Join game'}
       </Button>

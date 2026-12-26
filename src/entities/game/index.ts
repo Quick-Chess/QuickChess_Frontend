@@ -46,3 +46,4 @@ export { BOT_AVATAR_KEYS, hasBotAvatar } from './ui/botAvatarArt.tsx';
 export { AssistedBadge } from './ui/AssistedBadge.tsx';
 export { botLabel, botResultHeadline, botShortName, botStrength } from './lib/botText.ts';
 export { VisibilityBadge, VisibilityChoice, WatchingCount } from './ui/Visibility.tsx';
+export { GameInProgressDialog } from './ui/GameInProgressDialog.tsx';

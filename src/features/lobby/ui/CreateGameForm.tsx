@@ -6,10 +6,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  gamesApi,
-  VisibilityChoice,
   type ColorChoice,
+  gameInProgress,
+  type GameInProgress,
+  GameInProgressDialog,
+  gamesApi,
   type Visibility,
+  VisibilityChoice,
 } from '../../../entities/game/index.ts';
 import { signOutReasonOf, type SignOutReason } from '../../auth/index.ts';
 import { isSessionRejected } from '../../../shared/api/index.ts';
@@ -33,6 +36,8 @@ export function CreateGameForm(props: {
   const [visibility, setVisibility] = useState<Visibility>('private');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
+  // You already have a game (409 GAME_IN_PROGRESS, backend #175): the popup leads to it (#163).
+  const [yourGame, setYourGame] = useState<GameInProgress>();
 
   async function onCreate() {
     setCreating(true);
@@ -43,6 +48,7 @@ export function CreateGameForm(props: {
     } catch (caught) {
       setCreating(false);
       if (isSessionRejected(caught)) onAuthFailed(signOutReasonOf(caught));
+      else if (gameInProgress(caught)) setYourGame(gameInProgress(caught));
       else setError(toUserMessage(caught));
     }
   }
@@ -68,6 +74,7 @@ export function CreateGameForm(props: {
       </fieldset>
       <VisibilityChoice value={visibility} onChange={setVisibility} />
       <Alert tone="error">{error}</Alert>
+      <GameInProgressDialog game={yourGame} onClose={() => setYourGame(undefined)} />
       <Button variant="primary" fullWidth busy={creating} onClick={() => void onCreate()}>
         {creating ? 'Creating…' : 'Create game'}
       </Button>

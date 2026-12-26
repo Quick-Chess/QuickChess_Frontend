@@ -50,7 +50,8 @@ import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
  *   limited    too many messages or connections
  *   outdated   this app version is too old for the server (backend #100)
  */
-export type FinalStatus = 'ended' | 'not-found' | 'private' | 'full' | 'limited' | 'outdated';
+export type FinalStatus =
+  'ended' | 'not-found' | 'private' | 'full' | 'playing-elsewhere' | 'limited' | 'outdated';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | FinalStatus;
 
@@ -61,6 +62,7 @@ const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
   [CLOSE_CODES.TOO_MANY_REQUESTS]: 'limited',
   [CLOSE_CODES.UPGRADE_REQUIRED]: 'outdated',
   [CLOSE_CODES.SPECTATORS_FULL]: 'full',
+  [CLOSE_CODES.PLAYING_ANOTHER_GAME]: 'playing-elsewhere',
 };
 
 const FINAL: ReadonlySet<ConnectionStatus> = new Set(

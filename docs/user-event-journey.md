@@ -58,8 +58,11 @@ it exists only in Past games.
 | 1.5 | No answer / proxy error | Session = unreachable                                                  | "Cannot reach the server. Check your connection and try again." + **Try again** (repeats 1.1) |
 
 **Branches:** the address was a game link (`/game/<id>`) and the user is not logged in → after
-login or sign-up they go **straight to that game** (Stage 4). Any other remembered page
-(Past games, a replay) is ignored: login always lands in the Lobby.
+login or sign-up they go **straight to that game** (Stage 4). Otherwise, after login FE asks
+`GET /me/game`: a game of yours, waiting or being played, opens instead of the Lobby (#163), so
+a player who signs in on a second device is back in their game before the away rules run out. Any
+other remembered page (Past games, a replay) is ignored; with no game (or if that call fails) login
+lands in the Lobby.
 
 ## Stage 2 — Sign up or log in
 
@@ -92,8 +95,11 @@ sequenceDiagram
 
 On entering the lobby FE calls `GET /me/game` to show **Your current game** (your game waiting or in
 progress, one at most since backend #175; if this call fails the section is simply hidden).
-Creating or joining while you have a game: `409 GAME_IN_PROGRESS`, shown by its status ("You're
-already playing a game" / "You already have a game waiting").
+Creating or joining while you have a game: `409 GAME_IN_PROGRESS` → a popup by its status
+(waiting: **Switch to it**; being played: **Go back to it**; **Not now** closes it; #163). It only
+leads to your game: ending that game is done on its own page. A shared game link opened while you
+have a game gets the same popup (`GET /games/:id` → 409, backend #207), and so does a page
+watching a game when the server closes it with `4431` (you started or joined a game elsewhere).
 
 ### 3a. Create a game (Alice)
 
