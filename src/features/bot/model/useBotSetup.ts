@@ -4,7 +4,7 @@
  * remembered only when a game starts.
  */
 import { useState } from 'react';
-import type { BotCatalog } from '../../../entities/game/index.ts';
+import type { BotCatalog, Visibility } from '../../../entities/game/index.ts';
 import { loadBotSettings, saveBotSettings, toRequest, type BotSettings } from './settings.ts';
 import { useStartBotGame } from './useStartBotGame.ts';
 
@@ -27,7 +27,10 @@ export function useBotSetup(catalog: BotCatalog) {
     settings,
     setSettings,
     lastLevel,
-    start: () =>
-      starter.start(toRequest(settings, catalog.characters), () => saveBotSettings(settings)),
+    /** Start the game; `visibility` (backend #201) is chosen on the form each time. */
+    start: (visibility?: Visibility) =>
+      starter.start(toRequest(settings, catalog.characters, visibility), () =>
+        saveBotSettings(settings),
+      ),
   };
 }

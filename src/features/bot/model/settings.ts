@@ -12,6 +12,7 @@ import type {
   BotGameRequest,
   BotView,
   Color,
+  Visibility,
 } from '../../../entities/game/index.ts';
 
 export const BOT_SETTINGS_KEY = 'quickchess.botSettings';
@@ -125,11 +126,17 @@ export function saveBotSettings(settings: BotSettings, storage = safeStorage()):
 export function toRequest(
   settings: BotSettings,
   characters: LevelCharacter[] = [],
+  /** Public or private (backend #201); not one of the remembered settings. */
+  visibility: Visibility = 'private',
 ): BotGameRequest {
   const { strength, color } = settings;
-  if (strength.kind === 'custom') return { elo: strength.elo, thinkMs: strength.thinkMs, color };
+  if (strength.kind === 'custom') {
+    return { elo: strength.elo, thinkMs: strength.thinkMs, color, visibility };
+  }
   const character = characterOfLevel(characters, strength.level);
-  return character ? { characterId: character.id, color } : { level: strength.level, color };
+  return character
+    ? { characterId: character.id, color, visibility }
+    : { level: strength.level, color, visibility };
 }
 
 /** What toRequest needs of a character: its id and level. */

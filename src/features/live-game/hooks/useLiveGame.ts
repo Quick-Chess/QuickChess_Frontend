@@ -31,8 +31,7 @@ import {
   type PromotionPiece,
 } from '../../../entities/game/index.ts';
 import { feedback } from '../../../shared/lib/feedback.ts';
-import type { SignOutReason } from '../../auth/index.ts';
-import { isFinalStatus, useGameSocket, type GameSnapshot } from '../socket/useGameSocket.ts';
+import { isFinalStatus, type PlayerSocket } from '../socket/useGameSocket.ts';
 import { useGameSounds } from './useGameSounds.ts';
 import { useOneShotActions } from './useOneShotActions.ts';
 
@@ -60,8 +59,11 @@ export const BOT_AWAY_LIMIT_MS = 5 * 60_000;
 
 export interface LiveGameOptions {
   gameId: string;
-  initial: GameSnapshot;
-  onAuthFailed(reason?: SignOutReason): void;
+  /**
+   * The game's connection, opened by the page (GameSession.tsx): the same one a spectator
+   * watched on, if they took the seat (backend #201).
+   */
+  socket: PlayerSocket;
   /**
    * The connection says the game isn't live, or isn't yours (4404 for both,
    * Quick-Chess/QuickChess_Backend#188): the page takes over. `whileAway`: the connection had
@@ -102,7 +104,7 @@ function describeBackFromAway(
 }
 
 export function useLiveGame(options: LiveGameOptions) {
-  const socket = useOneShotActions(useGameSocket(options));
+  const socket = useOneShotActions(options.socket);
   const { game, yourColor, receivedAt } = socket.snapshot;
   const opponentColor: Color = yourColor === 'white' ? 'black' : 'white';
   // A game against the computer (#60): the computer plays `bot.color`, you the other side.

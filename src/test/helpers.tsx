@@ -180,6 +180,8 @@ export function sampleGame(overrides: Partial<GameView> = {}): GameView {
     createdAt: '2026-01-01T00:00:00.000Z',
     startedAt: '2026-01-01T00:00:00.000Z',
     endedAt: null,
+    visibility: 'private',
+    spectators: 0,
     ...overrides,
   };
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { useGameSocket } from '../socket/useGameSocket.ts';
+import type { PlayerSocket } from '../socket/useGameSocket.ts';
 
 /** The requests whose button is disabled from the click until the server's reply. */
 type OneShotAction = 'offerDraw' | 'takeback';
@@ -11,11 +11,11 @@ type OneShotAction = 'offerDraw' | 'takeback';
  * sends two requests and the second is refused (e.g. "You have already offered a draw").
  * The server still checks; this only keeps the page from asking twice.
  */
-export type Socket = ReturnType<typeof useGameSocket> & {
+export type Socket = PlayerSocket & {
   waitingFor: Record<OneShotAction, boolean>;
 };
 
-export function useOneShotActions(socket: ReturnType<typeof useGameSocket>): Socket {
+export function useOneShotActions(socket: PlayerSocket): Socket {
   // performance.now() of each button's last click.
   const [clickedAt, setClickedAt] = useState<Partial<Record<OneShotAction, number>>>({});
   const lastReplyAt = Math.max(socket.snapshot.receivedAt, socket.error?.at ?? -Infinity);

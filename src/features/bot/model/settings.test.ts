@@ -114,10 +114,11 @@ describe('toRequest and defaultCustom', () => {
     expect(toRequest({ strength: { kind: 'level', level: 5 }, color: 'black' })).toEqual({
       level: 5,
       color: 'black',
+      visibility: 'private',
     });
     expect(
       toRequest({ strength: { kind: 'custom', elo: 2000, thinkMs: 500 }, color: 'random' }),
-    ).toEqual({ elo: 2000, thinkMs: 500, color: 'random' });
+    ).toEqual({ elo: 2000, thinkMs: 500, color: 'random', visibility: 'private' });
   });
 
   it('the sliders start in the middle of the Elo range (on a step), at the default think time', () => {
@@ -161,16 +162,17 @@ describe('toRequest with characters (#127)', () => {
   it("a level with a character is sent as the character's id", () => {
     expect(
       toRequest({ strength: { kind: 'level', level: 1 }, color: 'white' }, characters),
-    ).toEqual({ characterId: 'pip', color: 'white' });
+    ).toEqual({ characterId: 'pip', color: 'white', visibility: 'private' });
   });
 
   it('a level without one (an older server) is sent as the level', () => {
     expect(
       toRequest({ strength: { kind: 'level', level: 5 }, color: 'black' }, characters),
-    ).toEqual({ level: 5, color: 'black' });
+    ).toEqual({ level: 5, color: 'black', visibility: 'private' });
     expect(toRequest({ strength: { kind: 'level', level: 1 }, color: 'black' })).toEqual({
       level: 1,
       color: 'black',
+      visibility: 'private',
     });
   });
 
@@ -180,6 +182,7 @@ describe('toRequest with characters (#127)', () => {
       elo: 1800,
       thinkMs: 500,
       color: 'random',
+      visibility: 'private',
     });
   });
 });

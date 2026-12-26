@@ -2,10 +2,13 @@
  * The connection to one game, without React (GitHub issue #51): useGameSocket.ts turns its events
  * into React state.
  *
- * One connection = your seat in one game (backend issue #86), at /ws/games/<gameId>. The browser
- * sends the session cookie with the connection request; nothing needs to be sent to start:
- *
+ * One connection per game (backend issue #86), at /ws/games/<gameId>, as a player or, in a public
+ * game, as a spectator (backend #201: `yourColor: null`). The browser sends the session cookie
+ * with the connection request; nothing needs to be sent to start:
  *   connect → 'authenticated' → 'game_state' now and on every change → 'opponent_presence'
+ *   (players only) and 'spectators' (the count, when it changes)
+ * A spectator who takes the empty seat stays on this connection: the next 'game_state' has their
+ * colour.
  *
  * The rules:
  * - **Every message is checked** with zod (entities/game/model/socket.ts); one that doesn't match
@@ -17,12 +20,14 @@
  *   - 4409 (the session ended: signed out, ended by an admin, account suspended):
  *     `authFailed`, never again; there is nothing to renew. "Signed in on another device" (one
  *     device per account, backend #163) keeps that reason for the login screen;
- *   - final codes (FINAL_STATUSES: 4000, 4404, 4429, 4426): that status, never again;
+ *   - final codes (FINAL_STATUSES: 4000, 4403, 4404, 4429, 4426, 4430): that status, never
+ *     again;
  *   - anything else: reconnect.
  * - **Hidden page during an active game** (another tab or app; on phones the app in the
  *   background, GitHub issue #74): the connection is closed on purpose, so the server's 1-minute
  *   away rule starts and the opponent sees it; shown again → reconnect at once. Not while waiting
- *   (you may need another app to share the link) or after the game (the connection has closed).
+ *   (you may need another app to share the link), after the game (the connection has closed), or
+ *   for a spectator (no away rule): `isActive` says when it applies.
  */
 import {
   CLOSE_CODES,
@@ -39,27 +44,32 @@ import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
 /**
  * Why the connection ended for good (no more retries):
  *   ended      the game left server memory (it ended: the result came first; or it was removed)
- *   not-found  no such game (e.g. the server restarted and live games were lost), or not yours
- *              (the server says the same for both, Quick-Chess/QuickChess_Backend#188)
+ *   not-found  no such game (e.g. the server restarted and live games were lost)
+ *   private    someone else's private game: nobody may watch it (backend #201)
+ *   full       a public game with as many spectators as it takes (backend #201)
  *   limited    too many messages or connections
  *   outdated   this app version is too old for the server (backend #100)
  */
-export type FinalStatus = 'ended' | 'not-found' | 'limited' | 'outdated';
+export type FinalStatus = 'ended' | 'not-found' | 'private' | 'full' | 'limited' | 'outdated';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | FinalStatus;
 
 const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
   [CLOSE_CODES.GAME_ENDED]: 'ended',
+  [CLOSE_CODES.GAME_PRIVATE]: 'private',
   [CLOSE_CODES.GAME_NOT_FOUND]: 'not-found',
   [CLOSE_CODES.TOO_MANY_REQUESTS]: 'limited',
   [CLOSE_CODES.UPGRADE_REQUIRED]: 'outdated',
+  [CLOSE_CODES.SPECTATORS_FULL]: 'full',
 };
+
+const FINAL: ReadonlySet<ConnectionStatus> = new Set(
+  Object.values(FINAL_STATUSES).filter((status) => status !== undefined),
+);
 
 /** True once the connection has ended for good: nothing can be sent to this game any more. */
 export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
-  return (
-    status === 'ended' || status === 'not-found' || status === 'limited' || status === 'outdated'
-  );
+  return FINAL.has(status);
 }
 
 /** Why the session is gone: undefined (log in again) or another device took over. */
@@ -78,8 +88,10 @@ export interface HintEvent {
 export interface GameSocketEvents {
   /** The connection's state changed. */
   status: ConnectionStatus;
-  /** The game's full state (on connect and on every change). */
-  state: { game: GameView; yourColor: Color };
+  /** The game's full state (on connect and on every change); `yourColor` null: watching. */
+  state: { game: GameView; yourColor: Color | null };
+  /** How many watch the game (backend #201), between states. */
+  spectators: number;
   /** Whether the opponent has the game open; undefined: unknown (this side is disconnected). */
   presence: boolean | undefined;
   /** The server refused an action (illegal move, not your turn, …); details: e.g. retryable. */
@@ -121,6 +133,7 @@ export class GameSocketClient {
     status: new Set(),
     state: new Set(),
     presence: new Set(),
+    spectators: new Set(),
     error: new Set(),
     hint: new Set(),
     authFailed: new Set(),
@@ -225,6 +238,9 @@ export class GameSocketClient {
         break;
       case 'opponent_presence':
         this.#emit('presence', message.connected);
+        break;
+      case 'spectators':
+        this.#emit('spectators', message.count);
         break;
       case 'error':
         this.#emit('error', {

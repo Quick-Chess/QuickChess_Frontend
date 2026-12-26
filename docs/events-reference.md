@@ -54,13 +54,14 @@ Every action is on the connection's game, so none carries a game id.
 
 ### Server → browser
 
-| Message                                             | When                                                                                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `{ type: 'authenticated', player }`                 | right after connecting, once the session and your seat in the game were checked                                           |
-| `{ type: 'game_state', game, yourColor }`           | right after `authenticated`, and every time the game changes (join, move, offer, presence, end)                           |
-| `{ type: 'hint', from, to, promotion?, hintsLeft }` | your hint (bot games), to the tab that asked, after the `game_state` that counts it; shown while the position is the same |
-| `{ type: 'opponent_presence', connected }`          | right after connecting, and when the opponent's first tab opens / last tab closes                                         |
-| `{ type: 'error', code, message }`                  | your message was refused (only you receive it; the connection stays open)                                                 |
+| Message                                             | When                                                                                                                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ type: 'authenticated', player }`                 | right after connecting, once the session and your seat in the game were checked                                                                                                       |
+| `{ type: 'game_state', game, role, yourColor }`     | right after `authenticated`, and every time the game changes (join, move, offer, presence, end). `role` `spectator` and `yourColor: null` while watching a public game (backend #201) |
+| `{ type: 'spectators', count }`                     | how many watch the game (backend #201), when it changes; at most every 2 s                                                                                                            |
+| `{ type: 'hint', from, to, promotion?, hintsLeft }` | your hint (bot games), to the tab that asked, after the `game_state` that counts it; shown while the position is the same                                                             |
+| `{ type: 'opponent_presence', connected }`          | players only: right after connecting, and when the opponent's first tab opens / last tab closes                                                                                       |
+| `{ type: 'error', code, message }`                  | your message was refused (only you receive it; the connection stays open)                                                                                                             |
 
 ### Close codes
 
@@ -68,9 +69,11 @@ Every action is on the connection's game, so none carries a game id.
 | ------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `4000` | the game left server memory (it ended: right after the final `game_state`; or it was removed) | no reconnect; keep the result (**View board** → `/past-games/<id>`, **Back to lobby**), or "This game was closed"                                           |
 | `4401` | no session, or token invalid                                                                  | log out → Log in screen                                                                                                                                     |
-| `4404` | no such game (e.g. the server restarted), or not yours (backend #188)                         | no reconnect; its Past games page: the replay if saved, otherwise "Game not found. Try refreshing the page."                                                |
+| `4403` | someone else's private game (backend #201)                                                    | no reconnect; "This game is private." with **Go to the lobby**                                                                                              |
+| `4404` | no such game (e.g. the server restarted)                                                      | no reconnect; its Past games page: the replay if saved, otherwise "Game not found. Try refreshing the page."                                                |
 | `4409` | the session ended (signed out, signed in elsewhere, ended by an admin, suspended)             | Log in screen at once, no reconnect ("Signed in on another device" → says so)                                                                               |
 | `4429` | too many messages or connections                                                              | no reconnect; board and game buttons locked; "Too many actions or open tabs. Wait a moment and reload the page." (during a game, plus the 1-minute warning) |
+| `4430` | a public game with as many spectators as it takes (backend #201)                              | no reconnect; "This game has as many spectators as it can take. Try again later."                                                                           |
 | `1001` | server shutting down                                                                          | reconnect with backoff                                                                                                                                      |
 | `1000` | the page closed it (page hidden in a game)                                                    | reconnect when the page is visible again                                                                                                                    |
 | other  | network problem                                                                               | reconnect after 1, 2, 4, 8, 10, 10… s                                                                                                                       |

@@ -1,4 +1,4 @@
-import { type Color, type GameResult, type GameView } from '../model/game.ts';
+import { type Color, type GameResult, type GameView, type TimeControl } from '../model/game.ts';
 /** Sentences shown to the player about the game's state and result. */
 
 const colorName = (color: Color) => (color === 'white' ? 'White' : 'Black');
@@ -7,9 +7,9 @@ const colorName = (color: Color) => (color === 'white' ? 'White' : 'Black');
  * Why the game ended, in one short plain sentence: "White didn't make a move.", "You
  * resigned.", "Checkmate.". It never says who won: the headline ("You won" / "You lost" /
  * "Draw") or the Win/Loss badge already does. The player who caused the ending is "You" or
- * their color.
+ * their color; for a spectator (`yourColor` null, backend #201) always the color.
  */
-export function resultReason(result: GameResult | null, yourColor: Color): string {
+export function resultReason(result: GameResult | null, yourColor: Color | null): string {
   if (!result) return '';
   const loser: Color | null =
     result.winner === null ? null : result.winner === 'white' ? 'black' : 'white';
@@ -72,4 +72,30 @@ export function resultHeadline(result: GameResult, yourColor: Color): string {
   if (result.reason === 'aborted') return 'Game aborted';
   if (result.winner === null) return 'Draw';
   return result.winner === yourColor ? 'You won' : 'You lost';
+}
+
+/**
+ * The line above the board for a spectator (backend #201): whose move it is, or the result,
+ * by colour. Never "you".
+ */
+export function spectatorStatusText(game: GameView): string {
+  if (game.status === 'waiting') return 'Waiting for an opponent.';
+  if (game.status === 'finished' && game.result) {
+    return `${spectatorHeadline(game.result)}. ${resultReason(game.result, null)}`;
+  }
+  const check = isCheck(game) ? ' Check!' : '';
+  return `${colorName(game.turn)} to move.${check}`;
+}
+
+/** "White won", "Black won", "Draw", "Game aborted". */
+export function spectatorHeadline(result: GameResult): string {
+  if (result.reason === 'aborted') return 'Game aborted';
+  if (result.winner === null) return 'Draw';
+  return `${colorName(result.winner)} won`;
+}
+
+/** "10 min", "3 min + 2 s". */
+export function timeControlText({ initialMs, incrementMs }: TimeControl): string {
+  const minutes = `${Math.round(initialMs / 60_000)} min`;
+  return incrementMs > 0 ? `${minutes} + ${incrementMs / 1000} s` : minutes;
 }

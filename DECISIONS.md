@@ -1670,3 +1670,36 @@ TOKEN_EXPIRED`, `renewSession()` and its `navigator.locks` lock are gone; any 40
   (reconnect, then 4404).
 - **Tests:** the `4403` cases are removed; the 4404 tests already cover the page someone else's
   game now gets.
+
+## Step F67 — Public games, part 1: Public/Private at creation, join or watch, the spectator view (GitHub issue #181)
+
+Quick-Chess/QuickChess_Backend#201 (epic #203) lets anyone signed in watch a public game live.
+
+- **Visibility at creation only:** a Private / Public choice in the lobby's New game and in the
+  bot setup, Private every time (never remembered, so nobody makes a game public by habit). "Play
+  again" keeps the finished game's visibility. A badge says which a game is.
+- **The game page reads before it joins** (`GET /games/:id`), because the answer now depends on
+  your role: a preview of a waiting game, a spectator view, or 403. A waiting **private** game is
+  still joined at once (the link was shared to invite you). _Kept for older servers:_ any 404 from
+  the read falls back to the join, which decides (an older server answers 404 for anyone else's
+  game, and tests that answer only the join keep working).
+- **One connection, above both views:** `GameSession` owns `useGameSocket` and shows `LiveGame` or
+  `SpectatorGame` by the snapshot's `yourColor`. A spectator who joins keeps the connection: the
+  server switches it and the next state has their colour (no reconnect, as backend #201 decided).
+  _Not taken:_ a spectator mode threaded through `useLiveGame` (every rule there is about your
+  colour) or reconnecting after the join (a gap in updates).
+- **A separate read-only view** for spectators: no game actions, no analysis link, nothing sent;
+  away players from `disconnectMsLeft` (spectators get no presence messages); White at the bottom
+  with Flip board; the result by colour ("Black won. White resigned.").
+- **Spectators keep their connection on a hidden page:** the hidden-page close starts the
+  server's away rule, which applies to players only.
+- **The count:** `spectators` in every state plus the `spectators` message; "N watching" for
+  players and spectators, nothing at 0; never names.
+- **New final codes:** `4403` (private) and `4430` (too many spectators), with their messages, no
+  reconnect.
+- **Not here:** "View replay" for spectators (the public replay page is part 2, #182), and a
+  player in a game opening another game's link (backend #175: the popup is #163).
+- **Tests:** `Spectator.test.tsx` (every row of the page's table, the spectator view, the seat
+  switch on one connection, both races, 4403 / 4430, the hidden page, the players' count and
+  badge), the lobby's and bot setup's choice, the status texts, the socket's new messages and
+  codes. Breaking the hidden-page rule, the seat switch or 4430 each made tests fail.

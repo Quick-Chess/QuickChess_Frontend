@@ -1,7 +1,12 @@
 /**
  * The live connection to one game, as React state: a GameSocketClient (GameSocketClient.ts, where
  * the connection's rules live: reconnects, close codes, the hidden-page rule, message checks)
- * whose events become `status`, `snapshot`, `opponentConnected`, `error` and `lostAt`.
+ * whose events become `status`, `snapshot`, `opponentConnected`, `spectators`, `error` and
+ * `lostAt`.
+ *
+ * The same connection serves a player and a spectator of a public game (backend #201): the
+ * snapshot's `yourColor` is null while watching, and becomes a colour when the spectator takes
+ * the empty seat (no reconnect). `asPlayerSocket` narrows it for the player's view.
  *
  * Each browser tab opens its OWN connection. The Android app connects exactly like the website:
  * its page runs on https://chess.quadtekk.in, the API's site, so the WebView sends the cookie too
@@ -23,9 +28,15 @@ export { isFinalStatus, type ConnectionStatus, type FinalStatus } from './GameSo
 
 export interface GameSnapshot {
   game: GameView;
-  yourColor: Color;
+  /** Your side; null while watching (a spectator of a public game, backend #201). */
+  yourColor: Color | null;
   /** performance.now() when this state arrived; clocks count down from here. */
   receivedAt: number;
+}
+
+/** A player's snapshot: always a colour. */
+export interface PlayerSnapshot extends GameSnapshot {
+  yourColor: Color;
 }
 
 export interface SocketError {
@@ -45,9 +56,15 @@ export interface SocketHint extends HintEvent {
 
 export interface GameSocket {
   status: ConnectionStatus;
-  snapshot: GameSnapshot;
+  /**
+   * The latest state. Undefined only when the page opened without one (watching a waiting game
+   * from its preview) and the server hasn't sent it yet.
+   */
+  snapshot?: GameSnapshot;
   /** Undefined until the server says; then whether the opponent has the game open. */
   opponentConnected?: boolean;
+  /** How many watch the game now (backend #201): from the latest state or count message. */
+  spectators: number;
   /** The last action the server refused (illegal move, not your turn, …). */
   error?: SocketError;
   /**
@@ -68,17 +85,30 @@ export interface GameSocket {
   requestHint(): void;
 }
 
+/** The socket of a player (`yourColor` set), for the player's view; undefined while watching. */
+export type PlayerSocket = Omit<GameSocket, 'snapshot'> & { snapshot: PlayerSnapshot };
+
+export function asPlayerSocket(socket: GameSocket): PlayerSocket | undefined {
+  const { snapshot } = socket;
+  if (!snapshot || snapshot.yourColor === null) return undefined;
+  return { ...socket, snapshot: { ...snapshot, yourColor: snapshot.yourColor } };
+}
+
 export function useGameSocket(options: {
   gameId: string;
-  /** The state from the HTTP join, shown until the first message arrives. */
-  initial: GameSnapshot;
+  /**
+   * The state from the HTTP join or read, shown until the first message arrives. None when
+   * watching a waiting game from its preview: the server's first state is waited for.
+   */
+  initial?: GameSnapshot;
   /** The session is gone: log in again. `reason` says when another device took over. */
   onAuthFailed(reason?: SignOutReason): void;
 }): GameSocket {
   const { gameId, onAuthFailed } = options;
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
-  const [snapshot, setSnapshot] = useState<GameSnapshot>(options.initial);
+  const [snapshot, setSnapshot] = useState<GameSnapshot | undefined>(options.initial);
   const [opponentConnected, setOpponentConnected] = useState<boolean>();
+  const [spectators, setSpectators] = useState(options.initial?.game.spectators ?? 0);
   const [error, setError] = useState<SocketError>();
   const [lostAt, setLostAt] = useState<number>();
   const [hint, setHint] = useState<SocketHint>();
@@ -90,10 +120,13 @@ export function useGameSocket(options: {
     onAuthFailedRef.current = onAuthFailed;
   });
 
-  // Whether the game is being played (the hidden-page rule applies only then).
-  const activeRef = useRef(options.initial.game.status === 'active');
+  // Whether you play a game being played: the hidden-page rule applies only then (a spectator
+  // has no away rule to start).
+  const isPlaying = (s: GameSnapshot | undefined) =>
+    s?.game.status === 'active' && s.yourColor !== null;
+  const activeRef = useRef(isPlaying(options.initial));
   useEffect(() => {
-    activeRef.current = snapshot.game.status === 'active';
+    activeRef.current = isPlaying(snapshot);
   });
 
   useEffect(() => {
@@ -109,10 +142,12 @@ export function useGameSocket(options: {
       // The first drop of this outage: the server's away countdown runs from about then.
       if (next === 'reconnecting') setLostAt((before) => before ?? performance.now());
     });
-    client.on('state', ({ game, yourColor }) =>
-      setSnapshot({ game, yourColor, receivedAt: performance.now() }),
-    );
+    client.on('state', ({ game, yourColor }) => {
+      setSnapshot({ game, yourColor, receivedAt: performance.now() });
+      setSpectators(game.spectators);
+    });
     client.on('presence', setOpponentConnected);
+    client.on('spectators', setSpectators);
     client.on('error', (refused) => setError({ ...refused, at: performance.now() }));
     client.on('hint', (answer) => setHint({ ...answer, at: performance.now() }));
     client.on('authFailed', (reason) => onAuthFailedRef.current(reason));
@@ -145,6 +180,7 @@ export function useGameSocket(options: {
     status,
     snapshot,
     opponentConnected,
+    spectators,
     error,
     lostAt,
     hint,

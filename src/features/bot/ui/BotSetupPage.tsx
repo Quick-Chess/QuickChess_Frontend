@@ -9,12 +9,15 @@
  *   Advanced      a disclosure: an exact Elo and a think time instead of a level
  *   Start         → POST /games/bot → /game/<id>
  */
+import { useState } from 'react';
 import { Link } from 'react-router';
 import {
   BOT_TIME_CONTROL,
   type BotCatalog,
   type BotLevel,
   type ColorChoice,
+  type Visibility,
+  VisibilityChoice,
 } from '../../../entities/game/index.ts';
 import { Alert, Button, Card, PageHeader, cx } from '../../../shared/ui/index.ts';
 import { useBotCatalog } from '../api/botQueries.ts';
@@ -56,13 +59,15 @@ function BotSetupForm({ catalog }: { catalog: BotCatalog }) {
   const { settings, setSettings, fieldErrors, refusal } = setup;
   const custom = settings.strength.kind === 'custom';
   const update = (change: Partial<BotSettings>) => setSettings({ ...settings, ...change });
+  // Public or private (backend #201): private unless chosen, never remembered.
+  const [visibility, setVisibility] = useState<Visibility>('private');
 
   return (
     <Card
       as="form"
       onSubmit={(event) => {
         event.preventDefault();
-        setup.start();
+        setup.start(visibility);
       }}
     >
       {catalog.characters.length > 0 ? (
@@ -104,6 +109,8 @@ function BotSetupForm({ catalog }: { catalog: BotCatalog }) {
         onChange={(color) => update({ color })}
         error={fieldErrors.color}
       />
+
+      <VisibilityChoice value={visibility} onChange={setVisibility} />
 
       <p className="text-sm">
         <span className="font-semibold">Time control:</span> {minutes(BOT_TIME_CONTROL.initialMs)}{' '}
