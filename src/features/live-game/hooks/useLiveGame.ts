@@ -63,11 +63,11 @@ export interface LiveGameOptions {
   initial: GameSnapshot;
   onAuthFailed(reason?: SignOutReason): void;
   /**
-   * The connection says the game isn't live (4404) or isn't yours (4403): the page takes over.
-   * `whileAway`: the connection had dropped and never came back before that (the game most
-   * likely ended while you were away, #131).
+   * The connection says the game isn't live, or isn't yours (4404 for both,
+   * Quick-Chess/QuickChess_Backend#188): the page takes over. `whileAway`: the connection had
+   * dropped and never came back before that (the game most likely ended while you were away, #131).
    */
-  onGone(reason: 'not-found' | 'forbidden', whileAway: boolean): void;
+  onGone(whileAway: boolean): void;
 }
 
 /** Being away from the game (useLiveGame): see backFromAway there. */
@@ -111,7 +111,7 @@ export function useLiveGame(options: LiveGameOptions) {
   const { status, lostAt } = socket;
   const { onGone } = options;
   useEffect(() => {
-    if (status === 'not-found' || status === 'forbidden') onGone(status, lostAt !== undefined);
+    if (status === 'not-found') onGone(lostAt !== undefined);
   }, [status, onGone, lostAt]);
   // The game left server memory (4000) before anyone joined (e.g. the 4-hour cleanup). After a
   // finished game the result stays on screen instead (with "View board" and "Back to lobby").

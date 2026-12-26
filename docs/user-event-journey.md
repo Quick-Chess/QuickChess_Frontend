@@ -142,8 +142,7 @@ sequenceDiagram
 | WebSocket refused by origin          | HTTP 403 on connect                                                                                                                                   | Reconnecting… (retries)                                                                                                 |
 | WS closes `4401`                     | Session rejected                                                                                                                                      | Logged out → Log in                                                                                                     |
 | WS closes `4409`                     | The session ended (signed out, signed in elsewhere, ended by an admin, suspended): no reconnect                                                       | The Log in screen ("You signed in on another device" when that is the reason)                                           |
-| WS closes `4403`                     | Not a player in this game (no reconnect)                                                                                                              | "You're not a player in this game." + lobby link                                                                        |
-| WS closes `4404`                     | Game not live: finished, or e.g. a server restart (no reconnect)                                                                                      | Its **Past games** page (`GET /me/past-games/<id>`, asked once); not there → "Game not found. Try refreshing the page." |
+| WS closes `4404`                     | Game not live: finished, or e.g. a server restart; or not yours (backend #188) (no reconnect)                                                         | Its **Past games** page (`GET /me/past-games/<id>`, asked once); not there → "Game not found. Try refreshing the page." |
 | WS closes `4000`                     | The game left server memory, after its last `game_state` (no reconnect)                                                                               | Finished → the result panel stays (**View board**, **Back to lobby**); waiting → "This game was closed."                |
 | WS closes `4429`                     | Too many messages or connections (no reconnect)                                                                                                       | "Too many actions or open tabs. Wait a moment and reload the page." Board and game buttons locked                       |
 | Presence sync on entering            | Waiting game: creator-away timer cancelled. Active game: that player's disconnect timer cancelled; opponent gets `opponent_presence {connected:true}` | Green dot by the opponent's name                                                                                        |
@@ -212,8 +211,7 @@ only):
 | Check                                                   | Failure code                      | What the player sees                              |
 | ------------------------------------------------------- | --------------------------------- | ------------------------------------------------- |
 | A deadline already passed (clock, etc.)                 | game ends first, then `GAME_OVER` | Result panel                                      |
-| Game exists                                             | `GAME_NOT_FOUND`                  | "This game is no longer live."                    |
-| You play in it                                          | `NOT_A_PLAYER`                    | Server message                                    |
+| Game exists, and you play in it (backend #188)          | `GAME_NOT_FOUND`                  | "This game is no longer live."                    |
 | Game has started / not finished                         | `GAME_NOT_ACTIVE` / `GAME_OVER`   | "…waiting for an opponent." / "The game is over." |
 | It is your turn                                         | `NOT_YOUR_TURN`                   | "It's your opponent's turn."                      |
 | The move is legal (and has a promotion piece if needed) | `ILLEGAL_MOVE`                    | e.g. "e2-e5 is not a legal move"                  |
@@ -379,12 +377,12 @@ Past games under **Computer**.
 
 A compact list of everything that can change a game, and where it comes from.
 
-| Source                   | Events                                                                                                                  |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Player via HTTP          | sign up, log in, refresh, log out, create game, join game, cancel waiting game, lists and replay                        |
-| Player via WebSocket     | connect to `/ws/games/<id>`, `move`, `resign`, `offer_draw`, `accept_draw`, `decline_draw`, `takeback` (bot games)      |
-| Browser lifecycle        | page hidden/visible, tab closed, reload, network lost, retry/backoff, session ended (4409)                              |
-| Server timers (per game) | creator away (60 s), first move (60 s), disconnect (60 s per player), clock reaches zero                                |
-| Server timers (global)   | waiting-game cleanup (every 4 h), heartbeat ping (10 s)                                                                 |
-| Server lifecycle         | startup (DB check), graceful shutdown (close sockets 1001, wait for game saves), crash                                  |
-| Server → browser         | `authenticated`, `game_state`, `opponent_presence`, `error`, close codes 4000 / 4401 / 4403 / 4404 / 4409 / 4429 / 1001 |
+| Source                   | Events                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Player via HTTP          | sign up, log in, refresh, log out, create game, join game, cancel waiting game, lists and replay                   |
+| Player via WebSocket     | connect to `/ws/games/<id>`, `move`, `resign`, `offer_draw`, `accept_draw`, `decline_draw`, `takeback` (bot games) |
+| Browser lifecycle        | page hidden/visible, tab closed, reload, network lost, retry/backoff, session ended (4409)                         |
+| Server timers (per game) | creator away (60 s), first move (60 s), disconnect (60 s per player), clock reaches zero                           |
+| Server timers (global)   | waiting-game cleanup (every 4 h), heartbeat ping (10 s)                                                            |
+| Server lifecycle         | startup (DB check), graceful shutdown (close sockets 1001, wait for game saves), crash                             |
+| Server → browser         | `authenticated`, `game_state`, `opponent_presence`, `error`, close codes 4000 / 4401 / 4404 / 4409 / 4429 / 1001   |

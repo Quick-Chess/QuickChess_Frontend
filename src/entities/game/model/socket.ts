@@ -68,9 +68,11 @@ export const CLOSE_CODES = {
   GAME_ENDED: 4000,
   /** No session cookie, or it is unknown or expired. */
   AUTH_FAILED: 4401,
-  /** The game exists, but you don't play in it. Don't reconnect. */
-  NOT_A_PLAYER: 4403,
-  /** No such game in server memory (never existed, or removed). Don't reconnect. */
+  /**
+   * No such game in server memory (never existed, or removed), or you don't play in it: the
+   * same code, so an id tells nobody else that a live game exists
+   * (Quick-Chess/QuickChess_Backend#188). Don't reconnect.
+   */
   GAME_NOT_FOUND: 4404,
   /**
    * The session ended (signed out, signed in on another device, ended by an admin, account

@@ -844,7 +844,7 @@ describe('connection', () => {
 });
 
 // Backend #86: close codes after which the page never connects to this game again.
-describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
+describe('the connection ends for good: 4000, 4404, 4429', () => {
   const finished = () =>
     sampleGame({
       status: 'finished',
@@ -918,16 +918,6 @@ describe('the connection ends for good: 4000, 4404, 4403, 4429', () => {
 
     expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
     expect(asked).toBe(1);
-    expect(socketsToFirstGameLater()).toBe(1);
-  });
-
-  it('4403 → "not a player", with a link to the lobby; no reconnect', async () => {
-    const socket = await openGame();
-
-    act(() => socket.drop(4403, 'Not a player in this game'));
-
-    expect(await screen.findByText("You're not a player in this game.")).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to the lobby' })).toHaveAttribute('href', '/lobby');
     expect(socketsToFirstGameLater()).toBe(1);
   });
 

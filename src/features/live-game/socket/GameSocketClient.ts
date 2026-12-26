@@ -17,7 +17,7 @@
  *   - 4409 (the session ended: signed out, ended by an admin, account suspended):
  *     `authFailed`, never again; there is nothing to renew. "Signed in on another device" (one
  *     device per account, backend #163) keeps that reason for the login screen;
- *   - final codes (FINAL_STATUSES: 4000, 4404, 4403, 4429, 4426): that status, never again;
+ *   - final codes (FINAL_STATUSES: 4000, 4404, 4429, 4426): that status, never again;
  *   - anything else: reconnect.
  * - **Hidden page during an active game** (another tab or app; on phones the app in the
  *   background, GitHub issue #74): the connection is closed on purpose, so the server's 1-minute
@@ -39,19 +39,18 @@ import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
 /**
  * Why the connection ended for good (no more retries):
  *   ended      the game left server memory (it ended: the result came first; or it was removed)
- *   not-found  no such game (e.g. the server restarted and live games were lost)
- *   forbidden  you don't play in this game
+ *   not-found  no such game (e.g. the server restarted and live games were lost), or not yours
+ *              (the server says the same for both, Quick-Chess/QuickChess_Backend#188)
  *   limited    too many messages or connections
  *   outdated   this app version is too old for the server (backend #100)
  */
-export type FinalStatus = 'ended' | 'not-found' | 'forbidden' | 'limited' | 'outdated';
+export type FinalStatus = 'ended' | 'not-found' | 'limited' | 'outdated';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | FinalStatus;
 
 const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
   [CLOSE_CODES.GAME_ENDED]: 'ended',
   [CLOSE_CODES.GAME_NOT_FOUND]: 'not-found',
-  [CLOSE_CODES.NOT_A_PLAYER]: 'forbidden',
   [CLOSE_CODES.TOO_MANY_REQUESTS]: 'limited',
   [CLOSE_CODES.UPGRADE_REQUIRED]: 'outdated',
 };
@@ -59,11 +58,7 @@ const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
 /** True once the connection has ended for good: nothing can be sent to this game any more. */
 export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
   return (
-    status === 'ended' ||
-    status === 'not-found' ||
-    status === 'forbidden' ||
-    status === 'limited' ||
-    status === 'outdated'
+    status === 'ended' || status === 'not-found' || status === 'limited' || status === 'outdated'
   );
 }
 

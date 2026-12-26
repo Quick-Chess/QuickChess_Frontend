@@ -1653,3 +1653,20 @@ TOKEN_EXPIRED`, `renewSession()` and its `navigator.locks` lock are gone; any 40
 - **The engine stays in the bundle** (about 1.2 MB of the ~3.5 MB compressed live update, unchanged since #129): analysis works offline, and there is one download path.
 - **No new native build, so no minimum-version bump:** everything ships as a live update.
 - **Not done here:** the device runs (the maintainer's manual test plan, docs/dev/android.md).
+
+## Step F66 — No more "not a player" page: 4404 for someone else's game (GitHub issue #179)
+
+- **Why:** since Quick-Chess/QuickChess_Backend#188 the server answers a signed-in player who isn't
+  in a game exactly as for a game that doesn't exist: `404 GAME_NOT_FOUND` over HTTP, close `4404`
+  on the game WebSocket, so an id tells nobody else that a live game exists. `4403` and
+  `NOT_A_PLAYER` are never sent any more.
+- **Removed:** `CLOSE_CODES.NOT_A_PLAYER`, the `forbidden` connection status, the "You're not a
+  player in this game." page and its lobby link (it was the link's only use). Someone else's game
+  now takes the 4404 path: its Past games page, which says "Game not found" for a game that isn't
+  yours.
+- **`onGone(whileAway)`**: the reason it took could only be "not found" any more, so it is gone,
+  and the page passes `showNotLive` itself. _Not taken:_ keeping the one-value parameter.
+- **No code for older servers:** production runs #188, and a `4403` would now be an unknown code
+  (reconnect, then 4404).
+- **Tests:** the `4403` cases are removed; the 4404 tests already cover the page someone else's
+  game now gets.
