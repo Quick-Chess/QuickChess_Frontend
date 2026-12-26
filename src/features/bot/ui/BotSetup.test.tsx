@@ -38,13 +38,13 @@ const TEN_MINUTES = { initialMs: 600_000, incrementMs: 0 };
 /** alice is logged in, bot games are on; `extra` answers the requests a test is about. */
 function backend(
   extra: (request: SentRequest) => FakeResponse | undefined = () => undefined,
-  options: { catalog?: unknown; currentGames?: unknown[] } = {},
+  options: { catalog?: unknown; currentGame?: unknown } = {},
 ) {
   return fakeBackend((request) => {
     const answer = extra(request);
     if (answer) return answer;
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
-    if (request.path === '/me/games') return { status: 200, body: options.currentGames ?? [] };
+    if (request.path === '/me/game') return { status: 200, body: options.currentGame ?? null };
     if (request.path === '/bots') return { status: 200, body: options.catalog ?? CATALOG };
     if (request.method === 'POST' && request.path === '/games/bot') {
       return { status: 201, body: STARTED };
@@ -96,18 +96,16 @@ describe('the lobby card', () => {
 
   it('a bot game in progress → Continue opens it', async () => {
     backend(undefined, {
-      currentGames: [
-        {
-          gameId: 'Bot23456',
-          status: 'active',
-          yourColor: 'white',
-          opponent: { name: 'Stockfish · Level 5' },
-          movesPlayed: 6,
-          bot: BOT,
-          takebacks: 0,
-          createdAt: '2026-12-23T10:00:00.000Z',
-        },
-      ],
+      currentGame: {
+        gameId: 'Bot23456',
+        status: 'active',
+        yourColor: 'white',
+        opponent: { name: 'Stockfish · Level 5' },
+        movesPlayed: 6,
+        bot: BOT,
+        takebacks: 0,
+        createdAt: '2026-12-23T10:00:00.000Z',
+      },
     });
     renderApp('/lobby');
 
@@ -117,6 +115,30 @@ describe('the lobby card', () => {
       '/game/Bot23456',
     );
     expect(within(card).queryByRole('link', { name: 'Choose a level' })).not.toBeInTheDocument();
+  });
+
+  it('a game against a person → no Continue: a new game is offered (Start is then refused)', async () => {
+    const requests = backend(undefined, {
+      currentGame: {
+        gameId: 'Abc23456',
+        status: 'active',
+        yourColor: 'white',
+        opponent: { name: 'bob' },
+        movesPlayed: 6,
+        bot: null,
+        takebacks: 0,
+        createdAt: '2026-12-23T10:00:00.000Z',
+      },
+    });
+    renderApp('/lobby');
+
+    const card = (await screen.findByRole('heading', { name: 'Play vs computer' })).parentElement!;
+    expect(await within(card).findByRole('link', { name: 'Choose a level' })).toBeInTheDocument();
+    // Your game has been read (not just "not yet"), and it still offers a new game.
+    await vi.waitFor(() => expect(requests.some((r) => r.path === '/me/game')).toBe(true));
+    await act(async () => {});
+    expect(within(card).queryByRole('link', { name: 'Continue' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Choose a level' })).toBeInTheDocument();
   });
 });
 
@@ -333,20 +355,23 @@ describe('a refused start', () => {
     expect(starts(requests)).toHaveLength(2);
   });
 
-  it('BOT_GAME_LIMIT: "Continue that game" opens the game in progress', async () => {
+  it.each([
+    ['a game against the computer being played', 'Bot23456', 'active'],
+    ['a game waiting for an opponent', 'Abc23456', 'waiting'],
+  ])('GAME_IN_PROGRESS (%s): "Go to your game" opens it', async (_case, gameId, status) => {
     backend((r) =>
       r.path === '/games/bot'
-        ? { status: 409, body: errorBody('BOT_GAME_LIMIT', 'x', { gameId: 'Bot23456' }) }
+        ? { status: 409, body: errorBody('GAME_IN_PROGRESS', 'x', { gameId, status }) }
         : undefined,
     );
     const user = userEvent.setup();
     renderApp('/play/computer');
 
     await user.click(await screen.findByRole('button', { name: 'Start game' }));
-    expect(await screen.findByText(/already playing the computer/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Continue that game' })).toHaveAttribute(
+    expect(await screen.findByText(/You already have a game\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to your game' })).toHaveAttribute(
       'href',
-      '/game/Bot23456',
+      `/game/${gameId}`,
     );
   });
 

@@ -63,7 +63,7 @@ export function cardClassName(className?: string): string {
   return cx('rounded-card border border-line bg-sunken/40', className);
 }
 
-/** A list of rows in a bordered box (current games, past games), one line between rows. */
+/** A list of rows in a bordered box (past games), one line between rows. */
 export function listClassName(className?: string): string {
   return cx('divide-y divide-line overflow-hidden rounded-card border border-line', className);
 }

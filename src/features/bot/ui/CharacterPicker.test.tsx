@@ -62,7 +62,7 @@ const TEN_MINUTES = { initialMs: 600_000, incrementMs: 0 };
 function backend(catalog: unknown = CATALOG) {
   return fakeBackend((request) => {
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
-    if (request.path === '/me/games') return { status: 200, body: [] };
+    if (request.path === '/me/game') return { status: 200, body: null };
     if (request.path === '/bots') return { status: 200, body: catalog };
     if (request.method === 'POST' && request.path === '/games/bot') {
       return { status: 201, body: STARTED };

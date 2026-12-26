@@ -3,9 +3,10 @@
  * src/test/helpers.tsx (also used by every screen test, so it must stay valid).
  */
 import { describe, expect, it } from 'vitest';
+import { ApiError } from '../../../shared/api/ApiError.ts';
 import { ALICE, ALICE_USER, BOB, sampleGame } from '../../../test/helpers.tsx';
 import { authResultSchema } from '../../player/model/player.ts';
-import { gameSummarySchema, gameViewSchema, gameWithColorSchema } from './game.ts';
+import { gameInProgress, gameSummarySchema, gameViewSchema, gameWithColorSchema } from './game.ts';
 import { pastGameSchema, pastGamesPageSchema, playerStatsSchema } from './pastGame.ts';
 import { clientMessageSchema, serverMessageSchema } from './socket.ts';
 
@@ -120,5 +121,34 @@ describe('game schemas: invalid samples', () => {
 
   it('AuthResult without a user', () => {
     expect(authResultSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('gameInProgress (409 GAME_IN_PROGRESS: one game per player, backend #175)', () => {
+  const refused = (details: unknown) => new ApiError(409, 'GAME_IN_PROGRESS', 'x', {}, { details });
+
+  it('your game and its status, waiting or being played', () => {
+    expect(gameInProgress(refused({ gameId: 'Abc23456', status: 'waiting' }))).toEqual({
+      gameId: 'Abc23456',
+      status: 'waiting',
+    });
+    expect(gameInProgress(refused({ gameId: 'Bot23456', status: 'active' }))).toEqual({
+      gameId: 'Bot23456',
+      status: 'active',
+    });
+  });
+
+  it('undefined for another error, missing or malformed details, or not an ApiError', () => {
+    expect(
+      gameInProgress(
+        new ApiError(503, 'BOT_BUSY', 'x', {}, { details: { gameId: 'A', status: 'active' } }),
+      ),
+    ).toBeUndefined();
+    expect(gameInProgress(new ApiError(409, 'GAME_IN_PROGRESS', 'x'))).toBeUndefined();
+    expect(gameInProgress(refused({ gameId: 7, status: 'active' }))).toBeUndefined();
+    expect(gameInProgress(refused({ gameId: 'A', status: 'finished' }))).toBeUndefined();
+    expect(
+      gameInProgress({ code: 'GAME_IN_PROGRESS', details: { gameId: 'A', status: 'active' } }),
+    ).toBeUndefined();
   });
 });

@@ -3,9 +3,8 @@
  * game/types.ts), and the rejection of malformed data (#58).
  */
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../../../shared/api/ApiError.ts';
 import { sampleGame } from '../../../test/helpers.tsx';
-import { botCatalogSchema, botGameInProgress, botGameRequestSchema } from './bot.ts';
+import { botCatalogSchema, botGameRequestSchema } from './bot.ts';
 import {
   botViewSchema,
   gameSummarySchema,
@@ -241,24 +240,6 @@ describe('POST /games/bot request', () => {
     expect(botGameRequestSchema.safeParse({ color: 'white' }).success).toBe(false);
     expect(botGameRequestSchema.safeParse({ level: 3 }).success).toBe(false);
     expect(botGameRequestSchema.safeParse({ level: 0, color: 'white' }).success).toBe(false);
-  });
-});
-
-describe('botGameInProgress (409 BOT_GAME_LIMIT → "Continue that game")', () => {
-  it('the game id from the details', () => {
-    const error = new ApiError(409, 'BOT_GAME_LIMIT', 'x', {}, { details: { gameId: 'Bot23456' } });
-    expect(botGameInProgress(error)).toBe('Bot23456');
-  });
-
-  it('undefined for another error, missing or malformed details, or not an ApiError', () => {
-    expect(
-      botGameInProgress(new ApiError(503, 'BOT_BUSY', 'x', {}, { details: { gameId: 'A' } })),
-    ).toBeUndefined();
-    expect(botGameInProgress(new ApiError(409, 'BOT_GAME_LIMIT', 'x'))).toBeUndefined();
-    expect(
-      botGameInProgress(new ApiError(409, 'BOT_GAME_LIMIT', 'x', {}, { details: { gameId: 7 } })),
-    ).toBeUndefined();
-    expect(botGameInProgress({ code: 'BOT_GAME_LIMIT', details: { gameId: 'A' } })).toBeUndefined();
   });
 });
 

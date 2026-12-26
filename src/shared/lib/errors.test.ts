@@ -53,10 +53,15 @@ describe('messageForCode', () => {
 describe('games against the computer (#58)', () => {
   it.each([
     ['BOT_UNAVAILABLE', "Games against the computer aren't available right now."],
-    ['BOT_GAME_LIMIT', "You're already playing the computer. Finish that game first."],
     ['BOT_BUSY', 'The computer is busy with other games. Try again in a moment.'],
   ])('starting one: %s', (code, text) => {
     expect(toUserMessage(new ApiError(503, code, 'server text'))).toBe(text);
+  });
+
+  it("GAME_IN_PROGRESS (one game per player, backend #175): the app's sentence, for any game", () => {
+    expect(toUserMessage(new ApiError(409, 'GAME_IN_PROGRESS', 'server text'))).toBe(
+      'You already have a game. Finish it, or cancel it if nobody has joined yet.',
+    );
   });
 
   it('BOT_BUSY says how long to wait when the server sends Retry-After', () => {

@@ -7,6 +7,7 @@
  * (frontend and backend out of step) and is reported, not shown to the player.
  */
 import { z } from 'zod';
+import { ApiError } from '../../../shared/api/ApiError.ts';
 import { isoDateSchema, playerSchema } from '../../player/model/player.ts';
 
 export const colorSchema = z.enum(['white', 'black']);
@@ -205,7 +206,7 @@ export const gameAccessSchema = z.union([
 ]);
 export type GameAccess = z.infer<typeof gameAccessSchema>;
 
-/** GET /me/games: your games waiting for an opponent or in progress, newest first. */
+/** GET /me/game: your game waiting for an opponent or in progress (or null: none). */
 export const gameSummarySchema = z
   .object({
     gameId: z.string(),
@@ -219,6 +220,24 @@ export const gameSummarySchema = z
   })
   .refine(hasOneRealPlayer, ONE_REAL_PLAYER);
 export type GameSummary = z.infer<typeof gameSummarySchema>;
+
+/** 409 GAME_IN_PROGRESS's details: the game you already have (backend #175). */
+const gameInProgressDetailsSchema = z.object({
+  gameId: z.string(),
+  status: z.enum(['waiting', 'active']),
+});
+export type GameInProgress = z.infer<typeof gameInProgressDetailsSchema>;
+
+/**
+ * The game you already have, from a refused create, join or bot game start (409
+ * GAME_IN_PROGRESS: one game per player), to lead you to it. Undefined for any other error, or
+ * details that don't match.
+ */
+export function gameInProgress(error: unknown): GameInProgress | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'GAME_IN_PROGRESS') return undefined;
+  const details = gameInProgressDetailsSchema.safeParse(error.details);
+  return details.success ? details.data : undefined;
+}
 
 /**
  * Which position a hint is for: moves played and takebacks (the backend's botMoveToken). A

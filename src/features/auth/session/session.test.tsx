@@ -1,10 +1,10 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/ApiError.ts';
 import { reportSessionRejected } from '../../../shared/api/sessionEvents.ts';
-import { ALICE_USER, BOB, fakeBackend, renderApp } from '../../../test/helpers.tsx';
+import { ALICE_USER, fakeBackend, renderApp } from '../../../test/helpers.tsx';
 import { useReturnTo } from './session.ts';
 
 function ReturnToProbe() {
@@ -99,14 +99,19 @@ describe('the session as a query (#49)', () => {
       alice: ALICE_USER,
       bob: { username: 'bob', email: 'bob@example.com', createdAt: ALICE_USER.createdAt },
     };
-    const opponent = (name: string) => ({
+    // Each player's current game (GET /me/game) is against the computer: the lobby's Play vs
+    // computer card links to it ("Continue").
+    const BOT = { color: 'black', name: 'Stockfish · Level 5', level: 5, elo: 1650 } as const;
+    const currentGame = (name: string) => ({
       gameId: name === 'alice' ? 'AbCd2345' : 'BbBb2345',
       status: 'active',
       yourColor: 'white',
-      opponent: { ...BOB, name: name === 'alice' ? 'carol' : 'dave' },
+      opponent: { name: BOT.name },
       movesPlayed: 0,
+      bot: BOT,
       createdAt: '2026-12-01T09:50:00.000Z',
     });
+    const CATALOG = { enabled: true, engine: null, levels: [], custom: null, timeControls: [] };
     fakeBackend(({ method, path, body }) => {
       if (path === '/me')
         return who
@@ -120,9 +125,10 @@ describe('the session as a query (#49)', () => {
         who = (body as { username: 'alice' | 'bob' }).username;
         return { status: 200, body: { user: users[who] } };
       }
-      if (path === '/me/games') {
+      if (path === '/bots') return { status: 200, body: CATALOG };
+      if (path === '/me/game') {
         return who
-          ? { status: 200, body: [opponent(who)] }
+          ? { status: 200, body: currentGame(who) }
           : { status: 401, body: { error: { code: 'INVALID_TOKEN', message: 'Log in' } } };
       }
       return undefined;
@@ -135,24 +141,24 @@ describe('the session as a query (#49)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (String(url).endsWith('/me/games') && who === 'bob') await bobAnswered;
+        if (String(url).endsWith('/me/game') && who === 'bob') await bobAnswered;
         return fetchBefore(url, init);
       }),
     );
     const user = userEvent.setup();
+    const continueLink = () => screen.queryByRole('link', { name: 'Continue' });
     renderApp('/lobby');
-    expect(await screen.findByText(/carol/)).toBeInTheDocument();
+    await waitFor(() => expect(continueLink()).toHaveAttribute('href', '/game/AbCd2345'));
 
     await user.click(screen.getByRole('button', { name: 'Log out' }));
     await user.type(await screen.findByLabelText('Username or email'), 'bob');
     await user.type(screen.getByLabelText('Password'), 'correct horse');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
-    // bob's list is slow to come: alice's (cached) must not stand in for it meanwhile.
+    // bob's game is slow to come: alice's (cached) must not stand in for it meanwhile.
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
-    expect(screen.queryByText(/carol/)).not.toBeInTheDocument();
+    expect(continueLink()).not.toBeInTheDocument();
     await act(async () => answerBob());
-    expect(await screen.findByText(/dave/)).toBeInTheDocument();
-    expect(screen.queryByText(/carol/)).not.toBeInTheDocument();
+    await waitFor(() => expect(continueLink()).toHaveAttribute('href', '/game/BbBb2345'));
   });
 });

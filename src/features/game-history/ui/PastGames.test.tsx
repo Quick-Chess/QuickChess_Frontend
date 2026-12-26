@@ -30,7 +30,7 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined) {
     const answer = extra(request);
     if (answer) return answer;
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
-    if (request.path === '/me/games') return { status: 200, body: [] };
+    if (request.path === '/me/game') return { status: 200, body: null };
     return undefined;
   });
 }

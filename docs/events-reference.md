@@ -13,23 +13,23 @@ All requests send the session cookies automatically. `POST` and `DELETE` must co
 allowed origin (`403 FORBIDDEN_ORIGIN` otherwise). In development the frontend calls them under
 `/api/…` through the Next.js dev server.
 
-| Method + path                                         | Login needed | Used by the frontend when…                                                             | Success                                                 |
-| ----------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `GET /me`                                             | yes          | the app opens (who is logged in?)                                                      | `200 { user }`                                          |
-| `POST /api/auth/sign-up/email`                        | no (sets it) | Sign up `{ username, email, password, name }` (better-auth)                            | `200 { user }` + cookies                                |
-| `POST /api/auth/sign-in/email` or `/sign-in/username` | no (sets it) | Log in (an email address → email, else username)                                       | `200 { user }` + cookies                                |
-| `POST /api/auth/sign-out`                             | yes          | Log out (keepalive)                                                                    | `200`, cookies removed                                  |
-| `POST /games`                                         | yes          | Create game                                                                            | `201 { ...game, yourColor }`                            |
-| `POST /games/:id/join`                                | yes          | Join game, and every opening of a game page                                            | `200 { ...game, yourColor }`                            |
-| `DELETE /games/:id`                                   | creator      | Cancel game and leave (waiting only)                                                   | `204`                                                   |
-| `GET /games/:id`                                      | no           | (not used by the frontend)                                                             | `200 game`                                              |
-| `GET /me/games`                                       | yes          | Lobby: Your current games                                                              | `200 [summary]` (max 10)                                |
-| `GET /me/stats`                                       | yes          | Past games: your record (`?opponent=human\|bot`, two cards)                            | `200 { played, wins, losses, draws }`                   |
-| `GET /me/past-games`                                  | yes          | Past games list (`?result=all\|win\|loss\|draw&opponent=all\|human\|bot&page=`)        | `200 { games, page, pageSize, total, totalPages }`      |
-| `GET /bots`                                           | no           | Lobby card and setup: levels, Advanced ranges, on or off                               | `200 { enabled, engine, levels, custom, timeControls }` |
-| `POST /games/bot`                                     | yes          | Start game, Play again (`{ level, color }` or `{ elo, thinkMs?, color }`, always 10+0) | `201 { ...game, yourColor }` (already active)           |
-| `GET /me/past-games/:id`                              | yes          | Replay; also after a game link gives 404                                               | `200 saved game`                                        |
-| `GET /health`, `/health/ready`                        | no           | (platform health checks)                                                               | `200` / `503` if DB unreachable                         |
+| Method + path                                         | Login needed | Used by the frontend when…                                                                 | Success                                                 |
+| ----------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `GET /me`                                             | yes          | the app opens (who is logged in?)                                                          | `200 { user }`                                          |
+| `POST /api/auth/sign-up/email`                        | no (sets it) | Sign up `{ username, email, password, name }` (better-auth)                                | `200 { user }` + cookies                                |
+| `POST /api/auth/sign-in/email` or `/sign-in/username` | no (sets it) | Log in (an email address → email, else username)                                           | `200 { user }` + cookies                                |
+| `POST /api/auth/sign-out`                             | yes          | Log out (keepalive)                                                                        | `200`, cookies removed                                  |
+| `POST /games`                                         | yes          | Create game                                                                                | `201 { ...game, yourColor }`                            |
+| `POST /games/:id/join`                                | yes          | Join game, and every opening of a game page                                                | `200 { ...game, yourColor }`                            |
+| `DELETE /games/:id`                                   | creator      | Cancel game and leave (waiting only)                                                       | `204`                                                   |
+| `GET /games/:id`                                      | no           | (not used by the frontend)                                                                 | `200 game`                                              |
+| `GET /me/game`                                        | yes          | Lobby: the Play vs computer card's Continue (your game against the computer, being played) | `200 summary` or `200 null` (one game per player)       |
+| `GET /me/stats`                                       | yes          | Past games: your record (`?opponent=human\|bot`, two cards)                                | `200 { played, wins, losses, draws }`                   |
+| `GET /me/past-games`                                  | yes          | Past games list (`?result=all\|win\|loss\|draw&opponent=all\|human\|bot&page=`)            | `200 { games, page, pageSize, total, totalPages }`      |
+| `GET /bots`                                           | no           | Lobby card and setup: levels, Advanced ranges, on or off                                   | `200 { enabled, engine, levels, custom, timeControls }` |
+| `POST /games/bot`                                     | yes          | Start game, Play again (`{ level, color }` or `{ elo, thinkMs?, color }`, always 10+0)     | `201 { ...game, yourColor }` (already active)           |
+| `GET /me/past-games/:id`                              | yes          | Replay; also after a game link gives 404                                                   | `200 saved game`                                        |
+| `GET /health`, `/health/ready`                        | no           | (platform health checks)                                                                   | `200` / `503` if DB unreachable                         |
 
 ## WebSocket messages
 
@@ -80,62 +80,62 @@ Every action is on the connection's game, so none carries a game id.
 
 ## Error codes and what the player sees
 
-| Code                                                                              | HTTP | Where              | Shown to the player                                                                                  |
-| --------------------------------------------------------------------------------- | ---- | ------------------ | ---------------------------------------------------------------------------------------------------- |
-| `VALIDATION_ERROR`                                                                | 400  | forms, queries     | the message next to the field                                                                        |
-| `INVALID_USERNAME_OR_PASSWORD` / `INVALID_EMAIL_OR_PASSWORD`                      | 401  | login              | "Invalid username or password" / "Invalid email or password"                                         |
-| `MISSING_TOKEN` / `INVALID_TOKEN`                                                 | 401  | any protected call | logged out → Log in                                                                                  |
-| `FORBIDDEN_ORIGIN`                                                                | 403  | POST/DELETE        | —                                                                                                    |
-| `USERNAME_IS_ALREADY_TAKEN` (400) / `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` (422) | 4xx  | sign up            | message under the field                                                                              |
-| `GAME_NOT_FOUND`                                                                  | 404  | join, WS           | "No live game with this ID." / "This game is no longer live."                                        |
-| `GAME_FULL`                                                                       | 409  | join               | "This game already has two players."                                                                 |
-| `GAME_NOT_WAITING`                                                                | 409  | cancel             | stays on the page (the opponent just joined)                                                         |
-| `TOO_MANY_LIVE_GAMES`                                                             | 503  | create             | "Too many live games are being played. Wait for some time to start a new game."                      |
-| `GAME_NOT_ACTIVE`                                                                 | —    | WS                 | "The game has not started yet: waiting for an opponent."                                             |
-| `GAME_OVER`                                                                       | —    | WS                 | "The game is over."                                                                                  |
-| `NOT_YOUR_TURN`                                                                   | —    | WS                 | "It's your opponent's turn."                                                                         |
-| `ILLEGAL_MOVE`                                                                    | —    | WS                 | server message, e.g. "e2-e5 is not a legal move"                                                     |
-| `DRAW_TOO_EARLY`                                                                  | —    | WS                 | button disabled before move 1                                                                        |
-| `DRAW_ALREADY_OFFERED`                                                            | —    | WS                 | server message (button disabled while waiting)                                                       |
-| `NO_DRAW_OFFER`                                                                   | —    | WS                 | server message                                                                                       |
-| `INVALID_MESSAGE`, `NOT_AUTHENTICATED`, `INTERNAL_ERROR`                          | —    | WS                 | server message                                                                                       |
-| `BOT_UNAVAILABLE`                                                                 | 503  | start a bot game   | "Games against the computer aren't available right now." (the catalogue is refreshed)                |
-| `BOT_BUSY`                                                                        | 503  | start a bot game   | "The computer is busy with other games. Try again in N s." (from `Retry-After`; Start waits)         |
-| `BOT_GAME_LIMIT`                                                                  | 409  | start a bot game   | "You're already playing the computer." with **Continue that game**                                   |
-| `TAKEBACK_NOT_AVAILABLE`                                                          | —    | WS                 | "There is no move of yours to take back."                                                            |
-| `TAKEBACK_TOO_SOON`                                                               | —    | WS                 | "One takeback per second. Try again."                                                                |
-| `HINT_LIMIT_REACHED`                                                              | —    | WS                 | "You've used all your hints in this game." (next to the button)                                      |
-| `HINT_NOT_AVAILABLE`                                                              | —    | WS                 | server message, next to the button; with `details.retryable`, **Try again** (the hint isn't used up) |
-| `NOT_A_BOT_GAME`                                                                  | —    | WS                 | takeback or hint outside a bot game                                                                  |
-| `NOT_CONNECTED`                                                                   | —    | frontend only      | "Not connected to the server. Reconnecting…"                                                         |
-| `CONNECTION_ENDED`                                                                | —    | frontend only      | after a final close code: "The connection to this game has ended. Reload the page."                  |
-| `NETWORK_ERROR`                                                                   | 0    | frontend only      | "Cannot reach the server. Is it running?"                                                            |
+| Code                                                                              | HTTP | Where                          | Shown to the player                                                                                                                     |
+| --------------------------------------------------------------------------------- | ---- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`                                                                | 400  | forms, queries                 | the message next to the field                                                                                                           |
+| `INVALID_USERNAME_OR_PASSWORD` / `INVALID_EMAIL_OR_PASSWORD`                      | 401  | login                          | "Invalid username or password" / "Invalid email or password"                                                                            |
+| `MISSING_TOKEN` / `INVALID_TOKEN`                                                 | 401  | any protected call             | logged out → Log in                                                                                                                     |
+| `FORBIDDEN_ORIGIN`                                                                | 403  | POST/DELETE                    | —                                                                                                                                       |
+| `USERNAME_IS_ALREADY_TAKEN` (400) / `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` (422) | 4xx  | sign up                        | message under the field                                                                                                                 |
+| `GAME_NOT_FOUND`                                                                  | 404  | join, WS                       | "No live game with this ID." / "This game is no longer live."                                                                           |
+| `GAME_FULL`                                                                       | 409  | join                           | "This game already has two players."                                                                                                    |
+| `GAME_NOT_WAITING`                                                                | 409  | cancel                         | stays on the page (the opponent just joined)                                                                                            |
+| `TOO_MANY_LIVE_GAMES`                                                             | 503  | create, start a bot game       | "Too many live games are being played. Wait for some time to start a new game." (no countdown: no `Retry-After`)                        |
+| `GAME_NOT_ACTIVE`                                                                 | —    | WS                             | "The game has not started yet: waiting for an opponent."                                                                                |
+| `GAME_OVER`                                                                       | —    | WS                             | "The game is over."                                                                                                                     |
+| `NOT_YOUR_TURN`                                                                   | —    | WS                             | "It's your opponent's turn."                                                                                                            |
+| `ILLEGAL_MOVE`                                                                    | —    | WS                             | server message, e.g. "e2-e5 is not a legal move"                                                                                        |
+| `DRAW_TOO_EARLY`                                                                  | —    | WS                             | button disabled before move 1                                                                                                           |
+| `DRAW_ALREADY_OFFERED`                                                            | —    | WS                             | server message (button disabled while waiting)                                                                                          |
+| `NO_DRAW_OFFER`                                                                   | —    | WS                             | server message                                                                                                                          |
+| `INVALID_MESSAGE`, `NOT_AUTHENTICATED`, `INTERNAL_ERROR`                          | —    | WS                             | server message                                                                                                                          |
+| `BOT_UNAVAILABLE`                                                                 | 503  | start a bot game               | "Games against the computer aren't available right now." (the catalogue is refreshed)                                                   |
+| `BOT_BUSY`                                                                        | 503  | start a bot game               | "The computer is busy with other games. Try again in N s." (from `Retry-After`; Start waits)                                            |
+| `GAME_IN_PROGRESS`                                                                | 409  | create, join, start a bot game | "You already have a game. Finish it, or cancel it if nobody has joined yet."; the bot setup adds **Go to your game** (`details.gameId`) |
+| `TAKEBACK_NOT_AVAILABLE`                                                          | —    | WS                             | "There is no move of yours to take back."                                                                                               |
+| `TAKEBACK_TOO_SOON`                                                               | —    | WS                             | "One takeback per second. Try again."                                                                                                   |
+| `HINT_LIMIT_REACHED`                                                              | —    | WS                             | "You've used all your hints in this game." (next to the button)                                                                         |
+| `HINT_NOT_AVAILABLE`                                                              | —    | WS                             | server message, next to the button; with `details.retryable`, **Try again** (the hint isn't used up)                                    |
+| `NOT_A_BOT_GAME`                                                                  | —    | WS                             | takeback or hint outside a bot game                                                                                                     |
+| `NOT_CONNECTED`                                                                   | —    | frontend only                  | "Not connected to the server. Reconnecting…"                                                                                            |
+| `CONNECTION_ENDED`                                                                | —    | frontend only                  | after a final close code: "The connection to this game has ended. Reload the page."                                                     |
+| `NETWORK_ERROR`                                                                   | 0    | frontend only                  | "Cannot reach the server. Is it running?"                                                                                               |
 
 ## Timers and limits
 
-| Name                    | Value                                                   | Set in                               | Effect when it runs out                    |
-| ----------------------- | ------------------------------------------------------- | ------------------------------------ | ------------------------------------------ |
-| Time control            | 10 min, +0 s                                            | backend `DEFAULT_TIME_CONTROL`       | `timeout` (or draw if opponent can't mate) |
-| First move (White)      | 60 s                                                    | backend `FIRST_MOVE_TIMEOUT_MS`      | `no_first_move`, Black wins                |
-| Disconnect              | 60 s                                                    | backend `DISCONNECT_TIMEOUT_MS`      | `disconnected`, that player loses          |
-| Away in a bot game      | 5 min                                                   | backend `BOT_ABANDON_TIMEOUT_MS`     | `disconnected`, you lose                   |
-| First move, bot game    | 60 s                                                    | backend `FIRST_MOVE_TIMEOUT_MS`      | `aborted` (`no_first_move`), not counted   |
-| Bot think time          | per level; custom 0.2 s – `BOT_MAX_MOVETIME_MS` (1.5 s) | backend `engine/strength.ts`, `.env` | capped by the bot's clock                  |
-| Draw re-offer to a bot  | 10 plies after a decline                                | backend `DRAW_REPEAT_PLIES`          | declined at once (Offer draw waits)        |
-| Takebacks               | 1 per second                                            | backend `TAKEBACK_INTERVAL_MS`       | `TAKEBACK_TOO_SOON`                        |
-| Bot games per server    | `MAX_BOT_GAMES` (3)                                     | backend `.env`                       | `503 BOT_BUSY` with `Retry-After`          |
-| Bot games per player    | 1 active                                                | backend `games.service.ts`           | `409 BOT_GAME_LIMIT`                       |
-| Creator away (waiting)  | 60 s                                                    | backend `CREATOR_AWAY_TIMEOUT_MS`    | waiting game removed                       |
-| Waiting game safety net | 4 h (checked every 4 h)                                 | backend `WAITING_GAME_TTL_MS`        | waiting game removed                       |
-| Heartbeat               | ping every 10 s                                         | backend `ws-server.ts`               | silent connection terminated               |
-| Max WebSocket message   | 16 KB                                                   | backend `ws-server.ts`               | connection closed                          |
-| Max JSON body           | 100 kB                                                  | backend `app.ts`                     | `413 PAYLOAD_TOO_LARGE`                    |
-| Live games per server   | `MAX_LIVE_GAMES`                                        | backend `.env`                       | `503 TOO_MANY_LIVE_GAMES` on create        |
-| Session (better-auth)   | 7 days, renewed as it is used                           | backend                              | logged out                                 |
-| Admin login             | 8 h                                                     | backend `tokens.ts`                  | log in again                               |
-| Reconnect backoff       | 1 s doubling to 10 s                                    | frontend `useGameSocket.ts`          | —                                          |
-| Clock redraw            | 100 ms                                                  | frontend `clock.ts`                  | —                                          |
-| Past games page size    | 20                                                      | backend `PAST_GAMES_PAGE_SIZE`       | —                                          |
+| Name                    | Value                                                   | Set in                               | Effect when it runs out                           |
+| ----------------------- | ------------------------------------------------------- | ------------------------------------ | ------------------------------------------------- |
+| Time control            | 10 min, +0 s                                            | backend `DEFAULT_TIME_CONTROL`       | `timeout` (or draw if opponent can't mate)        |
+| First move (White)      | 60 s                                                    | backend `FIRST_MOVE_TIMEOUT_MS`      | `no_first_move`, Black wins                       |
+| Disconnect              | 60 s                                                    | backend `DISCONNECT_TIMEOUT_MS`      | `disconnected`, that player loses                 |
+| Away in a bot game      | 5 min                                                   | backend `BOT_ABANDON_TIMEOUT_MS`     | `disconnected`, you lose                          |
+| First move, bot game    | 60 s                                                    | backend `FIRST_MOVE_TIMEOUT_MS`      | `aborted` (`no_first_move`), not counted          |
+| Bot think time          | per level; custom 0.2 s – `BOT_MAX_MOVETIME_MS` (1.5 s) | backend `engine/strength.ts`, `.env` | capped by the bot's clock                         |
+| Draw re-offer to a bot  | 10 plies after a decline                                | backend `DRAW_REPEAT_PLIES`          | declined at once (Offer draw waits)               |
+| Takebacks               | 1 per second                                            | backend `TAKEBACK_INTERVAL_MS`       | `TAKEBACK_TOO_SOON`                               |
+| Bot games per server    | `MAX_BOT_GAMES` (3)                                     | backend `.env`                       | `503 BOT_BUSY` with `Retry-After`                 |
+| Games per player        | 1, waiting or being played (a person or the computer)   | backend `game-eligibility.ts`        | `409 GAME_IN_PROGRESS`                            |
+| Creator away (waiting)  | 60 s                                                    | backend `CREATOR_AWAY_TIMEOUT_MS`    | waiting game removed                              |
+| Waiting game safety net | 4 h (checked every 4 h)                                 | backend `WAITING_GAME_TTL_MS`        | waiting game removed                              |
+| Heartbeat               | ping every 10 s                                         | backend `ws-server.ts`               | silent connection terminated                      |
+| Max WebSocket message   | 16 KB                                                   | backend `ws-server.ts`               | connection closed                                 |
+| Max JSON body           | 100 kB                                                  | backend `app.ts`                     | `413 PAYLOAD_TOO_LARGE`                           |
+| Live games per server   | `MAX_LIVE_GAMES`                                        | backend `.env`                       | `503 TOO_MANY_LIVE_GAMES` on create and bot start |
+| Session (better-auth)   | 7 days, renewed as it is used                           | backend                              | logged out                                        |
+| Admin login             | 8 h                                                     | backend `tokens.ts`                  | log in again                                      |
+| Reconnect backoff       | 1 s doubling to 10 s                                    | frontend `useGameSocket.ts`          | —                                                 |
+| Clock redraw            | 100 ms                                                  | frontend `clock.ts`                  | —                                                 |
+| Past games page size    | 20                                                      | backend `PAST_GAMES_PAGE_SIZE`       | —                                                 |
 
 ## Server log events (admin dashboard)
 

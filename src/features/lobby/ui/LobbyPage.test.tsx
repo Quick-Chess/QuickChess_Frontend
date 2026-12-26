@@ -1,9 +1,9 @@
 /**
- * F2: the lobby — create a game, join one by ID or link, your recent games.
+ * F2: the lobby — create a game, join one by ID or link; no list of your games (FE #183).
  */
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ALICE_USER,
   BOB,
@@ -27,7 +27,7 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined = () 
     const answer = extra(request);
     if (answer) return answer;
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
-    if (request.path === '/me/games') return { status: 200, body: [] };
+    if (request.path === '/me/game') return { status: 200, body: null };
     if (request.path.endsWith('/join')) {
       return { status: 200, body: { ...sampleGame(), yourColor: 'white' } };
     }
@@ -188,42 +188,28 @@ describe('join a game', () => {
   });
 });
 
-describe('your current games', () => {
-  const summary = (overrides: Partial<GameSummary>): GameSummary => ({
-    gameId: 'AbCd2345',
-    bot: null,
-    takebacks: 0,
-    status: 'active',
-    yourColor: 'white',
-    opponent: BOB,
-    movesPlayed: 0,
-    createdAt: '2026-12-01T09:50:00.000Z',
-    ...overrides,
-  });
-
-  it('one row per game: opponent and state; each opens the game', async () => {
-    backend((request) =>
-      request.path === '/me/games'
-        ? {
-            status: 200,
-            body: [
-              summary({ gameId: 'Wait2345', status: 'waiting', opponent: null }),
-              summary({ gameId: 'Play2345', movesPlayed: 12 }),
-            ],
-          }
-        : undefined,
+describe('no list of your games (FE #183)', () => {
+  it('your game (one per player, backend #175) is not listed: it is reached by its link', async () => {
+    const current: GameSummary = {
+      gameId: 'Play2345',
+      bot: null,
+      takebacks: 0,
+      status: 'active',
+      yourColor: 'white',
+      opponent: BOB,
+      movesPlayed: 12,
+      createdAt: '2026-12-01T09:50:00.000Z',
+    };
+    const requests = backend((request) =>
+      request.path === '/me/game' ? { status: 200, body: current } : undefined,
     );
     renderApp('/lobby');
 
-    const rows = within(await screen.findByRole('list')).getAllByRole('link');
-    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
-      '/game/Wait2345',
-      '/game/Play2345',
-    ]);
-    expect(rows[0]).toHaveTextContent('nobody yet');
-    expect(rows[0]).toHaveTextContent('Waiting for an opponent');
-    expect(rows[1]).toHaveTextContent('vs bob');
-    expect(rows[1]).toHaveTextContent('In progress · 12 moves');
+    expect(await screen.findByRole('button', { name: 'Create game' })).toBeInTheDocument();
+    await vi.waitFor(() => expect(requests.some((r) => r.path === '/me/game')).toBe(true));
+    expect(screen.queryByText(/Your current game/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/vs bob/)).not.toBeInTheDocument();
+    expect(document.querySelector('a[href="/game/Play2345"]')).toBeNull();
   });
 
   it('no Past games link or record in the lobby (both live on Past games, in the header)', async () => {
@@ -238,13 +224,13 @@ describe('your current games', () => {
     expect(requests.some((r) => r.path === '/me/stats')).toBe(false);
   });
 
-  it('no games (or the list fails to load) → no list, the lobby still works', async () => {
+  it('your game fails to load → the lobby still works', async () => {
     backend((request) =>
-      request.path === '/me/games' ? { status: 500, body: errorBody('INTERNAL', 'x') } : undefined,
+      request.path === '/me/game' ? { status: 500, body: errorBody('INTERNAL', 'x') } : undefined,
     );
     renderApp('/lobby');
 
     expect(await screen.findByRole('button', { name: 'Create game' })).toBeInTheDocument();
-    expect(screen.queryByText('Your current games')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Join game' })).toBeInTheDocument();
   });
 });

@@ -90,28 +90,30 @@ sequenceDiagram
 
 ## Stage 3 — Lobby: create or join
 
-On entering the lobby FE calls `GET /me/games` to show **Your current games** (games waiting or in
-progress; if this call fails the section is simply hidden).
+A player has one game at a time, waiting or being played, against a person or the computer
+(backend #175). The lobby doesn't list it: a game is reached by its link (FE #183). `GET /me/game`
+is read only for the **Play vs computer** card (Stage 13).
 
 ### 3a. Create a game (Alice)
 
-| #    | Trigger                                         | Server events                                                                                                                                        | Result                               |
-| ---- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| 3a.1 | Alice picks White/Random/Black, **Create game** | `POST /games {color}`                                                                                                                                | —                                    |
-| 3a.2 | Server at `MAX_LIVE_GAMES`                      | `503 TOO_MANY_LIVE_GAMES`, log `game refused: live game limit reached` (warn)                                                                        | Error under the form                 |
-| 3a.3 | Accepted                                        | GS creates the game: `status = waiting`, random seat if `random`, **creator-away timer = 60 s** starts (until her page connects). Log `game created` | `201` → FE navigates to `/game/<id>` |
+| #    | Trigger                                         | Server events                                                                                                                                        | Result                                                                                      |
+| ---- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 3a.1 | Alice picks White/Random/Black, **Create game** | `POST /games {color}`                                                                                                                                | —                                                                                           |
+| 3a.2 | Alice already has a game                        | `409 GAME_IN_PROGRESS` (`details: { gameId, status }`)                                                                                               | "You already have a game. Finish it, or cancel it if nobody has joined yet." under the form |
+| 3a.3 | Server at `MAX_LIVE_GAMES`                      | `503 TOO_MANY_LIVE_GAMES`, log `game refused: live game limit reached` (warn)                                                                        | Error under the form                                                                        |
+| 3a.4 | Accepted                                        | GS creates the game: `status = waiting`, random seat if `random`, **creator-away timer = 60 s** starts (until her page connects). Log `game created` | `201` → FE navigates to `/game/<id>`                                                        |
 
 ### 3b. Join by ID or link (Bob)
 
-| #    | Trigger                    | Events                                                             | Result                                                  |
-| ---- | -------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------- |
-| 3b.1 | Bob pastes an ID or link   | FE extracts the 8-character ID; none found → message, nothing sent | "Enter an 8-character game ID, or paste the game link." |
-| 3b.2 | **Join game**              | `POST /games/<id>/join` (see Stage 5 for what the server does)     | Success → navigate to `/game/<id>`                      |
-| 3b.3 | Game missing               | `404 GAME_NOT_FOUND`                                               | "No live game with this ID."                            |
-| 3b.4 | Both seats taken by others | `409 GAME_FULL`                                                    | "This game already has two players."                    |
+| #    | Trigger                    | Events                                                                     | Result                                                                       |
+| ---- | -------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 3b.1 | Bob pastes an ID or link   | FE extracts the 8-character ID; none found → message, nothing sent         | "Enter an 8-character game ID, or paste the game link."                      |
+| 3b.2 | **Join game**              | `POST /games/<id>/join` (see Stage 5 for what the server does)             | Success → navigate to `/game/<id>`                                           |
+| 3b.3 | Game missing               | `404 GAME_NOT_FOUND`                                                       | "No live game with this ID."                                                 |
+| 3b.4 | Bob has another game       | `409 GAME_IN_PROGRESS` (checked before 3b.5; his own game's link opens it) | "You already have a game. Finish it, or cancel it if nobody has joined yet." |
+| 3b.5 | Both seats taken by others | `409 GAME_FULL`                                                            | "This game already has two players."                                         |
 
 **Branches from the lobby:** a session rejected at any call (`401`) → logged out → Log in screen.
-Selecting a line in **Your current games** → Stage 4 for that game.
 
 ## Stage 4 — Opening the game page (both players, every time)
 
@@ -372,21 +374,22 @@ Log in screen. The next login lands in the Lobby. Other devices stay logged in.
 A bot game is a normal game whose other seat is the computer (`bot` in every game message). The
 server plays its moves through the same rules and clocks as a person's.
 
-| Step  | Player does                         | Browser → server                  | Server → browser                                           | Player sees                                                                    |
-| ----- | ----------------------------------- | --------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 13.1  | Opens the lobby                     | `GET /bots`, `GET /me/games`      | the catalogue; an active bot game if any                   | **Play vs computer**: Choose a level, or Continue                              |
-| 13.2  | Picks a level and colour, **Start** | `POST /games/bot`                 | `201` game, already active                                 | the game page; settings remembered                                             |
-| 13.3  | (the computer has White)            | —                                 | `game_state` with its first move                           | **Stockfish is thinking…**, then its move                                      |
-| 13.4  | Moves                               | `move`                            | `game_state` (your move), later `game_state` (its reply)   | thinking line until the reply                                                  |
-| 13.5  | **Take back** / Backspace           | `takeback`                        | `game_state` with fewer moves, `takebacks` + 1             | the position before your move; "Takebacks: N"                                  |
-| 13.5a | **Hint** (first time: **Use hint**) | `request_hint`                    | `game_state` (`hintsLeft` − 1, `assisted`), then `hint`    | a blue arrow and "Hint: knight from g1 to f3"; gone on your move or a takeback |
-| 13.6  | **Offer draw**                      | `offer_draw`                      | `game_state`: `drawOffer`, then a draw or the offer gone   | "considering…", then the result or "declined" (wait 5 moves)                   |
-| 13.7  | Leaves the page                     | socket closes                     | the away countdown (5 min) starts                          | on return: a note that the clock kept running                                  |
-| 13.8  | The game ends                       | —                                 | `game_state` finished (or `aborted` with `abortedBecause`) | result panel: **Play again**, **Change settings**, **Review**                  |
-| 13.9  | **Play again**                      | `POST /games/bot` (same settings) | `201` new game                                             | the new game                                                                   |
+| Step  | Player does                         | Browser → server                  | Server → browser                                           | Player sees                                                                                           |
+| ----- | ----------------------------------- | --------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 13.1  | Opens the lobby                     | `GET /bots`, `GET /me/game`       | the catalogue; your game, if any                           | **Play vs computer**: Continue for a game against the computer being played; otherwise Choose a level |
+| 13.2  | Picks a level and colour, **Start** | `POST /games/bot`                 | `201` game, already active                                 | the game page; settings remembered                                                                    |
+| 13.3  | (the computer has White)            | —                                 | `game_state` with its first move                           | **Stockfish is thinking…**, then its move                                                             |
+| 13.4  | Moves                               | `move`                            | `game_state` (your move), later `game_state` (its reply)   | thinking line until the reply                                                                         |
+| 13.5  | **Take back** / Backspace           | `takeback`                        | `game_state` with fewer moves, `takebacks` + 1             | the position before your move; "Takebacks: N"                                                         |
+| 13.5a | **Hint** (first time: **Use hint**) | `request_hint`                    | `game_state` (`hintsLeft` − 1, `assisted`), then `hint`    | a blue arrow and "Hint: knight from g1 to f3"; gone on your move or a takeback                        |
+| 13.6  | **Offer draw**                      | `offer_draw`                      | `game_state`: `drawOffer`, then a draw or the offer gone   | "considering…", then the result or "declined" (wait 5 moves)                                          |
+| 13.7  | Leaves the page                     | socket closes                     | the away countdown (5 min) starts                          | on return: a note that the clock kept running                                                         |
+| 13.8  | The game ends                       | —                                 | `game_state` finished (or `aborted` with `abortedBecause`) | result panel: **Play again**, **Change settings**, **Review**                                         |
+| 13.9  | **Play again**                      | `POST /games/bot` (same settings) | `201` new game                                             | the new game                                                                                          |
 
-Refusals on 13.2 and 13.9: `503 BOT_BUSY` (countdown from `Retry-After`), `409 BOT_GAME_LIMIT`
-(Continue that game), `503 BOT_UNAVAILABLE`. The game is saved like any other and appears in
+Refusals on 13.2 and 13.9: `503 BOT_BUSY` (countdown from `Retry-After`), `409 GAME_IN_PROGRESS`
+(you already have a game, against a person or the computer: **Go to your game**), `503
+TOO_MANY_LIVE_GAMES` (the server is full: the message, no countdown), `503 BOT_UNAVAILABLE`. The game is saved like any other and appears in
 Past games under **Computer**.
 
 ## Event catalogue by source

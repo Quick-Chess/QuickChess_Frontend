@@ -6,7 +6,10 @@
  *   before React re-renders is ignored too.
  * - **Refused starts** (`refusal`):
  *   - `BOT_BUSY` counts down from `Retry-After` (30 s if it's missing); retrying waits for zero;
- *   - `BOT_GAME_LIMIT` keeps the game to continue;
+ *   - `GAME_IN_PROGRESS` (you already have a game, against a person or the computer, waiting or
+ *     being played: one game per player, backend #175) keeps that game, to go to it;
+ *   - `TOO_MANY_LIVE_GAMES` (the server is full) shows the server's message, with no countdown:
+ *     it has no `Retry-After`;
  *   - `BOT_UNAVAILABLE` asks for the catalogue again, so the setup and the lobby card close;
  *   - `VALIDATION_ERROR` goes next to its field (`fieldErrors`);
  *   - `429 RATE_LIMITED`: too many games started.
@@ -17,8 +20,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  botGameInProgress,
   botKeys,
+  gameInProgress,
   joinedGameState,
   type BotGameRequest,
 } from '../../../entities/game/index.ts';
@@ -67,10 +70,10 @@ export function useStartBotGame() {
       const at = Date.now();
       setNow(at); // the countdown starts from now, not from the last tick
       setRefusal({ kind: 'busy', retryAt: at + seconds * 1000 });
-    } else if (code === 'BOT_GAME_LIMIT') {
+    } else if (code === 'GAME_IN_PROGRESS') {
       setRefusal({
         kind: 'in-progress',
-        gameId: botGameInProgress(error),
+        gameId: gameInProgress(error)?.gameId,
         message: toUserMessage(error),
       });
     } else if (code === 'VALIDATION_ERROR' && Object.keys((error as ApiError).fieldErrors).length) {

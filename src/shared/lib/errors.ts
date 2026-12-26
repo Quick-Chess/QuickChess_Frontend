@@ -25,7 +25,8 @@ const TEXTS: Record<ErrorContext, Record<string, string>> = {
     // Games against the computer (#58). BOT_BUSY adds the wait when the server gives one.
     BOT_BUSY: 'The computer is busy with other games. Try again in a moment.',
     BOT_UNAVAILABLE: "Games against the computer aren't available right now.",
-    BOT_GAME_LIMIT: "You're already playing the computer. Finish that game first.",
+    // One game per player (backend #175): any game, against a person or the computer.
+    GAME_IN_PROGRESS: 'You already have a game. Finish it, or cancel it if nobody has joined yet.',
   },
   action: {
     NOT_YOUR_TURN: "It's your opponent's turn.",

@@ -53,7 +53,7 @@ friend**, with a clean history of your games.
 | Area       | Capability                                                                                        |
 | ---------- | ------------------------------------------------------------------------------------------------- |
 | Accounts   | Sign up, log in with username or email, stay logged in 7 days from last use, log out per device   |
-| Games      | Create with colour choice, share link or ID, join, cancel before anyone joins, list current games |
+| Games      | Create with colour choice, share link or ID, join, cancel before anyone joins, one game at a time |
 | Play       | Drag or click moves, legal-move hints, promotion chooser, check highlight, sounds, live clocks    |
 | Rules      | Full chess rules, automatic draws, 10+0 clock, 60 s opening-move rule, 60 s disconnect rule       |
 | Social     | Draw offers, resign, opponent presence                                                            |

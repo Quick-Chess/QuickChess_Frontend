@@ -1,14 +1,14 @@
 /**
  * The lobby: create a game (choosing a color) or join one by its ID (or a pasted game link).
- * Both lead to /game/<ID>. Or play the computer (when the server offers it). Below: your games in progress. Finished games and the win/loss
- * record are on Past games (header link).
+ * Both lead to /game/<ID>. Or play the computer (when the server offers it). Finished games and
+ * the win/loss record are on Past games (header link). There is no list of your games here: a
+ * player has one game at most (backend #175), reached by its link (FE #183).
  */
 import { displayName, useSession } from '../../auth/index.ts';
 import { PlayComputerCard } from '../../bot/index.ts';
 import { GetTheAppBanner } from '../../download/index.ts';
 import { PageHeader } from '../../../shared/ui/index.ts';
 import { CreateGameForm } from './CreateGameForm.tsx';
-import { CurrentGames } from './CurrentGames.tsx';
 import { JoinGameForm } from './JoinGameForm.tsx';
 
 export default function LobbyPage() {
@@ -34,8 +34,6 @@ export default function LobbyPage() {
         {/* Only when the server has bot games on (#59). */}
         <PlayComputerCard />
       </div>
-
-      <CurrentGames />
     </section>
   );
 }

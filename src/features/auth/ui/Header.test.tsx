@@ -17,7 +17,7 @@ beforeEach(() => {
   // alice is logged in: GET /me answers with her (the browser sends her session cookie).
   fakeBackend((request) => {
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
-    if (request.path === '/me/games') return { status: 200, body: [] };
+    if (request.path === '/me/game') return { status: 200, body: null };
     return undefined;
   });
 });

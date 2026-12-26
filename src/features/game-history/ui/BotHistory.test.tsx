@@ -12,12 +12,7 @@ import {
   type FakeResponse,
   type SentRequest,
 } from '../../../test/helpers.tsx';
-import type {
-  BotView,
-  GameSummary,
-  PastGame,
-  PastGameSummary,
-} from '../../../entities/game/index.ts';
+import type { BotView, PastGame, PastGameSummary } from '../../../entities/game/index.ts';
 
 beforeEach(() => {
   useFakeWebSocket();
@@ -34,7 +29,7 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined = () 
     const answer = extra(request);
     if (answer) return answer;
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
-    if (request.path === '/me/games') return { status: 200, body: [] };
+    if (request.path === '/me/game') return { status: 200, body: null };
     if (request.path.startsWith('/me/stats')) return { status: 200, body: NO_GAMES };
     if (request.path === '/bots') {
       return {
@@ -300,63 +295,5 @@ describe('the replay of a game against the computer', () => {
 
     expect(await screen.findByText('Aborted')).toBeInTheDocument();
     expect(screen.getByText("Aborted games don't count in your record.")).toBeInTheDocument();
-  });
-});
-
-describe('the lobby: a game against the computer in progress', () => {
-  const current = (overrides: Partial<GameSummary> = {}): GameSummary => ({
-    gameId: 'Live2345',
-    status: 'active',
-    yourColor: 'white',
-    opponent: { name: 'Stockfish · Level 5' },
-    movesPlayed: 12,
-    bot: LEVEL_5,
-    takebacks: 0,
-    createdAt: '2026-12-01T10:00:00.000Z',
-    ...overrides,
-  });
-
-  it("listed with the computer's name and strength, and Continue → the game", async () => {
-    backend((r) => (r.path === '/me/games' ? { status: 200, body: [current()] } : undefined));
-    renderApp('/lobby');
-
-    const games = await screen.findByRole('heading', { name: 'Your current games' });
-    const row = within(games.parentElement!).getByRole('link', { name: /Stockfish/ });
-    expect(row).toHaveTextContent('vs Stockfish · Level 5 (≈1650)');
-    expect(row).toHaveTextContent('In progress · 12 moves');
-    expect(row).toHaveTextContent('Continue');
-    expect(within(row).getByRole('img', { name: 'Computer' })).toBeInTheDocument();
-    expect(row).toHaveAttribute('href', '/game/Live2345');
-  });
-
-  it("a character's game: her face and name", async () => {
-    backend((r) =>
-      r.path === '/me/games'
-        ? { status: 200, body: [current({ bot: VERA, opponent: { name: 'Vera · Level 5' } })] }
-        : undefined,
-    );
-    renderApp('/lobby');
-
-    const games = await screen.findByRole('heading', { name: 'Your current games' });
-    const row = within(games.parentElement!).getByRole('link', { name: /Vera/ });
-    expect(row).toHaveTextContent('vs Vera · Level 5 (≈1650)');
-    expect(within(row).getByRole('img', { name: 'Computer' })).toHaveAttribute(
-      'data-avatar',
-      'vera',
-    );
-  });
-
-  it('a game against a person has no Continue label or computer icon', async () => {
-    backend((r) =>
-      r.path === '/me/games'
-        ? { status: 200, body: [current({ bot: null, opponent: { name: 'bob' } })] }
-        : undefined,
-    );
-    renderApp('/lobby');
-
-    const games = await screen.findByRole('heading', { name: 'Your current games' });
-    const row = within(games.parentElement!).getByRole('link', { name: /bob/ });
-    expect(row).not.toHaveTextContent('Continue');
-    expect(within(row).queryByRole('img', { name: 'Computer' })).not.toBeInTheDocument();
   });
 });

@@ -1703,3 +1703,36 @@ Quick-Chess/QuickChess_Backend#201 (epic #203) lets anyone signed in watch a pub
   switch on one connection, both races, 4403 / 4430, the hidden page, the players' count and
   badge), the lobby's and bot setup's choice, the status texts, the socket's new messages and
   codes. Breaking the hidden-page rule, the seat switch or 4430 each made tests fail.
+
+## Step F68 — One game per player on the website: `GET /me/game`, `GAME_IN_PROGRESS`, no lobby list (GitHub issue #183)
+
+Quick-Chess/QuickChess_Backend#175 (deployed) allows one game per player, waiting or being played,
+against a person or the computer. It replaced `GET /me/games` (a list) with `GET /me/game` (one
+game or null) and `409 BOT_GAME_LIMIT` with `409 GAME_IN_PROGRESS` (`details: { gameId, status }`).
+Until this change the lobby's game list and the Play vs computer card's Continue were hidden (the
+old route answered 404), and the bot setup showed the server's message with no link.
+
+- **The lobby's "Your current games" section is removed** (the maintainer's decision), not changed
+  to one card. A game is reached by its link; #163 adds the popups for create and join and opens
+  your game after sign-in. _Not taken:_ one card in the lobby.
+- **`gamesApi.currentGame()`** reads `GET /me/game` (`gameSummarySchema.nullable()`). Only the Play
+  vs computer card uses it now: **Continue** when your game is against the computer and being
+  played. A game against a person leaves the card as it is ("Choose a level"); Start is then
+  refused with the link below. _Not taken:_ the card pointing at a game against a person.
+- **`gameInProgress(error)`** (in `game.ts`, not `bot.ts`: any game) reads the 409's details; it
+  replaces `botGameInProgress`, so #163 can use it for create and join.
+- **The bot setup's refusal** is the app's own sentence, for any game: "You already have a game.
+  Finish it, or cancel it if nobody has joined yet.", with **Go to your game**. "Continue that
+  game" read oddly for a game still waiting. The lobby's create and join forms show the same
+  sentence (one text per code), without a link until #163. _Not taken:_ the server's message.
+- **A full server on the bot setup** is now `503 TOO_MANY_LIVE_GAMES` (the backend kept `BOT_BUSY`
+  for its bot-game limit only): the server's message, no countdown, since it has no
+  `Retry-After`. No code change: the refusal's last branch already shows it.
+- **Not here:** the popups and opening your game after sign-in (#163); the E2E tests on hold
+  (Quick-Chess/QuickChess_E2E#62: with the list gone, its "your current games" test is removed,
+  not turned back on); the unreachable bot `RATE_LIMITED` text (#178).
+- **Tests:** the `/me/games` mocks move to `/me/game`; `gameInProgress` (both statuses, and every
+  case that isn't one); the bot setup's link for a waiting and an active game; the card with a
+  game against a person; the lobby shows no game even when you have one, and works if the read
+  fails; the session test now checks the card's Continue (one player's game never shows for the
+  next). The lobby list's own tests are removed with it.

@@ -20,12 +20,15 @@ one out (and moves a game you're playing there).
 
 ## The lobby
 
-| Section                | What it does                                                         |
-| ---------------------- | -------------------------------------------------------------------- |
-| **New game**           | Pick White, Black or Random, Private or Public, then **Create game** |
-| **Join a game**        | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)       |
-| **Your current games** | Return to a game you're waiting in or still playing                  |
-| **Play vs computer**   | Play a computer character at the level you choose (see below)        |
+| Section              | What it does                                                         |
+| -------------------- | -------------------------------------------------------------------- |
+| **New game**         | Pick White, Black or Random, Private or Public, then **Create game** |
+| **Join a game**      | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)       |
+| **Play vs computer** | Play a computer character at the level you choose (see below)        |
+
+You have one game at a time: one waiting for an opponent, or one being played, against a friend
+or the computer. To get back to it, open its link (a game against the computer: **Continue** on the
+Play vs computer card). Starting another is refused until it's over.
 
 ## Inviting a friend
 
@@ -170,7 +173,7 @@ exact **Elo** (the range Stockfish supports, about 1320–3190) and a **think ti
 - **Change settings:** back to the setup, filled in with this game's settings.
 - **Review:** step through the moves.
 
-You can play one game against the computer at a time; if you already have one, the setup offers to continue it.
+You can have one game at a time; if you already have one (against a friend or the computer), the setup refuses to start another and offers **Go to your game**.
 
 ## Past games
 

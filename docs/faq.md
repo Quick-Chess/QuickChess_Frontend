@@ -105,10 +105,11 @@ Games with friends work as usual.
 Only a few games against the computer can run at once. Wait for the countdown, then select
 **Start game** again.
 
-### "You're already playing the computer"
+### "You already have a game"
 
-You can play one game against the computer at a time. Select **Continue that game**, or finish
-or resign it first.
+You can have one game at a time: one waiting for an opponent, or one being played, against a
+friend or the computer. Select **Go to your game** (on the Play vs computer page), or open its
+link. Finish or resign it, or cancel it if nobody has joined yet, then start a new one.
 
 ### Why doesn't my game against the computer count?
 
