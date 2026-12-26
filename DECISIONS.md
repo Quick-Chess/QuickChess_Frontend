@@ -1703,3 +1703,30 @@ Quick-Chess/QuickChess_Backend#201 (epic #203) lets anyone signed in watch a pub
   switch on one connection, both races, 4403 / 4430, the hidden page, the players' count and
   badge), the lobby's and bot setup's choice, the status texts, the socket's new messages and
   codes. Breaking the hidden-page rule, the seat switch or 4430 each made tests fail.
+
+## Step F68 — Your current game: GET /me/game and GAME_IN_PROGRESS (GitHub issue #183)
+
+Quick-Chess/QuickChess_Backend#175 (PR #206) allows one game per player, waiting or being played,
+against anyone, and changed two answers the website reads.
+
+- **`GET /me/games` (a list) → `GET /me/game`** (one game or `null`): `gamesApi.currentGame()`
+  with `gameSummarySchema.nullable()`. The lobby's section is **Your current game**, one card,
+  the same card as before. The Play vs computer card's **Continue** reads the same query: only
+  when your game is against the computer and being played. A game against a person is the
+  lobby's card; Choose a level stays, and starting is refused with a way to your game.
+- **`409 GAME_IN_PROGRESS`** (create, join, start a bot game) replaces `BOT_GAME_LIMIT`. Its text
+  depends on `details.status` (in `toUserMessage`, so the lobby's create and join get it too):
+  waiting → "You already have a game waiting for an opponent. Cancel it first."; active →
+  "You're already playing a game. Finish it first." The bot setup adds **Go to your game**
+  (`gameInProgress(error)`, `entities/game/model/gameInProgress.ts`). _Not taken:_ one sentence
+  for both (it can't say what to do: a waiting game is cancelled, a game in play is finished).
+- **`TOO_MANY_LIVE_GAMES` on the bot setup** (a full server, now also for bot games): the
+  server's message, no countdown (it sends no `Retry-After`); the countdown stays for `BOT_BUSY`.
+- **No code for the older backend:** PR #206 is merged, and this repository's End-to-end check
+  runs the backend's `main`.
+- **Not here:** the popups for create and join, and opening your game after signing in (#163).
+- **Tests:** the lobby (a waiting and a playing game, one card; none or a failed call; create
+  refused), the Play vs computer card (Continue for a bot game; none for a game against a person),
+  the bot setup (`GAME_IN_PROGRESS` waiting and active with the link; `TOO_MANY_LIVE_GAMES`),
+  `gameInProgress`, `toUserMessage`. Every `/me/games` mock is now `/me/game`. Breaking the
+  bot-only Continue, the link, or the waiting sentence each made tests fail.

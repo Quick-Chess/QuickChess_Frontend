@@ -8,7 +8,7 @@ import { PlayComputerCard } from '../../bot/index.ts';
 import { GetTheAppBanner } from '../../download/index.ts';
 import { PageHeader } from '../../../shared/ui/index.ts';
 import { CreateGameForm } from './CreateGameForm.tsx';
-import { CurrentGames } from './CurrentGames.tsx';
+import { CurrentGame } from './CurrentGame.tsx';
 import { JoinGameForm } from './JoinGameForm.tsx';
 
 export default function LobbyPage() {
@@ -35,7 +35,7 @@ export default function LobbyPage() {
         <PlayComputerCard />
       </div>
 
-      <CurrentGames />
+      <CurrentGame />
     </section>
   );
 }

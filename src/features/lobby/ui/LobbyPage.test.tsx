@@ -27,7 +27,7 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined = () 
     const answer = extra(request);
     if (answer) return answer;
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
-    if (request.path === '/me/games') return { status: 200, body: [] };
+    if (request.path === '/me/game') return { status: 200, body: null };
     if (request.path.endsWith('/join')) {
       return { status: 200, body: { ...sampleGame(), yourColor: 'white' } };
     }
@@ -201,29 +201,43 @@ describe('your current games', () => {
     ...overrides,
   });
 
-  it('one row per game: opponent and state; each opens the game', async () => {
+  it.each([
+    [
+      summary({ gameId: 'Wait2345', status: 'waiting', opponent: null }),
+      ['nobody yet', 'Waiting for an opponent'],
+    ],
+    [summary({ gameId: 'Play2345', movesPlayed: 12 }), ['vs bob', 'In progress · 12 moves']],
+  ])(
+    'your game (one at most, backend #175): opponent and state; it opens the game',
+    async (game, texts) => {
+      backend((request) => (request.path === '/me/game' ? { status: 200, body: game } : undefined));
+      renderApp('/lobby');
+
+      expect(await screen.findByRole('heading', { name: 'Your current game' })).toBeInTheDocument();
+      const rows = within(screen.getByRole('list')).getAllByRole('link');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toHaveAttribute('href', `/game/${game.gameId}`);
+      for (const text of texts) expect(rows[0]).toHaveTextContent(text);
+    },
+  );
+
+  it('creating while you have a game (409 GAME_IN_PROGRESS) → what to do', async () => {
     backend((request) =>
-      request.path === '/me/games'
+      request.method === 'POST' && request.path === '/games'
         ? {
-            status: 200,
-            body: [
-              summary({ gameId: 'Wait2345', status: 'waiting', opponent: null }),
-              summary({ gameId: 'Play2345', movesPlayed: 12 }),
-            ],
+            status: 409,
+            body: errorBody('GAME_IN_PROGRESS', 'x', { gameId: 'Play2345', status: 'active' }),
           }
         : undefined,
     );
+    const user = userEvent.setup();
     renderApp('/lobby');
 
-    const rows = within(await screen.findByRole('list')).getAllByRole('link');
-    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
-      '/game/Wait2345',
-      '/game/Play2345',
-    ]);
-    expect(rows[0]).toHaveTextContent('nobody yet');
-    expect(rows[0]).toHaveTextContent('Waiting for an opponent');
-    expect(rows[1]).toHaveTextContent('vs bob');
-    expect(rows[1]).toHaveTextContent('In progress · 12 moves');
+    await user.click(await screen.findByRole('button', { name: 'Create game' }));
+
+    expect(
+      await screen.findByText("You're already playing a game. Finish it first."),
+    ).toBeInTheDocument();
   });
 
   it('no Past games link or record in the lobby (both live on Past games, in the header)', async () => {
@@ -238,13 +252,13 @@ describe('your current games', () => {
     expect(requests.some((r) => r.path === '/me/stats')).toBe(false);
   });
 
-  it('no games (or the list fails to load) → no list, the lobby still works', async () => {
+  it('no game (or it fails to load) → nothing shown, the lobby still works', async () => {
     backend((request) =>
-      request.path === '/me/games' ? { status: 500, body: errorBody('INTERNAL', 'x') } : undefined,
+      request.path === '/me/game' ? { status: 500, body: errorBody('INTERNAL', 'x') } : undefined,
     );
     renderApp('/lobby');
 
     expect(await screen.findByRole('button', { name: 'Create game' })).toBeInTheDocument();
-    expect(screen.queryByText('Your current games')).not.toBeInTheDocument();
+    expect(screen.queryByText('Your current game')).not.toBeInTheDocument();
   });
 });

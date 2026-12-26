@@ -51,7 +51,7 @@ function backend(request: SentRequest) {
   }
   if (path === '/me' && loggedIn) return { status: 200, body: { user: ALICE_USER } };
   if (path === '/me') return { status: 401, body: errorBody('INVALID_TOKEN', 'Invalid') };
-  if (path === '/me/games') return { status: 200, body: [] };
+  if (path === '/me/game') return { status: 200, body: null };
   return undefined;
 }
 

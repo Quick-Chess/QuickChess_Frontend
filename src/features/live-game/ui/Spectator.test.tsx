@@ -46,7 +46,7 @@ function backend(
     if (answer) return answer;
     if (request.path === '/me')
       return { status: 200, body: { user: { ...ALICE_USER, username: 'carol' } } };
-    if (request.path === '/me/games') return { status: 200, body: [] };
+    if (request.path === '/me/game') return { status: 200, body: null };
     if (request.method === 'GET' && request.path === '/games/AbCd2345') return game(request);
     return undefined;
   });

@@ -20,7 +20,7 @@ export const botsApi = {
   /**
    * Start a game against the computer: active at once (if the bot is White, its first move
    * follows on its own). Always 10+0 for now (BOT_TIME_CONTROL).
-   * ApiError: VALIDATION_ERROR, BOT_GAME_LIMIT (details.gameId), RATE_LIMITED,
+   * ApiError: VALIDATION_ERROR, GAME_IN_PROGRESS (details.gameId, status: backend #175), RATE_LIMITED,
    * BOT_UNAVAILABLE, BOT_BUSY (retryAfterSeconds).
    */
   createGame(request: BotGameRequest): Promise<GameWithColor> {

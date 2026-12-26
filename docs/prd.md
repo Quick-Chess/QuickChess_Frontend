@@ -50,15 +50,15 @@ friend**, with a clean history of your games.
 
 ## 5. Current scope (v1, shipped)
 
-| Area       | Capability                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------- |
-| Accounts   | Sign up, log in with username or email, stay logged in 7 days from last use, log out per device   |
-| Games      | Create with colour choice, share link or ID, join, cancel before anyone joins, list current games |
-| Play       | Drag or click moves, legal-move hints, promotion chooser, check highlight, sounds, live clocks    |
-| Rules      | Full chess rules, automatic draws, 10+0 clock, 60 s opening-move rule, 60 s disconnect rule       |
-| Social     | Draw offers, resign, opponent presence                                                            |
-| History    | Past games (filter, pages), win/loss/draw record, move-by-move replay with clocks                 |
-| Operations | Health checks, structured logs saved to the database, admin dashboard, live-game capacity limit   |
+| Area       | Capability                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| Accounts   | Sign up, log in with username or email, stay logged in 7 days from last use, log out per device                  |
+| Games      | Create with colour choice, share link or ID, join, cancel before anyone joins, your current game (one at a time) |
+| Play       | Drag or click moves, legal-move hints, promotion chooser, check highlight, sounds, live clocks                   |
+| Rules      | Full chess rules, automatic draws, 10+0 clock, 60 s opening-move rule, 60 s disconnect rule                      |
+| Social     | Draw offers, resign, opponent presence                                                                           |
+| History    | Past games (filter, pages), win/loss/draw record, move-by-move replay with clocks                                |
+| Operations | Health checks, structured logs saved to the database, admin dashboard, live-game capacity limit                  |
 
 The detailed behaviour is in the [How a game works](user-event-journey.md).
 

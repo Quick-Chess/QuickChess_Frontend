@@ -53,10 +53,21 @@ describe('messageForCode', () => {
 describe('games against the computer (#58)', () => {
   it.each([
     ['BOT_UNAVAILABLE', "Games against the computer aren't available right now."],
-    ['BOT_GAME_LIMIT', "You're already playing the computer. Finish that game first."],
     ['BOT_BUSY', 'The computer is busy with other games. Try again in a moment.'],
   ])('starting one: %s', (code, text) => {
     expect(toUserMessage(new ApiError(503, code, 'server text'))).toBe(text);
+  });
+
+  it('GAME_IN_PROGRESS (backend #175): by the status of your game; without one, in general', () => {
+    const refused = (details?: unknown) =>
+      new ApiError(409, 'GAME_IN_PROGRESS', 'server text', {}, { details });
+    expect(toUserMessage(refused({ gameId: 'A', status: 'waiting' }))).toBe(
+      'You already have a game waiting for an opponent. Cancel it first.',
+    );
+    expect(toUserMessage(refused({ gameId: 'A', status: 'active' }))).toBe(
+      "You're already playing a game. Finish it first.",
+    );
+    expect(toUserMessage(refused())).toBe('You already have a game. Finish it first.');
   });
 
   it('BOT_BUSY says how long to wait when the server sends Retry-After', () => {

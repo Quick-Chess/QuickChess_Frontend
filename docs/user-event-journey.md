@@ -90,8 +90,10 @@ sequenceDiagram
 
 ## Stage 3 — Lobby: create or join
 
-On entering the lobby FE calls `GET /me/games` to show **Your current games** (games waiting or in
-progress; if this call fails the section is simply hidden).
+On entering the lobby FE calls `GET /me/game` to show **Your current game** (your game waiting or in
+progress, one at most since backend #175; if this call fails the section is simply hidden).
+Creating or joining while you have a game: `409 GAME_IN_PROGRESS`, shown by its status ("You're
+already playing a game" / "You already have a game waiting").
 
 ### 3a. Create a game (Alice)
 
@@ -111,7 +113,7 @@ progress; if this call fails the section is simply hidden).
 | 3b.4 | Both seats taken by others | `409 GAME_FULL`                                                    | "This game already has two players."                    |
 
 **Branches from the lobby:** a session rejected at any call (`401`) → logged out → Log in screen.
-Selecting a line in **Your current games** → Stage 4 for that game.
+Selecting **Your current game** → Stage 4 for that game.
 
 ## Stage 4 — Opening the game page (both players, every time)
 
@@ -374,7 +376,7 @@ server plays its moves through the same rules and clocks as a person's.
 
 | Step  | Player does                         | Browser → server                  | Server → browser                                           | Player sees                                                                    |
 | ----- | ----------------------------------- | --------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 13.1  | Opens the lobby                     | `GET /bots`, `GET /me/games`      | the catalogue; an active bot game if any                   | **Play vs computer**: Choose a level, or Continue                              |
+| 13.1  | Opens the lobby                     | `GET /bots`, `GET /me/game`       | the catalogue; an active bot game if any                   | **Play vs computer**: Choose a level, or Continue                              |
 | 13.2  | Picks a level and colour, **Start** | `POST /games/bot`                 | `201` game, already active                                 | the game page; settings remembered                                             |
 | 13.3  | (the computer has White)            | —                                 | `game_state` with its first move                           | **Stockfish is thinking…**, then its move                                      |
 | 13.4  | Moves                               | `move`                            | `game_state` (your move), later `game_state` (its reply)   | thinking line until the reply                                                  |
@@ -385,8 +387,8 @@ server plays its moves through the same rules and clocks as a person's.
 | 13.8  | The game ends                       | —                                 | `game_state` finished (or `aborted` with `abortedBecause`) | result panel: **Play again**, **Change settings**, **Review**                  |
 | 13.9  | **Play again**                      | `POST /games/bot` (same settings) | `201` new game                                             | the new game                                                                   |
 
-Refusals on 13.2 and 13.9: `503 BOT_BUSY` (countdown from `Retry-After`), `409 BOT_GAME_LIMIT`
-(Continue that game), `503 BOT_UNAVAILABLE`. The game is saved like any other and appears in
+Refusals on 13.2 and 13.9: `503 BOT_BUSY` (countdown from `Retry-After`), `409 GAME_IN_PROGRESS`
+(any game of yours: **Go to your game**), `503 TOO_MANY_LIVE_GAMES` (a full server: the message, no countdown), `503 BOT_UNAVAILABLE`. The game is saved like any other and appears in
 Past games under **Computer**.
 
 ## Event catalogue by source

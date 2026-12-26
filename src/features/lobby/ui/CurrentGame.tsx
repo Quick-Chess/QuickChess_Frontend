@@ -1,30 +1,31 @@
 /**
- * "Your current games" in the lobby: games waiting for an opponent or in progress, to get back
- * to them (e.g. after closing the tab). Finished games are on the Past games page. A game
- * against the computer shows its icon, name and strength (#61).
+ * "Your current game" in the lobby: your game waiting for an opponent or in progress, to get
+ * back to it (e.g. after closing the tab). One at most (backend #175, one game per player).
+ * Finished games are on the Past games page. A game against the computer shows its icon, name
+ * and strength (#61).
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { BotAvatar, botLabel, gameKeys, gamesApi } from '../../../entities/game/index.ts';
 import { listClassName } from '../../../shared/ui/index.ts';
 
-export function CurrentGames() {
+export function CurrentGame() {
   // Asked again each time the lobby opens: a game may have started or ended meanwhile. If it
   // fails, there is no list; the lobby works without it.
-  const { data: games } = useQuery({
+  const { data: game } = useQuery({
     queryKey: gameKeys.current(),
-    queryFn: () => gamesApi.currentGames(),
+    queryFn: () => gamesApi.currentGame(),
     staleTime: 0,
     refetchOnMount: 'always',
   });
 
-  if (!games || games.length === 0) return null;
+  if (!game) return null;
 
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-semibold">Your current games</h2>
+      <h2 className="text-lg font-semibold">Your current game</h2>
       <ul className={listClassName()}>
-        {games.map((game) => (
+        {[game].map((game) => (
           <li key={game.gameId}>
             <Link
               to={`/game/${game.gameId}`}

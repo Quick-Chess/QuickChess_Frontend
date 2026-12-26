@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { botGameInProgress, gameKeys } from '../../../entities/game/index.ts';
+import { gameInProgress, gameKeys } from '../../../entities/game/index.ts';
 import { ApiError } from '../../../shared/api/ApiError.ts';
 import { createQueryClient } from '../../../shared/api/queryClient.ts';
 import { errorBody, fakeBackend, sampleGame } from '../../../test/helpers.tsx';
@@ -68,7 +68,7 @@ describe('useCreateBotGame', () => {
         : undefined,
     );
     const { queryClient, wrapper } = setUp();
-    queryClient.setQueryData(gameKeys.current(), []);
+    queryClient.setQueryData(gameKeys.current(), null);
     const { result } = renderHook(() => useCreateBotGame(), { wrapper });
 
     let game: unknown;
@@ -102,15 +102,21 @@ describe('useCreateBotGame', () => {
     });
   });
 
-  it('BOT_BUSY keeps the wait; BOT_GAME_LIMIT keeps the game to continue', async () => {
+  it('BOT_BUSY keeps the wait; GAME_IN_PROGRESS keeps your game to go to', async () => {
     let answer = 0;
     fakeBackend(() =>
       answer++ === 0
         ? { status: 503, body: errorBody('BOT_BUSY', 'Busy'), headers: { 'Retry-After': '30' } }
-        : { status: 409, body: errorBody('BOT_GAME_LIMIT', 'Already', { gameId: 'Bot23456' }) },
+        : {
+            status: 409,
+            body: errorBody('GAME_IN_PROGRESS', 'Already', {
+              gameId: 'Bot23456',
+              status: 'active',
+            }),
+          },
     );
     const { queryClient, wrapper } = setUp();
-    queryClient.setQueryData(gameKeys.current(), []);
+    queryClient.setQueryData(gameKeys.current(), null);
     const { result } = renderHook(() => useCreateBotGame(), { wrapper });
 
     const busy = await result.current.mutateAsync({ level: 1, color: 'white' }).catch((e) => e);
@@ -118,7 +124,7 @@ describe('useCreateBotGame', () => {
     expect((busy as ApiError).retryAfterSeconds).toBe(30);
 
     const limit = await result.current.mutateAsync({ level: 1, color: 'white' }).catch((e) => e);
-    expect(botGameInProgress(limit)).toBe('Bot23456');
+    expect(gameInProgress(limit)).toEqual({ gameId: 'Bot23456', status: 'active' });
     // A refused start changes nothing: the lobby isn't refreshed.
     expect(queryClient.getQueryState(gameKeys.current())?.isInvalidated).toBe(false);
   });

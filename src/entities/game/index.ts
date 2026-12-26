@@ -7,6 +7,7 @@ export * from './model/game.ts';
 export * from './model/pastGame.ts';
 export * from './model/socket.ts';
 export * from './model/bot.ts';
+export { gameInProgress, type GameInProgress } from './model/gameInProgress.ts';
 export { joinedGameFrom, joinedGameState, type JoinedGameState } from './model/joinedGame.ts';
 export { GAME_ID_PATTERN, extractGameId, isGameId } from './model/gameId.ts';
 export {

@@ -2,7 +2,6 @@
  * Game calls to the backend, as the current player (the browser sends the session cookie).
  * Every answer is checked against its schema (entities/game/model).
  */
-import { z } from 'zod';
 import { apiClient } from '../../../shared/api/instance.ts';
 import {
   gameAccessSchema,
@@ -63,9 +62,12 @@ export const gamesApi = {
     return apiClient.delete(`/games/${id(gameId)}`);
   },
 
-  /** Your games waiting for an opponent or in progress, newest first. */
-  currentGames(): Promise<GameSummary[]> {
-    return apiClient.get('/me/games', { schema: z.array(gameSummarySchema) });
+  /**
+   * Your game waiting for an opponent or in progress, or null: one at most (backend #175, one
+   * game per player).
+   */
+  currentGame(): Promise<GameSummary | null> {
+    return apiClient.get('/me/game', { schema: gameSummarySchema.nullable() });
   },
 
   /**
