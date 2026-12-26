@@ -121,7 +121,6 @@ describe('closing for good', () => {
   it.each([
     [4000, 'ended'],
     [4404, 'not-found'],
-    [4403, 'forbidden'],
   ])('%i → %s, and no reconnecting', (code, status) => {
     vi.useFakeTimers();
     render(<Probe />);

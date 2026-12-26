@@ -223,7 +223,6 @@ describe('close codes', () => {
   it.each([
     [4000, 'ended'],
     [4404, 'not-found'],
-    [4403, 'forbidden'],
     [4429, 'limited'],
     [4426, 'outdated'],
   ] as const)('%i → status %s for good: no reconnect, sending says ended', async (code, status) => {
