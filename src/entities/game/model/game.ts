@@ -13,6 +13,13 @@ export const colorSchema = z.enum(['white', 'black']);
 export type Color = z.infer<typeof colorSchema>;
 
 export const gameStatusSchema = z.enum(['waiting', 'active', 'finished']);
+
+/**
+ * Who may watch the game live (Quick-Chess/QuickChess_Backend#201): `public`, anyone signed in
+ * with the link; `private` (the default), its players only. Chosen at creation, never changed.
+ */
+export const visibilitySchema = z.enum(['public', 'private']);
+export type Visibility = z.infer<typeof visibilitySchema>;
 export type GameStatus = z.infer<typeof gameStatusSchema>;
 
 export const gameEndReasonSchema = z.enum([
@@ -146,17 +153,57 @@ export const gameViewSchema = z.object({
   hintsUsed: z.number().int().default(0),
   /** Hints left in this game (3 to start); null in a game between two people. */
   hintsLeft: z.number().int().nullable().default(null),
+  /** Public or private (backend #201); an older server has only private games. */
+  visibility: visibilitySchema.default('private'),
+  /** People watching it now (backend #201), each counted once. Never who. */
+  spectators: z.number().int().default(0),
   createdAt: isoDateSchema,
   startedAt: isoDateSchema.nullable(),
   endedAt: isoDateSchema.nullable(),
 });
 export type GameView = z.infer<typeof gameViewSchema>;
 
-/** POST /games and POST /games/:id/join also say which side the caller plays. */
+/**
+ * POST /games, POST /games/:id/join, and GET /games/:id for a player: the game and your side.
+ * `role` is 'player' (backend #201; an older server doesn't send it).
+ */
 export const gameWithColorSchema = gameViewSchema
-  .extend({ yourColor: colorSchema })
+  .extend({ role: z.literal('player').default('player'), yourColor: colorSchema })
   .refine(hasOneRealPlayer, ONE_REAL_PLAYER);
 export type GameWithColor = z.infer<typeof gameWithColorSchema>;
+
+/** GET /games/:id of a public game being played, by someone who isn't playing (backend #201). */
+export const spectatorGameSchema = gameViewSchema.extend({
+  role: z.literal('spectator'),
+  yourColor: z.null(),
+});
+export type SpectatorGame = z.infer<typeof spectatorGameSchema>;
+
+/**
+ * GET /games/:id of a waiting game, by someone who isn't in it (backend #201): enough to decide
+ * whether to join (or, for a public game, watch). Never its moves or clocks.
+ */
+export const gamePreviewSchema = z.object({
+  role: z.literal('visitor'),
+  gameId: z.string(),
+  status: z.literal('waiting'),
+  visibility: visibilitySchema,
+  creator: playerSchema,
+  creatorColor: colorSchema,
+  timeControl: timeControlSchema,
+  canJoin: z.boolean(),
+  /** A public game: watching is offered too. */
+  canWatch: z.boolean(),
+});
+export type GamePreview = z.infer<typeof gamePreviewSchema>;
+
+/** GET /games/:id: what you may see of the game, by your role in it (backend #201). */
+export const gameAccessSchema = z.union([
+  gamePreviewSchema,
+  spectatorGameSchema,
+  gameWithColorSchema,
+]);
+export type GameAccess = z.infer<typeof gameAccessSchema>;
 
 /** GET /me/games: your games waiting for an opponent or in progress, newest first. */
 export const gameSummarySchema = z

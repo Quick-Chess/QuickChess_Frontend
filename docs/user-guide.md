@@ -20,12 +20,12 @@ one out (and moves a game you're playing there).
 
 ## The lobby
 
-| Section                | What it does                                                   |
-| ---------------------- | -------------------------------------------------------------- |
-| **New game**           | Pick White, Black or Random, then **Create game**              |
-| **Join a game**        | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`) |
-| **Your current games** | Return to a game you're waiting in or still playing            |
-| **Play vs computer**   | Play a computer character at the level you choose (see below)  |
+| Section                | What it does                                                         |
+| ---------------------- | -------------------------------------------------------------------- |
+| **New game**           | Pick White, Black or Random, Private or Public, then **Create game** |
+| **Join a game**        | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)       |
+| **Your current games** | Return to a game you're waiting in or still playing                  |
+| **Play vs computer**   | Play a computer character at the level you choose (see below)        |
 
 ## Inviting a friend
 
@@ -36,6 +36,27 @@ one out (and moves a game you're playing there).
 > [!WARNING]
 > If you leave the waiting page for more than **1 minute**, the game is cancelled. Leaving with
 > the Back button or a menu link asks you first.
+
+## Public and private games
+
+Every game is **Private** unless you choose **Public** when you create it. You can't change it
+later.
+
+- **Private:** only the two players can see the game.
+- **Public:** anyone signed in with the link can **watch it live**. Players see how many people
+  are watching ("3 watching"), never who.
+
+**Opening someone's link:**
+
+- A public game still waiting for an opponent: choose **Join as player** or **Watch**.
+- A public game already being played: you watch it.
+- A private game: you join it while it waits; once it's being played, you see "This game is
+  private."
+
+**Watching:** you see the board, both players and their clocks, live. You can't move, offer
+draws or resign, and there's no analysis: that is for the players. **Flip board** shows the game
+from Black's side. While a seat is still empty, **Join as player** takes it, without reloading.
+If someone else takes it first, you keep watching. A game can have up to 50 people watching.
 
 ## Playing a game
 

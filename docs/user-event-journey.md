@@ -115,7 +115,23 @@ Selecting a line in **Your current games** → Stage 4 for that game.
 
 ## Stage 4 — Opening the game page (both players, every time)
 
-Every visit to `/game/<id>` (from the lobby, a shared link, a refresh) does the same:
+Every visit to `/game/<id>` (from a shared link, a refresh) first reads the game,
+`GET /games/<id>`, whose answer depends on who you are in it (backend #201):
+
+| Answer                                   | The page                                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| you're a player                          | your game (below)                                                                             |
+| a waiting **public** game you're not in  | **Join as player** or **Watch**                                                               |
+| a waiting **private** game you're not in | joins at once (`POST …/join`), as below                                                       |
+| a **public** game being played           | the spectator view: read-only, on the same WebSocket (`role: spectator`, `yourColor: null`)   |
+| `403 GAME_PRIVATE`                       | "This game is private." with **Go to the lobby**                                              |
+| any `404`                                | joins anyway: an older server says 404 for anyone else's game, and the join says if it exists |
+
+A spectator who takes the empty seat (**Join as player**) keeps the connection: the server
+switches it, the next `game_state` has their colour, and the page shows the player's view. If
+someone was faster (`409 GAME_FULL`): "Someone just took the seat", still watching. A hidden page
+never closes a spectator's connection: spectators have no away rule. From the lobby's "Join a
+game", the lobby has joined already and the page uses its answer. Then:
 
 ```mermaid
 sequenceDiagram

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { sampleGame } from '../../../test/helpers.tsx';
-import { isCheck, youAreInCheck, resultHeadline, resultReason, statusText } from './gameText.ts';
+import {
+  isCheck,
+  youAreInCheck,
+  resultHeadline,
+  resultReason,
+  spectatorHeadline,
+  spectatorStatusText,
+  statusText,
+  timeControlText,
+} from './gameText.ts';
 
 describe('resultReason (one short sentence; never who won)', () => {
   it('nothing before the end', () => {
@@ -99,5 +108,43 @@ describe('an aborted bot game (#58, backend #61): no result, not counted', () =>
       "The opening move wasn't played in time, so this game won't count.",
     );
     expect(resultReason(aborted(), 'white')).toBe("This game won't count.");
+  });
+});
+
+describe('for a spectator (backend #201): by colour, never "you"', () => {
+  it('whose move, check, waiting', () => {
+    expect(spectatorStatusText(sampleGame())).toBe('White to move.');
+    expect(spectatorStatusText(sampleGame({ turn: 'black' }))).toBe('Black to move.');
+    expect(spectatorStatusText(sampleGame({ status: 'waiting' }))).toBe('Waiting for an opponent.');
+    const check = { color: 'white', from: 'd1', to: 'h5', san: 'Qh5+', clockMsLeft: 1 } as const;
+    expect(spectatorStatusText(sampleGame({ turn: 'black', moves: [check] }))).toBe(
+      'Black to move. Check!',
+    );
+  });
+
+  it('the result: who won and why', () => {
+    const finished = (result: Parameters<typeof spectatorHeadline>[0]) =>
+      spectatorStatusText(sampleGame({ status: 'finished', result }));
+    expect(finished({ winner: 'black', reason: 'resignation' })).toBe('Black won. White resigned.');
+    expect(finished({ winner: 'white', reason: 'disconnected' })).toBe(
+      'White won. Black left the game.',
+    );
+    expect(finished({ winner: null, reason: 'stalemate' })).toBe(
+      'Draw. Stalemate: no legal moves left.',
+    );
+    expect(spectatorHeadline({ winner: null, reason: 'aborted' })).toBe('Game aborted');
+  });
+
+  it('resultReason never says "You" without a colour of yours', () => {
+    expect(resultReason({ winner: 'white', reason: 'no_first_move' }, null)).toBe(
+      "Black didn't make a move.",
+    );
+  });
+});
+
+describe('timeControlText', () => {
+  it('minutes, and the increment when there is one', () => {
+    expect(timeControlText({ initialMs: 600_000, incrementMs: 0 })).toBe('10 min');
+    expect(timeControlText({ initialMs: 180_000, incrementMs: 2_000 })).toBe('3 min + 2 s');
   });
 });

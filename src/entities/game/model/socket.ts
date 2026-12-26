@@ -34,13 +34,29 @@ export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 export const serverMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('authenticated'), player: playerSchema }),
+  /**
+   * The game, and your role in it (backend #201): a player with their colour, or a spectator of a
+   * public game (`yourColor: null`). An older server sends no role: a player.
+   */
   z
-    .object({ type: z.literal('game_state'), game: gameViewSchema, yourColor: colorSchema })
-    .refine((m) => hasOneRealPlayer({ bot: m.game.bot, yourColor: m.yourColor }), {
-      ...ONE_REAL_PLAYER,
-      path: ['game', 'bot'],
-    }),
+    .object({
+      type: z.literal('game_state'),
+      game: gameViewSchema,
+      role: z.enum(['player', 'spectator']).default('player'),
+      yourColor: colorSchema.nullable(),
+    })
+    .refine((m) => (m.role === 'spectator') === (m.yourColor === null), {
+      message: 'A spectator has no colour, and a player has one',
+      path: ['yourColor'],
+    })
+    .refine(
+      (m) => m.yourColor === null || hasOneRealPlayer({ bot: m.game.bot, yourColor: m.yourColor }),
+      { ...ONE_REAL_PLAYER, path: ['game', 'bot'] },
+    ),
+  /** Players only: whether the opponent has the game open. */
   z.object({ type: z.literal('opponent_presence'), connected: z.boolean() }),
+  /** How many watch the game (backend #201), when it changes; at most every 2 seconds. */
+  z.object({ type: z.literal('spectators'), count: z.number().int() }),
   /**
    * Your hint (#128), to the tab that asked only, after the game_state that counts it.
    * hintsLeft: what is left after this one.
@@ -59,7 +75,11 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     details: z.unknown().optional(),
   }),
 ]);
-export type ServerMessage = z.infer<typeof serverMessageSchema>;
+/**
+ * A server message as sent (before the schema's defaults: an older server leaves out `role`, and
+ * the game's newer fields). Tests send these through the fake socket.
+ */
+export type ServerMessage = z.input<typeof serverMessageSchema>;
 
 /** Close codes the server uses on the WebSocket. */
 export const CLOSE_CODES = {
@@ -68,10 +88,11 @@ export const CLOSE_CODES = {
   GAME_ENDED: 4000,
   /** No session cookie, or it is unknown or expired. */
   AUTH_FAILED: 4401,
+  /** A private game that isn't yours: nobody may watch it (backend #201). Don't reconnect. */
+  GAME_PRIVATE: 4403,
   /**
-   * No such game in server memory (never existed, or removed), or you don't play in it: the
-   * same code, so an id tells nobody else that a live game exists
-   * (Quick-Chess/QuickChess_Backend#188). Don't reconnect.
+   * No such game in server memory (never existed, or removed). Don't reconnect. (Someone else's
+   * private game is 4403 since backend #201.)
    */
   GAME_NOT_FOUND: 4404,
   /**
@@ -84,4 +105,6 @@ export const CLOSE_CODES = {
   TOO_MANY_REQUESTS: 4429,
   /** This app version is too old for the server (backend #100); the reason is the minimum. */
   UPGRADE_REQUIRED: 4426,
+  /** A public game with as many spectators as it takes (backend #201). Don't reconnect. */
+  SPECTATORS_FULL: 4430,
 } as const;

@@ -24,7 +24,10 @@ export {
   isCheck,
   resultHeadline,
   resultReason,
+  spectatorHeadline,
+  spectatorStatusText,
   statusText,
+  timeControlText,
   youAreInCheck,
 } from './lib/gameText.ts';
 export { MoveReplay } from './ui/MoveReplay.tsx';
@@ -41,3 +44,4 @@ export { BotAvatar } from './ui/BotAvatar.tsx';
 export { BOT_AVATAR_KEYS, hasBotAvatar } from './ui/botAvatarArt.tsx';
 export { AssistedBadge } from './ui/AssistedBadge.tsx';
 export { botLabel, botResultHeadline, botShortName, botStrength } from './lib/botText.ts';
+export { VisibilityBadge, VisibilityChoice, WatchingCount } from './ui/Visibility.tsx';

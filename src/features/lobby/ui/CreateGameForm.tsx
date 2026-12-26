@@ -1,10 +1,16 @@
 /**
- * "New game": choose a color (White / Random / Black), then Create game → /game/<new ID>.
+ * "New game": choose a color (White / Random / Black) and who can watch (Private / Public,
+ * backend #201), then Create game → /game/<new ID>.
  * Used in the lobby.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { gamesApi, type ColorChoice } from '../../../entities/game/index.ts';
+import {
+  gamesApi,
+  VisibilityChoice,
+  type ColorChoice,
+  type Visibility,
+} from '../../../entities/game/index.ts';
 import { signOutReasonOf, type SignOutReason } from '../../auth/index.ts';
 import { isSessionRejected } from '../../../shared/api/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
@@ -23,6 +29,8 @@ export function CreateGameForm(props: {
   const { onAuthFailed } = props;
   const navigate = useNavigate();
   const [color, setColor] = useState<ColorChoice>('random');
+  // Private unless chosen each time: never remembered, so nobody makes a game public by habit.
+  const [visibility, setVisibility] = useState<Visibility>('private');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -30,7 +38,7 @@ export function CreateGameForm(props: {
     setCreating(true);
     setError(undefined);
     try {
-      const game = await gamesApi.create(color);
+      const game = await gamesApi.create(color, visibility);
       navigate(`/game/${game.gameId}`);
     } catch (caught) {
       setCreating(false);
@@ -58,6 +66,7 @@ export function CreateGameForm(props: {
           ))}
         </div>
       </fieldset>
+      <VisibilityChoice value={visibility} onChange={setVisibility} />
       <Alert tone="error">{error}</Alert>
       <Button variant="primary" fullWidth busy={creating} onClick={() => void onCreate()}>
         {creating ? 'Creating…' : 'Create game'}

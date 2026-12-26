@@ -5,11 +5,14 @@
 import { z } from 'zod';
 import { apiClient } from '../../../shared/api/instance.ts';
 import {
+  gameAccessSchema,
   gameSummarySchema,
   gameWithColorSchema,
   type ColorChoice,
+  type GameAccess,
   type GameSummary,
   type GameWithColor,
+  type Visibility,
 } from '../model/game.ts';
 import {
   pastGameSchema,
@@ -26,9 +29,22 @@ import {
 const id = (gameId: string) => encodeURIComponent(gameId);
 
 export const gamesApi = {
-  /** Create a game with yourself in the chosen seat. */
-  create(color: ColorChoice): Promise<GameWithColor> {
-    return apiClient.post('/games', { body: { color }, schema: gameWithColorSchema });
+  /**
+   * Create a game with yourself in the chosen seat. `visibility` (backend #201): public games
+   * can be watched live by anyone signed in with the link; it can't be changed later.
+   */
+  create(color: ColorChoice, visibility: Visibility = 'private'): Promise<GameWithColor> {
+    return apiClient.post('/games', { body: { color, visibility }, schema: gameWithColorSchema });
+  },
+
+  /**
+   * The game, by your role in it (backend #201): yours (with your colour), a preview of a waiting
+   * game to join or watch, or a public game to watch. ApiError GAME_PRIVATE (403): a private game
+   * being played by others; GAME_NOT_FOUND (404): no live game (an older server says 404 for
+   * anyone else's game too).
+   */
+  get(gameId: string): Promise<GameAccess> {
+    return apiClient.get(`/games/${id(gameId)}`, { schema: gameAccessSchema });
   },
 
   /**

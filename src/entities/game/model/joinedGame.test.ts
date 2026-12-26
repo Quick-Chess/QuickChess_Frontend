@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleGame } from '../../../test/helpers.tsx';
 import { joinedGameFrom, joinedGameState } from './joinedGame.ts';
 
-const joined = { ...sampleGame(), yourColor: 'white' as const };
+const joined = { ...sampleGame(), role: 'player' as const, yourColor: 'white' as const };
 
 afterEach(() => {
   vi.useRealTimers();

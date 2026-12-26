@@ -151,7 +151,7 @@ describe('the setup', () => {
 
     expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
     expect(starts(requests).map((r) => r.body)).toEqual([
-      { level, color: 'random', timeControl: TEN_MINUTES },
+      { level, color: 'random', timeControl: TEN_MINUTES, visibility: 'private' },
     ]);
   });
 
@@ -212,6 +212,7 @@ describe('the setup', () => {
       thinkMs: 900,
       color: 'random',
       timeControl: TEN_MINUTES,
+      visibility: 'private',
     });
   });
 
@@ -226,6 +227,28 @@ describe('the setup', () => {
     await user.click(exact);
     await user.click(exact);
     expect(screen.getByRole('radio', { name: /^Club/ })).toBeChecked();
+  });
+
+  it('who can watch (backend #201): Private unless chosen; Public is sent; never remembered', async () => {
+    const requests = backend();
+    const user = userEvent.setup();
+    const { unmount } = renderApp('/play/computer');
+
+    expect(await screen.findByRole('button', { name: 'Private' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Public' }));
+    await user.click(screen.getByRole('button', { name: 'Start game' }));
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    expect(starts(requests)[0]?.body).toMatchObject({ visibility: 'public' });
+    unmount();
+
+    renderApp('/play/computer');
+    expect(await screen.findByRole('button', { name: 'Private' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('a double click sends one request', async () => {

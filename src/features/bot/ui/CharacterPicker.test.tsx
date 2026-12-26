@@ -112,7 +112,7 @@ describe('the character picker', () => {
       await screen.findByRole('heading', { name: /Game AbCd2345/ }, { timeout: 5_000 }),
     ).toBeInTheDocument();
     expect(starts(requests)).toEqual([
-      { characterId: 'vera', color: 'random', timeControl: TEN_MINUTES },
+      { characterId: 'vera', color: 'random', timeControl: TEN_MINUTES, visibility: 'private' },
     ]);
     // Remembered as its level: the next visit starts on Vera.
     expect(JSON.parse(localStorage.getItem(BOT_SETTINGS_KEY)!)).toMatchObject({
@@ -178,7 +178,13 @@ describe('the character picker', () => {
     await user.click(screen.getByRole('button', { name: 'Start game' }));
     await screen.findByRole('heading', { name: /Game AbCd2345/ }, { timeout: 5_000 });
     expect(starts(requests)).toEqual([
-      { elo: 2250, thinkMs: 1000, color: 'random', timeControl: TEN_MINUTES },
+      {
+        elo: 2250,
+        thinkMs: 1000,
+        color: 'random',
+        timeControl: TEN_MINUTES,
+        visibility: 'private',
+      },
     ]);
   });
 

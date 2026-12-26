@@ -56,6 +56,47 @@ describe('create a game', () => {
     });
   });
 
+  it('who can watch (backend #201): Private unless chosen; Public is sent as asked', async () => {
+    const requests = backend((request) =>
+      request.method === 'POST' && request.path === '/games'
+        ? { status: 201, body: { ...sampleGame({ status: 'waiting' }), yourColor: 'white' } }
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/lobby');
+
+    const privately = await screen.findByRole('button', { name: 'Private' });
+    expect(privately).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Only the two players can see this game/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Public' }));
+    expect(screen.getByText(/Anyone signed in with the link can watch live/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Create game' }));
+
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    expect(requests.find((r) => r.path === '/games')?.body).toEqual({
+      color: 'random',
+      visibility: 'public',
+    });
+  });
+
+  it('a game created without choosing is private', async () => {
+    const requests = backend((request) =>
+      request.method === 'POST' && request.path === '/games'
+        ? { status: 201, body: { ...sampleGame({ status: 'waiting' }), yourColor: 'white' } }
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/lobby');
+
+    await user.click(await screen.findByRole('button', { name: 'Create game' }));
+
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    expect(requests.find((r) => r.path === '/games')?.body).toEqual({
+      color: 'random',
+      visibility: 'private',
+    });
+  });
+
   it('the session was rejected → back to the login screen', async () => {
     backend((request) =>
       request.path === '/games'

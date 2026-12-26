@@ -410,7 +410,12 @@ describe('the result panel', () => {
       await screen.findByRole('heading', { name: /Game Next2345/ }, { timeout: 5_000 }),
     ).toBeInTheDocument();
     expect(requests.filter((r) => r.path === '/games/bot').map((r) => r.body)).toEqual([
-      { level: 5, color: 'random', timeControl: { initialMs: 600_000, incrementMs: 0 } },
+      {
+        level: 5,
+        color: 'random',
+        timeControl: { initialMs: 600_000, incrementMs: 0 },
+        visibility: 'private',
+      },
     ]);
   });
 
@@ -746,6 +751,7 @@ describe('a character (#127)', () => {
       characterId: 'vera',
       color: 'white',
       timeControl: { initialMs: 600_000, incrementMs: 0 },
+      visibility: 'private',
     });
   });
 });

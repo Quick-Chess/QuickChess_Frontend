@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { ApiError } from '../../../shared/api/ApiError.ts';
-import { timeControlSchema, type TimeControl } from './game.ts';
+import { timeControlSchema, type TimeControl, visibilitySchema } from './game.ts';
 
 export const botLevelSchema = z.object({
   level: z.number().int(),
@@ -70,21 +70,25 @@ export const BOT_TIME_CONTROL: TimeControl = { initialMs: 10 * 60 * 1000, increm
 
 /**
  * POST /games/bot: a character, a level (older servers; kept by the backend for one release), or a
- * custom Elo with an optional think time; and your colour.
+ * custom Elo with an optional think time; your colour; and public or private (backend #201;
+ * default private).
  */
 export const botGameRequestSchema = z.union([
   z.object({
     characterId: z.string(),
     color: z.enum(['white', 'black', 'random']),
+    visibility: visibilitySchema.optional(),
   }),
   z.object({
     level: z.number().int().min(1),
     color: z.enum(['white', 'black', 'random']),
+    visibility: visibilitySchema.optional(),
   }),
   z.object({
     elo: z.number().int(),
     thinkMs: z.number().int().optional(),
     color: z.enum(['white', 'black', 'random']),
+    visibility: visibilitySchema.optional(),
   }),
 ]);
 export type BotGameRequest = z.infer<typeof botGameRequestSchema>;

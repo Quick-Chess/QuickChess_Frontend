@@ -1,6 +1,7 @@
 /**
  * The live part of the game page: the board, clocks and controls, kept up to date over the
- * game's connection. Opened by GamePage.tsx after the HTTP join. The logic is in useLiveGame
+ * game's connection. Opened by GameSession.tsx, which holds the connection (a spectator who takes
+ * the seat arrives here on the same one, backend #201). The logic is in useLiveGame
  * (hooks/useLiveGame.ts); this file only lays it out.
  */
 import type { KeyboardEvent } from 'react';
@@ -12,6 +13,8 @@ import {
   MoveReplay,
   pastGameLink,
   statusText,
+  VisibilityBadge,
+  WatchingCount,
   youAreInCheck,
 } from '../../../entities/game/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
@@ -151,7 +154,7 @@ export function LiveGame(props: LiveGameOptions) {
                 footer={<BotChangeSettings bot={bot} yourColor={yourColor} primary />}
               >
                 <BotResultNotes game={game} />
-                <BotPlayAgain bot={bot} yourColor={yourColor} />
+                <BotPlayAgain bot={bot} yourColor={yourColor} visibility={game.visibility} />
                 {game.moves.length > 0 && <BotAnalyse gameId={game.gameId} />}
               </GameOverPanel>
             ) : (
@@ -198,7 +201,15 @@ export function LiveGame(props: LiveGameOptions) {
           <ConnectionBadge status={socket.status} />
           {/* Takebacks or hints were used: this game won't count (#128). */}
           {bot && game.assisted && <AssistedBadge />}
+          <VisibilityBadge visibility={game.visibility} />
+          {/* How many watch (backend #201): the number, never who. */}
+          <WatchingCount count={socket.spectators} />
         </div>
+        {game.status === 'waiting' && game.visibility === 'public' && !closedWhileWaiting && (
+          <p className="text-sm text-ink-muted">
+            Invite a player, or share the link to let people watch.
+          </p>
+        )}
         {endedLive && youWon && <Confetti />}
 
         {/* The status line changes on every move: shown, not announced (the board and the
@@ -222,7 +233,7 @@ export function LiveGame(props: LiveGameOptions) {
         {/* A bot game after "Review": Play again and Change settings under the result. */}
         {reviewing && bot && (
           <div className="flex flex-wrap items-center gap-2">
-            <BotPlayAgain bot={bot} yourColor={yourColor} />
+            <BotPlayAgain bot={bot} yourColor={yourColor} visibility={game.visibility} />
             {game.moves.length > 0 && <BotAnalyse gameId={game.gameId} />}
             <BotChangeSettings bot={bot} yourColor={yourColor} />
           </div>

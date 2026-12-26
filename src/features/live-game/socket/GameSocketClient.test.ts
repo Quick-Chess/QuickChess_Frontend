@@ -69,6 +69,7 @@ function setUp(options: { active?: boolean } = {}) {
     status: [],
     state: [],
     presence: [],
+    spectators: [],
     error: [],
     hint: [],
     authFailed: [],
@@ -222,9 +223,11 @@ describe('close codes', () => {
 
   it.each([
     [4000, 'ended'],
+    [4403, 'private'],
     [4404, 'not-found'],
     [4429, 'limited'],
     [4426, 'outdated'],
+    [4430, 'full'],
   ] as const)('%i → status %s for good: no reconnect, sending says ended', async (code, status) => {
     const { client, events } = setUp();
     accept();
@@ -321,5 +324,47 @@ describe('the module', () => {
     );
     expect(source).toMatch(/export class GameSocketClient/);
     expect(source).not.toMatch(/from 'react'/);
+  });
+});
+
+describe('spectators (backend #201)', () => {
+  it("a spectator's state: yourColor null; the count arrives as its own event", () => {
+    const { events } = setUp();
+    accept();
+    const game = sampleGame({ visibility: 'public' });
+
+    latest().receive({ type: 'game_state', game, role: 'spectator', yourColor: null });
+    latest().receive({ type: 'spectators', count: 5 });
+
+    expect(events.state).toEqual([{ game, yourColor: null }]);
+    expect(events.spectators).toEqual([5]);
+  });
+
+  it('a role that contradicts the colour is refused (reported, not shown)', () => {
+    const { events } = setUp();
+    accept();
+
+    latest().receive({
+      type: 'game_state',
+      game: sampleGame(),
+      role: 'spectator',
+      yourColor: 'white',
+    });
+    latest().receive({ type: 'game_state', game: sampleGame(), role: 'player', yourColor: null });
+
+    expect(events.state).toEqual([]);
+    expect(console.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('an older server sends no role or game fields: a player, private, nobody watching', () => {
+    const { events } = setUp();
+    accept();
+    const { visibility: _v, spectators: _s, ...older } = sampleGame();
+
+    latest().receive({ type: 'game_state', game: older, yourColor: 'black' });
+
+    expect(events.state).toEqual([
+      { game: { ...older, visibility: 'private', spectators: 0 }, yourColor: 'black' },
+    ]);
   });
 });

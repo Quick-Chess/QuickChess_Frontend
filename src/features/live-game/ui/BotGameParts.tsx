@@ -10,6 +10,7 @@ import {
   botShortName,
   type BotView,
   type Color,
+  type Visibility,
   type GameView,
 } from '../../../entities/game/index.ts';
 import {
@@ -213,7 +214,8 @@ export function BotResultNotes(props: { game: GameView }) {
 }
 
 /** After a bot game: Play again with the same settings, one click (refusals as in the setup). */
-export function BotPlayAgain(props: { bot: BotView; yourColor: Color }) {
+/** Play again: the same opponent, colour and visibility (backend #201) as this game. */
+export function BotPlayAgain(props: { bot: BotView; yourColor: Color; visibility: Visibility }) {
   const starter = useStartBotGame();
   const settings = settingsOfGame(props.bot, props.yourColor);
   // The level is sent as its character (#127): the catalogue's (usually cached), or until it has
@@ -234,7 +236,9 @@ export function BotPlayAgain(props: { bot: BotView; yourColor: Color }) {
         busy={starter.starting}
         disabled={starter.mustWait}
         onClick={() =>
-          starter.start(toRequest(settings, characters), () => saveBotSettings(settings))
+          starter.start(toRequest(settings, characters, props.visibility), () =>
+            saveBotSettings(settings),
+          )
         }
       >
         {starter.starting ? 'Starting…' : '⟳ Play again'}
