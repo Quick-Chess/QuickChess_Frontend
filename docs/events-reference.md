@@ -54,15 +54,16 @@ Every action is on the connection's game, so none carries a game id.
 
 ### Server → browser
 
-| Message                                             | When                                                                                                                                                                                  |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{ type: 'authenticated', player }`                 | right after connecting, once the session and your seat in the game were checked                                                                                                       |
-| `{ type: 'game_state', game, role, yourColor }`     | right after `authenticated`, and every time the game changes (join, move, offer, presence, end). `role` `spectator` and `yourColor: null` while watching a public game (backend #201) |
-| `{ type: 'spectators', count }`                     | how many watch the game (backend #201), each time it changes (backend #220)                                                                                                           |
-| `{ type: 'hint', from, to, promotion?, hintsLeft }` | your hint (bot games), to the tab that asked, after the `game_state` that counts it; shown while the position is the same                                                             |
-| `{ type: 'opponent_presence', connected }`          | players only: right after connecting, and when the opponent's first tab opens / last tab closes                                                                                       |
-| `{ type: 'presence', white, black }`                | to everyone, spectators too (backend #220): which players have the game open; right after connecting, and when it changes                                                             |
-| `{ type: 'error', code, message }`                  | your message was refused (only you receive it; the connection stays open)                                                                                                             |
+| Message                                             | When                                                                                                                                                                                   |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ type: 'authenticated', player }`                 | right after connecting, once the session and your seat in the game were checked                                                                                                        |
+| `{ type: 'game_state', game, role, yourColor }`     | right after `authenticated`, and every time the game changes (join, move, offer, presence, end). `role` `spectator` and `yourColor: null` while watching a public game (backend #201)  |
+| `{ type: 'spectators', count }`                     | how many watch the game (backend #201), each time it changes (backend #220)                                                                                                            |
+| `{ type: 'hint', from, to, promotion?, hintsLeft }` | your hint (bot games), to the tab that asked, after the `game_state` that counts it; shown while the position is the same                                                              |
+| `{ type: 'opponent_presence', connected }`          | players only: right after connecting, and when the opponent's first tab opens / last tab closes                                                                                        |
+| `{ type: 'presence', white, black }`                | to everyone, spectators too (backend #220): which players have the game open; right after connecting, and when it changes                                                              |
+| `{ type: 'game_saved', saved }`                     | players only, after the result (backend #221): whether the game is in your past games; the panel says so (not saved: **Close** instead of **View board**, no replay link); then `4000` |
+| `{ type: 'error', code, message }`                  | your message was refused (only you receive it; the connection stays open)                                                                                                              |
 
 ### Close codes
 

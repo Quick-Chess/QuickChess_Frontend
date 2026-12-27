@@ -60,6 +60,11 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
    * open (a bot always has). On connecting, and whenever a player connects or leaves.
    */
   z.object({ type: z.literal('presence'), white: z.boolean(), black: z.boolean() }),
+  /**
+   * Players only, after the result (Quick-Chess/QuickChess_Backend#221): whether the finished game
+   * was saved (one attempt), i.e. is in your past games. Then the connection closes (4000).
+   */
+  z.object({ type: z.literal('game_saved'), saved: z.boolean() }),
   /** How many watch the game (backend #201), each time it changes (backend #220). */
   z.object({ type: z.literal('spectators'), count: z.number().int() }),
   /**

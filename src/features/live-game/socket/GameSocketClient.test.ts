@@ -70,6 +70,7 @@ function setUp(options: { active?: boolean } = {}) {
     state: [],
     presence: [],
     players: [],
+    saved: [],
     spectators: [],
     error: [],
     hint: [],
@@ -352,6 +353,18 @@ describe('presence of both players (backend #220)', () => {
     expect(events.status.at(-1)).toBe('opened-elsewhere');
     expect(events.authFailed).toEqual([]);
     expect(FakeSocket.all).toHaveLength(1);
+  });
+});
+
+describe('the save status (backend #221)', () => {
+  it("'game_saved' becomes the saved event", () => {
+    const { events } = setUp();
+    accept();
+
+    latest().receive({ type: 'game_saved', saved: true });
+    latest().receive({ type: 'game_saved', saved: false });
+
+    expect(events.saved).toEqual([true, false]);
   });
 });
 

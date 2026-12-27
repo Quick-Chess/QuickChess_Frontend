@@ -1814,3 +1814,17 @@ connecting.
 - **Tests:** `GameSocketClient.test.ts` (4410 final, `presence` → `players`, reset on a drop),
   `GamePage.test.tsx` (the screen; **Play here** reconnects), `Spectator.test.tsx` (the dots from
   `presence`; **Watch here**).
+
+## Step F72 — The game-over panel says whether the game was saved (GitHub issue #195)
+
+The backend saves a finished game before it leaves memory and tells the players,
+`{ type: 'game_saved', saved }` (Quick-Chess/QuickChess_Backend#221).
+
+| Answer                    | The panel                                                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saved: true`             | "Saved in your past games." Otherwise as before                                                                                                                  |
+| `saved: false`            | "This game could not be saved, so it isn't in your past games." No visibility badge and no replay link (there is no past game); **View board** becomes **Close** |
+| Nothing (an older server) | As before                                                                                                                                                        |
+
+- **Tests:** `GameSocketClient.test.ts` (`game_saved` → `saved`), `GamePage.test.tsx` (saved, not
+  saved with **Close**, an older server).

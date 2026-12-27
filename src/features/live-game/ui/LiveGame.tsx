@@ -151,6 +151,7 @@ export function LiveGame(props: LiveGameOptions) {
                 bot={bot}
                 visibility={game.visibility}
                 gameId={game.gameId}
+                saved={socket.saved}
                 onClose={closeResult}
                 closeLabel="Review"
                 footer={<BotChangeSettings bot={bot} yourColor={yourColor} primary />}
@@ -165,7 +166,10 @@ export function LiveGame(props: LiveGameOptions) {
                 yourColor={yourColor}
                 visibility={game.visibility}
                 gameId={game.gameId}
-                onClose={viewSavedGame}
+                saved={socket.saved}
+                // Not saved (#221): no past game to open; Close leaves the final board here.
+                onClose={socket.saved === false ? closeResult : viewSavedGame}
+                closeLabel={socket.saved === false ? 'Close' : 'View board'}
                 closeOnBackdrop
               />
             ))}
