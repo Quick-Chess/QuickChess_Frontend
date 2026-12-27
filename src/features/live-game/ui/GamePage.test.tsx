@@ -611,6 +611,42 @@ describe('game over', () => {
     expect(await screen.findByText('Move 1 of 1')).toBeInTheDocument();
   });
 
+  it('a public game: who can see it, and Copy replay link copies /games/<id>/replay (#182)', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    await openGame(sampleGame({ visibility: 'public' }));
+
+    stateIs(won({ visibility: 'public' }));
+
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+    expect(within(panel).getByText('Public').parentElement).toHaveTextContent(
+      'Public · on both players’ profiles',
+    );
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: 'Copy replay link' }));
+    });
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/games/AbCd2345/replay`);
+    expect(within(panel).getByRole('button', { name: 'Replay link copied' })).toBeInTheDocument();
+  });
+
+  it('a private game: says only the two players see it; no replay link (#182)', async () => {
+    await openGame();
+
+    stateIs(won());
+
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+    expect(within(panel).getByText('Private').parentElement).toHaveTextContent(
+      'Private · only you two can see it',
+    );
+    expect(within(panel).queryByRole('button', { name: /replay link/ })).not.toBeInTheDocument();
+  });
+
+  it('the players’ names open their profiles (#182)', async () => {
+    await openGame();
+    expect(screen.getByRole('link', { name: 'bob' })).toHaveAttribute('href', '/players/bob');
+    expect(screen.getByRole('link', { name: 'alice' })).toHaveAttribute('href', '/players/alice');
+  });
+
   it('the panel offers "View board" and "Back to lobby" only: no rematch, no new game (backend #177)', async () => {
     await openGame();
 

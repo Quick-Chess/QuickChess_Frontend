@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router';
-import { useDocumentTitle } from '../lib/useDocumentTitle.ts';
+import { useDocumentTitle } from '../../../shared/lib/useDocumentTitle.ts';
 import { Markdown } from './Markdown.tsx';
 import {
   DOCS,

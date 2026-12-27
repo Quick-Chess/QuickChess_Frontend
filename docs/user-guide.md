@@ -70,6 +70,34 @@ draws or resign, and there's no analysis: that is for the players. **Flip board*
 from Black's side. While a seat is still empty, **Join as player** takes it, without reloading.
 If someone else takes it first, you keep watching. A game can have up to 50 people watching.
 
+**After the game:** it stays as it was created. The result screen, Past games and the replay
+say **Public** or **Private**:
+
+- **Public · on both players' profiles:** anyone signed in can replay it, at
+  `/games/<id>/replay`. **Copy replay link** on the result screen copies that address.
+- **Private · only you two can see it:** only the two players, in their Past games. It counts in
+  your record, as a number, and is never listed anywhere.
+
+**Replaying someone's public game:** the board, the moves (buttons, the arrow keys, or swipe the
+board on a phone), both players, the result and when it was played. There is no analysis: only
+the two players can analyse a game, from their Past games. Opening a replay of a game you played
+takes you to your own Past games page, which has the analysis. A game that is private, or doesn't
+exist, says "This game isn't available."
+
+## Player profiles
+
+Click or tap a username (in a game, the result screen, Past games, or a replay) to open that
+player's profile, at `/players/<username>`:
+
+- the username and when they joined;
+- their record against people and against the computer: games, wins, losses, draws and the share
+  won (private games count too; aborted games and games with takebacks or hints don't);
+- their **public games**, newest first: 20 at a time, then **Load more**. Each opens its replay.
+
+Your own profile looks the same, and lists only your public games: all your games are in Past
+games. The computer has no profile. A player who is banned, or a name nobody has, shows "No
+player with this name."
+
 ## Playing a game
 
 - **Move:** drag a piece, or click it and then click the target. Dots show legal moves; rings

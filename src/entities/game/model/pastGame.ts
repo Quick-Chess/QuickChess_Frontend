@@ -10,6 +10,7 @@ import {
   gameResultSchema,
   playedMoveSchema,
   timeControlSchema,
+  visibilitySchema,
   hasOneRealPlayer,
   ONE_REAL_PLAYER,
 } from './game.ts';
@@ -36,6 +37,10 @@ const savedBotFields = {
   /** Takebacks or hints were used: shown with a badge, not counted in the record. */
   assisted: z.boolean().default(false),
   hintsUsed: z.number().int().default(0),
+  /**
+   * Public or private, as created (backend #210). Missing from an older server: no badge.
+   */
+  visibility: visibilitySchema.optional(),
 };
 
 /** GET /me/past-games: one finished game, from your side. */

@@ -495,3 +495,64 @@ describe('the replay', () => {
     }
   });
 });
+
+describe('public or private, and names that open profiles (#182)', () => {
+  it('the list: a Public or Private badge on each game (none from an older server); the row stays one link', async () => {
+    backend((r) =>
+      r.path.startsWith('/me/past-games?')
+        ? {
+            status: 200,
+            body: pageOf([
+              summary({ gameId: 'Publ2345', visibility: 'public' }),
+              summary({ gameId: 'Priv2345', visibility: 'private' }),
+              summary({ gameId: 'Oldg2345' }),
+            ]),
+          }
+        : undefined,
+    );
+    renderApp('/past-games');
+
+    const row = (id: string) =>
+      waitFor(() => {
+        const link = screen
+          .getAllByRole('link')
+          .find((l) => l.getAttribute('href') === `/past-games/${id}`);
+        expect(link).toBeDefined();
+        return link!;
+      });
+    expect(await row('Publ2345')).toHaveTextContent('Public');
+    expect(await row('Priv2345')).toHaveTextContent('Private');
+    expect(await row('Oldg2345')).not.toHaveTextContent(/Public|Private/);
+    // No link inside a row link: the opponent's name is plain text here.
+    expect(within(await row('Publ2345')).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('the replay: who can see it, and both names open their profiles', async () => {
+    openReplay(pastGame({ visibility: 'private' }));
+
+    await screen.findByText('Move 3 of 3');
+    expect(screen.getByText('Private').parentElement).toHaveTextContent(
+      'Private · only you two can see it',
+    );
+    for (const link of screen.getAllByRole('link', { name: 'bob' })) {
+      expect(link).toHaveAttribute('href', '/players/bob');
+    }
+    expect(screen.getByRole('link', { name: 'alice' })).toHaveAttribute('href', '/players/alice');
+  });
+
+  it('a game against the computer: the computer is no link', async () => {
+    openReplay(
+      pastGame({
+        white: { name: 'alice' },
+        black: { name: 'Vera' },
+        yourColor: 'white',
+        bot: { color: 'black', name: 'Vera', level: 3, elo: 1200, characterId: null },
+        visibility: 'public',
+      }),
+    );
+
+    await screen.findByText('Move 3 of 3');
+    expect(screen.queryByRole('link', { name: /Vera/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Public').parentElement).toHaveTextContent('Public · on your profile');
+  });
+});

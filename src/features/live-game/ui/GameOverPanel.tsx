@@ -8,7 +8,10 @@ import {
   type GameResult,
   resultHeadline,
   resultReason,
+  SavedVisibility,
+  type Visibility,
 } from '../../../entities/game/index.ts';
+import { CopyLinkButton } from './GameHeaderButtons.tsx';
 import { Button, buttonClassName } from '../../../shared/ui/index.ts';
 
 /**
@@ -19,6 +22,9 @@ import { Button, buttonClassName } from '../../../shared/ui/index.ts';
  * A bot game: the opponent's face (a nod when it won, a sink when it lost; no motion for reduced
  * motion) and "You beat Vera!" / "Vera wins" (#127); "Review" (the moves on this page), Play
  * again and Change settings.
+ *
+ * Both say whether the game is public or private (#182; it was chosen at creation and can't be
+ * changed), and a public game offers Copy replay link (/games/<id>/replay).
  */
 export function GameOverPanel(props: {
   result: GameResult;
@@ -34,6 +40,9 @@ export function GameOverPanel(props: {
   footer?: ReactNode;
   /** A click on the dark area around the panel does what the close button does. */
   closeOnBackdrop?: boolean;
+  /** The game's visibility and id: the badge, and the replay link of a public game. */
+  visibility?: Visibility;
+  gameId?: string;
 }) {
   const {
     result,
@@ -44,6 +53,8 @@ export function GameOverPanel(props: {
     closeLabel = 'View board',
     footer,
     closeOnBackdrop = false,
+    visibility,
+    gameId,
   } = props;
   const won = result.winner === yourColor;
   const lost = result.winner !== null && !won;
@@ -83,6 +94,18 @@ export function GameOverPanel(props: {
           {bot ? botResultHeadline(result, yourColor, bot) : resultHeadline(result, yourColor)}
         </p>
         <p className="text-sm text-stone-300">{resultReason(result, yourColor)}</p>
+        {visibility && (
+          <div className="flex flex-col items-center gap-2">
+            <SavedVisibility visibility={visibility} vsComputer={bot !== undefined} />
+            {visibility === 'public' && gameId && (
+              <CopyLinkButton
+                url={publicReplayUrl(gameId)}
+                label="Copy replay link"
+                copiedLabel="Replay link copied"
+              />
+            )}
+          </div>
+        )}
         {children && <div className="flex flex-col items-center gap-2 pt-1">{children}</div>}
         <div className="flex justify-center gap-2 pt-1">
           <Button onClick={onClose} className="px-3">
@@ -100,4 +123,9 @@ export function GameOverPanel(props: {
       </div>
     </div>
   );
+}
+
+/** A public game's replay, as a full address to share (#182). */
+function publicReplayUrl(gameId: string): string {
+  return `${window.location.origin}/games/${encodeURIComponent(gameId)}/replay`;
 }

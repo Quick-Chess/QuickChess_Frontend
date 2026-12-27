@@ -77,7 +77,7 @@ capacitor.config.ts + android/  the Android app (web build bundled; docs/dev/and
 src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 ```
 
-**Routes:** `/` login · `/signup` · `/lobby` · `/game/:gameId` · `/past-games` (`?result=&page=`) · `/past-games/:gameId` (replay) · `/past-games/:gameId/analysis` (#130, lazy) · `/docs`, `/docs/:slug` (public, lazy-loaded) · anything else → not found.
+**Routes:** `/` login · `/signup` · `/lobby` · `/game/:gameId` · `/past-games` (`?result=&page=`) · `/past-games/:gameId` (replay) · `/past-games/:gameId/analysis` (#130, lazy) · `/games/:gameId/replay` (a public game, #182) · `/players/:username` (a profile, #182) · `/docs`, `/docs/:slug` (public, lazy-loaded) · anything else → not found.
 
 ## Key flows
 

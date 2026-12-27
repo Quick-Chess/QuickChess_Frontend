@@ -47,16 +47,18 @@ export function ConnectionBadge({ status }: { status: ConnectionStatus }) {
 }
 
 /**
- * Copies the game link. Without clipboard access (plain http, or the browser refused), the
- * link is shown selected in a box instead, to copy by hand.
+ * Copies the game link (or `url`: a public replay's link, #182). Without clipboard access (plain
+ * http, or the browser refused), the link is shown selected in a box instead, to copy by hand.
  */
-export function CopyLinkButton() {
+export function CopyLinkButton(props: { url?: string; label?: string; copiedLabel?: string }) {
+  const { label = 'Copy link', copiedLabel = 'Link copied' } = props;
+  const url = props.url ?? window.location.href;
   const [copied, setCopied] = useState(false);
   const [showLink, setShowLink] = useState(false);
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -69,7 +71,7 @@ export function CopyLinkButton() {
       <Input
         readOnly
         aria-label="Game link"
-        value={window.location.href}
+        value={url}
         ref={(input) => input?.select()}
         onFocus={(event) => event.currentTarget.select()}
         className="px-2 py-1 text-sm"
@@ -79,7 +81,7 @@ export function CopyLinkButton() {
 
   return (
     <Button size="sm" onClick={() => void copy()}>
-      {copied ? 'Link copied' : 'Copy link'}
+      {copied ? copiedLabel : label}
     </Button>
   );
 }

@@ -1761,3 +1761,38 @@ against anyone, and changed two answers the website reads.
   `GameSocketClient.test.ts` (4431 final); the lobby and session tests follow the new behaviour.
   Making 4431 retry, moving the card back below the forms, or dropping the popup on a link or a join
   each fails them.
+
+## Step F70 — Public games, part 2: public replays, player profiles, visibility badges (GitHub issue #182)
+
+Backend Quick-Chess/QuickChess_Backend#202 (routes) and #210 (`visibility` on Past games).
+
+- **Pages** (`features/public-games`): `/games/:gameId/replay` and `/players/:username`, signed
+  in only. Both links are returned to after login, like a game link (`useReturnTo`).
+- **Replay:** read-only, **no analysis or PGN**; one of the game's players (`youPlayed`) is sent
+  to their own Past games page instead. A 404 is asked once more after 1 s (a game that ended a
+  moment ago may not be saved yet), then "This game isn't available." (unknown and private read
+  the same). Stepping: the buttons and keys of `MoveReplay`/`useReplay`, plus a horizontal swipe
+  of 40 px on the board (a mostly vertical one scrolls the page). White at the bottom, unless the
+  computer played White: then the person is.
+- **Profile stats:** the backend's two records (`{ human, bot }`, #58 keeps them apart), each with
+  a win rate (wins over games counted; "—" with none), instead of one combined line.
+- **Public games list:** `useInfiniteQuery` on `nextCursor`, 20 a page, **Load more** (no
+  infinite scroll: a button is predictable and keyboard-friendly); skeleton rows while loading.
+- **Username links** (`entities/player` `PlayerLink`): live player bars (players and
+  spectators), Past games' replay (header and bars), the public replay. Live games and Past games
+  send the username as `name`; the public routes send `profile` (null → plain text: the
+  computer, a banned or removed account). **Not** in list rows that are links themselves (Past
+  games, a profile's games, the lobby card): a link inside a link is invalid HTML and confusing to
+  screen readers. A link in a live game goes through the leave-the-game question.
+- **Badges:** `SavedVisibility` on the result screen and on Past games' replay ("Public · on both
+  players' profiles" / "Private · only you two can see it"; against the computer "on your
+  profile" / "only you"), the short `VisibilityBadge` in the Past games list. From an older
+  server without `visibility` (before #210): no badge rather than a guess. **Copy replay link**
+  for public games reuses `CopyLinkButton` (now with `url` and labels).
+- **Android:** the app is the website in a WebView, so the new routes work there as a live
+  update. Opening `chess.quadtekk.in` links from outside the app is not set up (no App Links yet,
+  as for game links): not changed here.
+- `useDocumentTitle` moved from features/docs to shared/lib, for the new pages' tab titles.
+- **Tests:** `PublicGames.test.tsx` (14), and in `GamePage.test.tsx` and `PastGames.test.tsx` the
+  badges, the replay link and the name links. Removing the `youPlayed` redirect, the 404 retry or
+  the plain text for a missing profile each makes tests fail.

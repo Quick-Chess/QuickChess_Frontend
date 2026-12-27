@@ -5,12 +5,13 @@ import {
   clockUrgency,
   formatClock,
 } from '../../../entities/game/index.ts';
-import { type Player } from '../../../entities/player/index.ts';
+import { PlayerLink, type Player } from '../../../entities/player/index.ts';
 
 /**
  * One player's name, presence dot and clock, above or below the board. The computer's side
  * (`bot`, #60): its character's face (#127), name and ≈Elo, and never a presence dot; while it
- * thinks, a soft pulse around the face (the words are in BotThinking, under the bar).
+ * thinks, a soft pulse around the face (the words are in BotThinking, under the bar). A person's
+ * name opens their profile (#182).
  */
 
 const CLOCK_RUNNING = {
@@ -57,8 +58,8 @@ export function PlayerBar(props: {
             </span>
           </span>
         ) : player ? (
-          <span className="truncate font-medium">
-            {player.name}
+          <span className="truncate">
+            <PlayerLink name={player.name} />
             {you && <span className="text-stone-400"> — you</span>}
           </span>
         ) : (

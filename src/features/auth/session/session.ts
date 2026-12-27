@@ -59,16 +59,22 @@ export interface ReturnTo {
 }
 
 const GAME_PATH = new RegExp(`^/game/(${GAME_ID_PATTERN})$`);
+/** Links people share (#182): a public replay and a profile. Returned to after login, too. */
+const SHARED_PATHS = [
+  GAME_PATH,
+  new RegExp(`^/games/${GAME_ID_PATTERN}/replay$`),
+  /^\/players\/[^/?#]{1,120}$/, // a username, URL-encoded (any printable character)
+];
 
 /**
- * Where to go after logging in or signing up: a shared game link
- * the visitor opened (so they join that game), otherwise the lobby. Other remembered pages
- * (Past games, a replay) are ignored on purpose: a fresh login always starts in the lobby.
+ * Where to go after logging in or signing up: a shared link the visitor opened (a game, so they
+ * join it; a public replay or a profile, #182), otherwise the lobby. Other remembered pages (Past
+ * games, your replay) are ignored on purpose: a fresh login always starts in the lobby.
  */
 export function useReturnTo(): string {
   const state = useLocation().state as ReturnTo | null;
   const from = state?.from;
-  return from && GAME_PATH.test(from) ? from : '/lobby';
+  return from && SHARED_PATHS.some((path) => path.test(from)) ? from : '/lobby';
 }
 
 /** The game ID if `returnTo` is a shared game link, else undefined. */
