@@ -45,9 +45,9 @@ person or the computer, and you can't watch other games meanwhile. While you hav
 popup: **Switch to it** (your game is waiting for an opponent) or **Go back to it** (it is being
 played) takes you there, and **Not now** closes it. If you were watching a game when you started
 yours, that page shows the same popup. Finish your game (or cancel it while nobody has joined),
-then start the next one. **Your current game** in the lobby takes you back to it, and so does
-logging in: if you have a game, you land in it instead of the lobby (a game link you opened
-first still wins).
+then start the next one. **Your current game**, at the top of the lobby, takes you back to it:
+logging in always opens the lobby, and your game waits there with **Continue** (or **Open** while
+it waits for an opponent).
 
 ## Public and private games
 

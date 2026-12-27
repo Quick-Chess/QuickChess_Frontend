@@ -1731,7 +1731,7 @@ against anyone, and changed two answers the website reads.
   `gameInProgress`, `toUserMessage`. Every `/me/games` mock is now `/me/game`. Breaking the
   bot-only Continue, the link, or the waiting sentence each made tests fail.
 
-## Step F69 — One game per player: the popup, and opening your game after sign-in (GitHub issue #163)
+## Step F69 — One game per player: the popup, and your game first in the lobby (GitHub issue #163)
 
 - **One popup** (`entities/game/ui/GameInProgressDialog.tsx`) for `409 GAME_IN_PROGRESS`
   (`details: { gameId, status }`, backend #175): waiting → "You already have a game waiting for
@@ -1748,14 +1748,16 @@ against anyone, and changed two answers the website reads.
   reconnecting (before this it retried with backoff, refused each time) and shows
   `PlayingElsewhere`; the socket carries no game id, so it reads `GET /me/game` for the link and
   the popup (none if that game is already over: only the lobby link).
-- **After sign-in** (`features/auth/ui/AfterSignIn.tsx`): a shared game link still wins; otherwise
-  `GET /me/game` is asked afresh (`refetchOnMount: 'always'`, waiting for it: a cached answer may
-  be another account's) and a game of yours opens instead of the lobby. That covers the "signed in
-  on another device" path, the same login screen. A failed call → the lobby. Signing up isn't
-  changed: a new account has no game. An already signed-in visit to `/` lands the same way.
+- **After sign-in: the lobby, never your game** (changed on 27 Dec, at the user's request; the
+  first version of this PR opened the game). A shared game link still wins; otherwise the lobby,
+  where **Your current game** is now the first section, highlighted, its link ending
+  **Continue →** (in progress) or **Open →** (waiting). A player who signs in on a second device
+  is one tap from the game, and chooses to go back. Login itself makes no `GET /me/game` call:
+  the lobby asks afresh (`refetchOnMount: 'always'`), as before.
 - **Tests:** `GameInProgress.test.tsx` (the lobby's two forms, a shared link: 409 from the read
   and from the join, **Not now**, 4431: the popup and no reconnect, and with no game left),
-  `AfterSignIn.test.tsx` (waiting, active, none, a failed call, a link wins),
+  `LoginPage.test.tsx` (with a game in progress, login lands in the lobby with **Continue**),
+  `LobbyPage.test.tsx` (the card above Create game, **Continue** or **Open**),
   `GameSocketClient.test.ts` (4431 final); the lobby and session tests follow the new behaviour.
-  Making 4431 retry, skipping the game lookup at login, or dropping the popup on a link or a join
+  Making 4431 retry, moving the card back below the forms, or dropping the popup on a link or a join
   each fails them.

@@ -1,11 +1,9 @@
 /**
  * The first screen for someone not logged in: log in, or go to sign-up.
- * Already logged in → a shared game link they came with, else their own game, else the lobby
- * (AfterSignIn.tsx, #163).
+ * Already logged in → straight on to the lobby.
  */
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
-import { AfterSignIn } from './AfterSignIn.tsx';
+import { Link, Navigate } from 'react-router';
 import { AuthCard, InviteNote } from './AuthCard.tsx';
 import { Alert, Button, Field } from '../../../shared/ui/index.ts';
 import { SessionPending } from '../session/SessionPending.tsx';
@@ -28,7 +26,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string>();
 
   if (isSessionPending(session)) return <SessionPending />;
-  if (session.kind !== 'none') return <AfterSignIn returnTo={returnTo} />;
+  if (session.kind !== 'none') return <Navigate to={returnTo} replace />;
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -36,7 +34,7 @@ export default function LoginPage() {
     setError(undefined);
     try {
       await login(loginName, password);
-      // The session is now a user: <AfterSignIn> above takes the player on (once).
+      // The session is now a user: the <Navigate> above takes the player on (once).
     } catch (e) {
       // A field problem (e.g. "Enter a valid username or email") says more than the message.
       setError(toUserMessage(e, { preferFieldError: true }));

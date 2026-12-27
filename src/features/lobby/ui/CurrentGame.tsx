@@ -1,6 +1,8 @@
 /**
- * "Your current game" in the lobby: your game waiting for an opponent or in progress, to get
- * back to it (e.g. after closing the tab). One at most (backend #175, one game per player).
+ * "Your current game" at the top of the lobby: your game waiting for an opponent or in progress,
+ * to get back to it (after closing the tab, or logging in on another device: login lands in the
+ * lobby, not in the game, #163). Highlighted while live, with Continue (in progress) or Open
+ * (waiting). One at most (backend #175, one game per player).
  * Finished games are on the Past games page. A game against the computer shows its icon, name
  * and strength (#61).
  */
@@ -22,9 +24,11 @@ export function CurrentGame() {
   if (!game) return null;
 
   return (
-    <div className="space-y-3">
-      <h2 className="text-lg font-semibold">Your current game</h2>
-      <ul className={listClassName()}>
+    <section aria-labelledby="current-game" className="space-y-3">
+      <h2 id="current-game" className="text-lg font-semibold">
+        Your current game
+      </h2>
+      <ul className={listClassName('ring-2 ring-amber-400/60')}>
         {[game].map((game) => (
           <li key={game.gameId}>
             <Link
@@ -56,16 +60,14 @@ export function CurrentGame() {
               ) : (
                 <span className="text-green-400">In progress · {game.movesPlayed} moves</span>
               )}
-              {game.bot && game.status === 'active' && (
-                <span aria-hidden="true" className="font-medium text-amber-300">
-                  Continue →
-                </span>
-              )}
               <span className="ml-auto font-mono text-xs text-stone-400">{game.gameId}</span>
+              <span className="font-medium text-amber-300">
+                {game.status === 'active' ? 'Continue →' : 'Open →'}
+              </span>
             </Link>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

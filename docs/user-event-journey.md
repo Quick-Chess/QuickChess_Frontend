@@ -58,11 +58,11 @@ it exists only in Past games.
 | 1.5 | No answer / proxy error | Session = unreachable                                                  | "Cannot reach the server. Check your connection and try again." + **Try again** (repeats 1.1) |
 
 **Branches:** the address was a game link (`/game/<id>`) and the user is not logged in → after
-login or sign-up they go **straight to that game** (Stage 4). Otherwise, after login FE asks
-`GET /me/game`: a game of yours, waiting or being played, opens instead of the Lobby (#163), so
-a player who signs in on a second device is back in their game before the away rules run out. Any
-other remembered page (Past games, a replay) is ignored; with no game (or if that call fails) login
-lands in the Lobby.
+login or sign-up they go **straight to that game** (Stage 4). Otherwise login lands in the
+Lobby, also when you have a game: it is never opened for you. The Lobby shows it first, highlighted
+(**Your current game**, `GET /me/game`; **Continue →** or **Open →**), so a player who signs in on
+a second device gets back to it in one tap, before the away rules run out (#163). Any other
+remembered page (Past games, a replay) is ignored.
 
 ## Stage 2 — Sign up or log in
 

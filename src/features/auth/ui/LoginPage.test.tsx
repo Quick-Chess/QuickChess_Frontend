@@ -75,6 +75,38 @@ describe('log in', () => {
     expect(requests.find((r) => r.path === SIGN_IN_USERNAME)?.withCookies).toBe(true);
   });
 
+  it('with a game in progress → the lobby, not the game; the game is at the top to continue (#163)', async () => {
+    fakeBackend((request) =>
+      request.path === '/me/game' && loggedIn
+        ? {
+            status: 200,
+            body: {
+              gameId: 'Live2345',
+              bot: null,
+              takebacks: 0,
+              status: 'active',
+              yourColor: 'white',
+              opponent: { name: 'bob' },
+              movesPlayed: 8,
+              createdAt: '2026-12-01T09:50:00.000Z',
+            },
+          }
+        : backend(request),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp('/');
+
+    await user.type(await screen.findByLabelText('Username or email'), 'alice');
+    await user.type(screen.getByLabelText('Password'), 'correct horse');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+    const card = await screen.findByRole('link', { name: /Continue/ });
+    expect(card).toHaveAttribute('href', '/game/Live2345');
+    expect(card).toHaveTextContent('In progress · 8 moves');
+    expect(router.state.location.pathname).toBe('/lobby');
+  });
+
   it("a wrong password → the server's message, still on the login screen", async () => {
     fakeBackend(backend);
     const user = userEvent.setup();

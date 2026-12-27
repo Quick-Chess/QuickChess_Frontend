@@ -121,8 +121,6 @@ describe('the session as a query (#49)', () => {
         return { status: 200, body: { user: users[who] } };
       }
       if (path === '/me/game') {
-        // bob has no game: after signing in he lands in the lobby (#163 opens a game he has).
-        if (who === 'bob') return { status: 200, body: null };
         return who
           ? { status: 200, body: opponent(who) }
           : { status: 401, body: { error: { code: 'INVALID_TOKEN', message: 'Log in' } } };
@@ -150,13 +148,11 @@ describe('the session as a query (#49)', () => {
     await user.type(screen.getByLabelText('Password'), 'correct horse');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
-    // bob's game is slow to come: alice's (cached) must not stand in for it meanwhile, neither
-    // to pick where he lands (#163) nor in the lobby.
-    expect(await screen.findByText('Opening…')).toBeInTheDocument();
-    expect(screen.queryByText(/carol/)).not.toBeInTheDocument();
-    await act(async () => answerBob());
+    // bob's list is slow to come: alice's (cached) must not stand in for it meanwhile.
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
     expect(screen.queryByText(/carol/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Your current game' })).not.toBeInTheDocument();
+    await act(async () => answerBob());
+    expect(await screen.findByText(/dave/)).toBeInTheDocument();
+    expect(screen.queryByText(/carol/)).not.toBeInTheDocument();
   });
 });

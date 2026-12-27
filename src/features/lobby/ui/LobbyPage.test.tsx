@@ -221,6 +221,28 @@ describe('your current games', () => {
     },
   );
 
+  it.each([
+    ['active', 'Continue →'],
+    ['waiting', 'Open →'],
+  ] as const)(
+    'your game (%s) is the first thing in the lobby, above Create game: %s',
+    async (status, label) => {
+      backend((request) =>
+        request.path === '/me/game'
+          ? { status: 200, body: summary({ gameId: 'Top23456', status }) }
+          : undefined,
+      );
+      renderApp('/lobby');
+
+      const card = await screen.findByRole('link', { name: new RegExp(label) });
+      expect(card).toHaveAttribute('href', '/game/Top23456');
+      const create = screen.getByRole('button', { name: 'Create game' });
+      // The card comes before the forms in the page (DOCUMENT_POSITION_FOLLOWING = 4).
+      expect(card.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'Your current game' })).toContainElement(card);
+    },
+  );
+
   it('creating while you have a game in progress (409 GAME_IN_PROGRESS) → the popup: Go back to it', async () => {
     backend((request) =>
       request.method === 'POST' && request.path === '/games'
