@@ -107,4 +107,9 @@ export const CLOSE_CODES = {
   UPGRADE_REQUIRED: 4426,
   /** A public game with as many spectators as it takes (backend #201). Don't reconnect. */
   SPECTATORS_FULL: 4430,
+  /**
+   * You have a game of your own, so you may not watch this one (backend #175, #207: one game per
+   * player). Also sent to a spectator who creates or joins a game elsewhere. Don't reconnect.
+   */
+  PLAYING_ANOTHER_GAME: 4431,
 } as const;

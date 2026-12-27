@@ -346,7 +346,7 @@ describe('the lobby: a game against the computer in progress', () => {
     );
   });
 
-  it('a game against a person has no Continue label or computer icon', async () => {
+  it('a game against a person: Continue too (every game in progress, #163), but no computer icon', async () => {
     backend((r) =>
       r.path === '/me/game'
         ? { status: 200, body: current({ bot: null, opponent: { name: 'bob' } }) }
@@ -356,7 +356,7 @@ describe('the lobby: a game against the computer in progress', () => {
 
     const games = await screen.findByRole('heading', { name: 'Your current game' });
     const row = within(games.parentElement!).getByRole('link', { name: /bob/ });
-    expect(row).not.toHaveTextContent('Continue');
+    expect(row).toHaveTextContent('Continue →');
     expect(within(row).queryByRole('img', { name: 'Computer' })).not.toBeInTheDocument();
   });
 });

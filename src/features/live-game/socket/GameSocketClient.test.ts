@@ -228,6 +228,7 @@ describe('close codes', () => {
     [4429, 'limited'],
     [4426, 'outdated'],
     [4430, 'full'],
+    [4431, 'playing-elsewhere'],
   ] as const)('%i → status %s for good: no reconnect, sending says ended', async (code, status) => {
     const { client, events } = setUp();
     accept();

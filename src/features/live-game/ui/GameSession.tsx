@@ -13,6 +13,7 @@ import type { SignOutReason } from '../../auth/index.ts';
 import { asPlayerSocket, useGameSocket, type GameSnapshot } from '../socket/useGameSocket.ts';
 import { GameRefusal } from './GameRefusal.tsx';
 import { LiveGame } from './LiveGame.tsx';
+import { PlayingElsewhere } from './PlayingElsewhere.tsx';
 import { SpectatorGame } from './SpectatorGame.tsx';
 
 export function GameSession(props: {
@@ -43,6 +44,8 @@ export function GameSession(props: {
   if (player) return <LiveGame gameId={gameId} socket={player} onGone={onGone} />;
   if (status === 'private') return <GameRefusal gameId={gameId} kind="private" />;
   if (status === 'full') return <GameRefusal gameId={gameId} kind="full" />;
+  // You have a game of your own (4431): even while watching, the view gives way (#163).
+  if (status === 'playing-elsewhere') return <PlayingElsewhere gameId={gameId} />;
   if (!socket.snapshot) return <Spinner label="Connecting to the game…" />;
   return (
     <SpectatorGame

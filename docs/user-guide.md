@@ -40,9 +40,14 @@ one out (and moves a game you're playing there).
 ## One game at a time
 
 You can have **one game** at a time: one waiting for an opponent, or one being played, against a
-person or the computer. While you have one, **Create game**, joining another game and starting a
-game against the computer say so. Finish your game (or cancel it while nobody has joined), then
-start the next one. **Your current game** in the lobby takes you back to it.
+person or the computer, and you can't watch other games meanwhile. While you have one,
+**Create game**, joining or opening another game and starting a game against the computer show a
+popup: **Switch to it** (your game is waiting for an opponent) or **Go back to it** (it is being
+played) takes you there, and **Not now** closes it. If you were watching a game when you started
+yours, that page shows the same popup. Finish your game (or cancel it while nobody has joined),
+then start the next one. **Your current game**, at the top of the lobby, takes you back to it:
+logging in always opens the lobby, and your game waits there with **Continue** (or **Open** while
+it waits for an opponent).
 
 ## Public and private games
 

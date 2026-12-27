@@ -9,6 +9,8 @@
  *      shared link always did;
  *    - a **public** game being played → watching it (SpectatorGame.tsx);
  *    - a private game being played by others → "This game is private" (403 GAME_PRIVATE);
+ *    - you have a game of your own (409 GAME_IN_PROGRESS, backend #175, #207: one game per
+ *      player, no watching either) → the popup that leads to it (PlayingElsewhere.tsx, #163);
  *    - any 404 → joined anyway: an older server answers 404 for anyone else's game, and the
  *      join says whether there is a game (then GAME_NOT_FOUND opens Past games, below).
  *    Opened from the lobby's "Join a game", the lobby has joined already and hands its answer
@@ -25,13 +27,16 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { GameSession } from './GameSession.tsx';
 import { GameRefusal } from './GameRefusal.tsx';
 import { JoinOrWatch } from './JoinOrWatch.tsx';
+import { PlayingElsewhere } from './PlayingElsewhere.tsx';
 import type { GameSnapshot } from '../socket/useGameSocket.ts';
 import { useSession, signOutReasonOf } from '../../auth/index.ts';
 import {
+  gameInProgress,
   gamesApi,
   joinedGameFrom,
   pastGameLink,
   type GameAccess,
+  type GameInProgress,
   type GamePreview,
   type PastGameState,
 } from '../../../entities/game/index.ts';
@@ -43,6 +48,8 @@ type Load =
   | { state: 'loading' }
   | { state: 'error'; message: string }
   | { state: 'private' }
+  /** You have a game of your own (409 GAME_IN_PROGRESS, backend #175, #207): the popup. */
+  | { state: 'in-progress'; yourGame: GameInProgress }
   | { state: 'choose'; preview: GamePreview; joining: boolean; message?: string }
   /** `initial` undefined: watching a waiting game from its preview (the socket sends the state). */
   | { state: 'ready'; initial?: GameSnapshot; notice?: string };
@@ -86,8 +93,11 @@ async function openGame(flow: Flow, notice?: string): Promise<void> {
     access = await gamesApi.get(flow.gameId);
   } catch (error) {
     if (flow.isCancelled()) return;
+    const yourGame = gameInProgress(error);
     if (isSessionRejected(error)) {
       flow.handled(error);
+    } else if (yourGame) {
+      flow.setLoad({ state: 'in-progress', yourGame });
     } else if (error instanceof ApiError && error.code === 'GAME_PRIVATE') {
       flow.setLoad({ state: 'private' });
     } else if (error instanceof ApiError && error.status === 404) {
@@ -115,7 +125,10 @@ async function joinGame(flow: Flow, fromPreview?: GamePreview): Promise<void> {
     if (!flow.isCancelled()) flow.setLoad(ready(joined));
   } catch (error) {
     if (flow.isCancelled() || flow.handled(error)) return;
-    if (fromPreview && error instanceof ApiError && error.code === 'GAME_FULL') {
+    const yourGame = gameInProgress(error);
+    if (yourGame) {
+      flow.setLoad({ state: 'in-progress', yourGame });
+    } else if (fromPreview && error instanceof ApiError && error.code === 'GAME_FULL') {
       await openGame(flow, SEAT_TAKEN);
     } else if (fromPreview) {
       flow.setLoad({
@@ -188,6 +201,10 @@ function GamePage({ gameId }: { gameId: string }) {
   if (load.state === 'loading') return <Spinner label="Opening game…" />;
 
   if (load.state === 'private') return <GameRefusal gameId={gameId} kind="private" />;
+
+  if (load.state === 'in-progress') {
+    return <PlayingElsewhere gameId={gameId} yourGame={load.yourGame} />;
+  }
 
   if (load.state === 'choose') {
     const { preview } = load;

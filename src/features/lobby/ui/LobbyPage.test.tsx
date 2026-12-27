@@ -1,7 +1,7 @@
 /**
  * F2: the lobby — create a game, join one by ID or link, your recent games.
  */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -221,7 +221,29 @@ describe('your current games', () => {
     },
   );
 
-  it('creating while you have a game (409 GAME_IN_PROGRESS) → what to do', async () => {
+  it.each([
+    ['active', 'Continue →'],
+    ['waiting', 'Open →'],
+  ] as const)(
+    'your game (%s) is the first thing in the lobby, above Create game: %s',
+    async (status, label) => {
+      backend((request) =>
+        request.path === '/me/game'
+          ? { status: 200, body: summary({ gameId: 'Top23456', status }) }
+          : undefined,
+      );
+      renderApp('/lobby');
+
+      const card = await screen.findByRole('link', { name: new RegExp(label) });
+      expect(card).toHaveAttribute('href', '/game/Top23456');
+      const create = screen.getByRole('button', { name: 'Create game' });
+      // The card comes before the forms in the page (DOCUMENT_POSITION_FOLLOWING = 4).
+      expect(card.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'Your current game' })).toContainElement(card);
+    },
+  );
+
+  it('creating while you have a game in progress (409 GAME_IN_PROGRESS) → the popup: Go back to it', async () => {
     backend((request) =>
       request.method === 'POST' && request.path === '/games'
         ? {
@@ -231,13 +253,13 @@ describe('your current games', () => {
         : undefined,
     );
     const user = userEvent.setup();
-    renderApp('/lobby');
+    const { router } = renderApp('/lobby');
 
     await user.click(await screen.findByRole('button', { name: 'Create game' }));
 
-    expect(
-      await screen.findByText("You're already playing a game. Finish it first."),
-    ).toBeInTheDocument();
+    const dialog = await screen.findByRole('alertdialog', { name: 'You have a game in progress' });
+    await user.click(within(dialog).getByRole('button', { name: 'Go back to it' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/game/Play2345'));
   });
 
   it('no Past games link or record in the lobby (both live on Past games, in the header)', async () => {
