@@ -164,7 +164,7 @@ export const gameViewSchema = z.object({
 export type GameView = z.infer<typeof gameViewSchema>;
 
 /**
- * POST /games, POST /games/:id/join, and GET /games/:id for a player: the game and your side.
+ * POST /games, POST /games/bot, and GET /games/:id for a player: the game and your side.
  * `role` is 'player' (backend #201; an older server doesn't send it).
  */
 export const gameWithColorSchema = gameViewSchema

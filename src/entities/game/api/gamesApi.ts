@@ -47,14 +47,6 @@ export const gamesApi = {
   },
 
   /**
-   * Take the empty seat. Harmless if you are already in the game (the creator opening their
-   * own link, a refresh): the game comes back unchanged with your color.
-   */
-  join(gameId: string): Promise<GameWithColor> {
-    return apiClient.post(`/games/${id(gameId)}/join`, { schema: gameWithColorSchema });
-  },
-
-  /**
    * Cancel your game while nobody has joined it (you're leaving the page). Its link stops
    * working. ApiError GAME_NOT_WAITING if the opponent joined in the meantime.
    */

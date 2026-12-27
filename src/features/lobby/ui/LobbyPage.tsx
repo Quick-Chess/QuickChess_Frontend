@@ -33,7 +33,7 @@ export default function LobbyPage() {
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <CreateGameForm onAuthFailed={logout} />
-        <JoinGameForm onAuthFailed={logout} />
+        <JoinGameForm />
         {/* Only when the server has bot games on (#59). */}
         <PlayComputerCard />
       </div>

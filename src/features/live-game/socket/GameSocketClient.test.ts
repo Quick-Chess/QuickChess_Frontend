@@ -71,6 +71,7 @@ function setUp(options: { active?: boolean } = {}) {
     presence: [],
     players: [],
     saved: [],
+    offer: [],
     spectators: [],
     error: [],
     hint: [],
@@ -365,6 +366,21 @@ describe('the save status (backend #221)', () => {
     latest().receive({ type: 'game_saved', saved: false });
 
     expect(events.saved).toEqual([true, false]);
+  });
+});
+
+describe('offers to someone not in the game (backend #222)', () => {
+  it("'seat_available' and 'seat_taken' become the offer event; join and watch are sent", () => {
+    const { client, events } = setUp();
+    accept();
+
+    latest().receive({ type: 'seat_available', canWatch: true });
+    latest().receive({ type: 'seat_taken' });
+    client.send({ type: 'join' });
+    client.send({ type: 'watch' });
+
+    expect(events.offer).toEqual([{ kind: 'join', canWatch: true }, { kind: 'watch' }]);
+    expect(latest().sent).toEqual([{ type: 'join' }, { type: 'watch' }]);
   });
 });
 

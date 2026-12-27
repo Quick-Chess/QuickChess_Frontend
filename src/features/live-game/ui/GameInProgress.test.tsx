@@ -1,7 +1,7 @@
 /**
  * One game per player (frontend #163; backend #175 and #207): the popup that leads to your game
- * when the server refuses with 409 GAME_IN_PROGRESS (the lobby's Create and Join, a shared game
- * link) or closes a spectator's connection with 4431. The popup never ends the other game.
+ * when the server refuses with 409 GAME_IN_PROGRESS (the lobby's Create, a game link, also
+ * opened from the lobby's Join) or closes a spectator's connection with 4431. The popup never ends the other game.
  */
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -78,9 +78,9 @@ describe('the lobby', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/game/${MINE}`));
   });
 
-  it('Join game with a game in progress → the popup; "Not now" closes it and stays in the lobby', async () => {
+  it('Join game with a game in progress → the game page says so with the popup; "Not now" closes it', async () => {
     const requests = backend((r) =>
-      r.method === 'POST' && r.path === '/games/Thrs2345/join' ? inProgress('active') : undefined,
+      r.method === 'GET' && r.path === '/games/Thrs2345' ? inProgress('active') : undefined,
     );
     const user = userEvent.setup();
     const { router } = renderApp('/lobby');
@@ -88,10 +88,11 @@ describe('the lobby', () => {
     await user.type(await screen.findByLabelText('Game ID or link'), 'Thrs2345');
     await user.click(screen.getByRole('button', { name: 'Join game' }));
     const dialog = await popup('You have a game in progress');
+    expect(router.state.location.pathname).toBe('/game/Thrs2345');
     await user.click(within(dialog).getByRole('button', { name: 'Not now' }));
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/lobby');
+    expect(FakeWebSocket.instances).toHaveLength(0);
     // Only a way to your game: nothing ends it.
     expect(requests.some((r) => r.method === 'DELETE' || r.path.endsWith('/resign'))).toBe(false);
   });
@@ -131,18 +132,6 @@ describe('a shared game link while you have a game', () => {
     );
     expect(screen.getByRole('link', { name: 'Go to the lobby' })).toHaveAttribute('href', '/lobby');
   });
-
-  it("an older server's 404, then the join → 409: the same popup", async () => {
-    backend((r) => {
-      if (r.method === 'GET' && r.path === '/games/Thrs2345')
-        return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
-      if (r.method === 'POST' && r.path === '/games/Thrs2345/join') return inProgress('active');
-      return undefined;
-    });
-    renderApp('/game/Thrs2345');
-
-    expect(await popup('You have a game in progress')).toBeInTheDocument();
-  });
 });
 
 describe('watching, then the server closes with 4431 (you started a game elsewhere)', () => {
@@ -160,6 +149,7 @@ describe('watching, then the server closes with 4431 (you started a game elsewhe
     });
     const user = userEvent.setup();
     const { router } = renderApp('/game/AbCd2345');
+    await user.click(await screen.findByRole('button', { name: 'Watch' }));
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     const socket = lastSocket();
     act(() => socket.open());
@@ -183,6 +173,7 @@ describe('watching, then the server closes with 4431 (you started a game elsewhe
       return undefined;
     });
     renderApp('/game/AbCd2345');
+    await userEvent.click(await screen.findByRole('button', { name: 'Watch' }));
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     const socket = lastSocket();
     act(() => socket.open());

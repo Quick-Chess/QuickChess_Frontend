@@ -1,23 +1,23 @@
 /**
- * A public game waiting for an opponent, opened by someone who isn't in it
- * (Quick-Chess/QuickChess_Backend#201): who created it, the colour you'd play, the time control,
- * and two choices, Join as player or Watch. A private game is joined at once instead
- * (GamePage.tsx), as before.
+ * A game waiting for an opponent, opened by someone who isn't in it
+ * (Quick-Chess/QuickChess_Backend#201, #222): who created it, the colour you'd play, the time
+ * control, and the choices: Join as player, Watch (a public game), or back to the lobby. Opening
+ * the link seats nobody: the choice is sent on the game's connection (GameSession.tsx).
  */
+import { Link } from 'react-router';
 import {
   timeControlText,
   VisibilityBadge,
   type Color,
   type GamePreview,
 } from '../../../entities/game/index.ts';
-import { Alert, Button, Card } from '../../../shared/ui/index.ts';
+import { Alert, Button, buttonClassName, Card } from '../../../shared/ui/index.ts';
 
 const colorName = (color: Color) => (color === 'white' ? 'White' : 'Black');
 
 export function JoinOrWatch(props: {
   preview: GamePreview;
-  joining: boolean;
-  /** Why the last join failed; or a notice such as "Someone just took the seat". */
+  /** A notice, if any. */
   message?: string;
   onJoin(): void;
   onWatch(): void;
@@ -29,7 +29,7 @@ export function JoinOrWatch(props: {
       <h1 className="text-2xl font-semibold">
         Game <span className="font-mono">{preview.gameId}</span>
       </h1>
-      <Card title="Join or watch">
+      <Card title={preview.canWatch ? 'Join or watch' : 'Join this game?'}>
         <p>
           <span className="font-medium">{preview.creator.name}</span> is waiting for an opponent.
         </p>
@@ -46,15 +46,14 @@ export function JoinOrWatch(props: {
         <Alert tone="warning">{props.message}</Alert>
         <div className="flex flex-wrap gap-2">
           {preview.canJoin && (
-            <Button variant="primary" busy={props.joining} onClick={props.onJoin}>
-              {props.joining ? 'Joining…' : 'Join as player'}
+            <Button variant="primary" onClick={props.onJoin}>
+              Join as player
             </Button>
           )}
-          {preview.canWatch && (
-            <Button disabled={props.joining} onClick={props.onWatch}>
-              Watch
-            </Button>
-          )}
+          {preview.canWatch && <Button onClick={props.onWatch}>Watch</Button>}
+          <Link to="/lobby" className={buttonClassName()}>
+            Back to lobby
+          </Link>
         </div>
       </Card>
     </section>

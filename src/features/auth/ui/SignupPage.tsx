@@ -73,7 +73,7 @@ export default function SignupPage() {
   return (
     <AuthCard title="Sign up">
       {gameId && (
-        <InviteNote gameId={gameId}>You'll join it as soon as your account is created.</InviteNote>
+        <InviteNote gameId={gameId}>It opens as soon as your account is created.</InviteNote>
       )}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field

@@ -1,11 +1,11 @@
 /**
- * A game joined somewhere else in the app (the lobby's "Join a game"), handed to the game page
- * in the router state, so the game is joined only once (GitHub issue #49).
+ * A game started somewhere else in the app (a new game against the computer), handed to the game
+ * page in the router state, so the page doesn't read it again (GitHub issue #49).
  *
- * The lobby joins over HTTP first, so errors (no such game, game full) show in the lobby; the game
- * page then uses that answer instead of joining again. A handed game is used only for its own id
- * and only while fresh: the router state survives a reload, and an old answer would show an old
- * position (the page then joins as usual).
+ * A handed game is used only for its own id and only while fresh: the router state survives a
+ * reload, and an old answer would show an old position (the page then reads it as usual).
+ * (Joining someone's game is never handed over: the game page asks, then joins on its connection,
+ * Quick-Chess/QuickChess_Backend#222.)
  */
 import { z } from 'zod';
 import { gameWithColorSchema, type GameWithColor } from './game.ts';

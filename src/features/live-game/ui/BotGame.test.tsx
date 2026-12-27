@@ -61,7 +61,7 @@ function backend(
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
     if (request.path === '/me/game') return { status: 200, body: null };
     if (request.path === '/bots') return { status: 200, body: CATALOG };
-    if (request.path.endsWith('/join')) {
+    if (/^\/games\/\w+$/.test(request.path)) {
       return { status: 200, body: { ...game, gameId: request.path.split('/')[2], yourColor } };
     }
     return undefined;
@@ -850,7 +850,7 @@ describe('coming back to a game against the computer (#131)', () => {
   it('a game that is simply not live when opened: Past games without that note', async () => {
     const game = botGame();
     backend(game, 'white', (request) => {
-      if (request.path.endsWith('/join')) {
+      if (/^\/games\/\w+$/.test(request.path)) {
         return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
       }
       if (request.path === `/me/past-games/${game.gameId}`) {
