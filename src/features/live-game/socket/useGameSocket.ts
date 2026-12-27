@@ -1,14 +1,15 @@
 /**
  * The live connection to one game, as React state: a GameSocketClient (GameSocketClient.ts, where
  * the connection's rules live: reconnects, close codes, the hidden-page rule, message checks)
- * whose events become `status`, `snapshot`, `opponentConnected`, `spectators`, `error` and
- * `lostAt`.
+ * whose events become `status`, `snapshot`, `opponentConnected`, `playersConnected`,
+ * `spectators`, `error` and `lostAt`.
  *
  * The same connection serves a player and a spectator of a public game (backend #201): the
  * snapshot's `yourColor` is null while watching, and becomes a colour when the spectator takes
  * the empty seat (no reconnect). `asPlayerSocket` narrows it for the player's view.
  *
- * Each browser tab opens its OWN connection. The Android app connects exactly like the website:
+ * Each browser tab opens its OWN connection; the server keeps one per user per game, so opening
+ * the game in another tab or device takes it over (status 'opened-elsewhere', backend #220). The Android app connects exactly like the website:
  * its page runs on https://chess.quadtekk.in, the API's site, so the WebView sends the cookie too
  * (GitHub issue #136).
  */
@@ -22,7 +23,12 @@ import {
 import { socketUrl } from '../../../shared/api/index.ts';
 import { onAppActiveChange } from '../../../shared/native/index.ts';
 import type { SignOutReason } from '../../auth/index.ts';
-import { GameSocketClient, type ConnectionStatus, type HintEvent } from './GameSocketClient.ts';
+import {
+  GameSocketClient,
+  type ConnectionStatus,
+  type HintEvent,
+  type PlayersPresence,
+} from './GameSocketClient.ts';
 
 export { isFinalStatus, type ConnectionStatus, type FinalStatus } from './GameSocketClient.ts';
 
@@ -63,6 +69,11 @@ export interface GameSocket {
   snapshot?: GameSnapshot;
   /** Undefined until the server says; then whether the opponent has the game open. */
   opponentConnected?: boolean;
+  /**
+   * Undefined until the server says (backend #220; older servers never do); then which players
+   * have the game open. Spectators get it too.
+   */
+  playersConnected?: PlayersPresence;
   /** How many watch the game now (backend #201): from the latest state or count message. */
   spectators: number;
   /** The last action the server refused (illegal move, not your turn, …). */
@@ -108,6 +119,7 @@ export function useGameSocket(options: {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [snapshot, setSnapshot] = useState<GameSnapshot | undefined>(options.initial);
   const [opponentConnected, setOpponentConnected] = useState<boolean>();
+  const [playersConnected, setPlayersConnected] = useState<PlayersPresence>();
   const [spectators, setSpectators] = useState(options.initial?.game.spectators ?? 0);
   const [error, setError] = useState<SocketError>();
   const [lostAt, setLostAt] = useState<number>();
@@ -147,6 +159,7 @@ export function useGameSocket(options: {
       setSpectators(game.spectators);
     });
     client.on('presence', setOpponentConnected);
+    client.on('players', setPlayersConnected);
     client.on('spectators', setSpectators);
     client.on('error', (refused) => setError({ ...refused, at: performance.now() }));
     client.on('hint', (answer) => setHint({ ...answer, at: performance.now() }));
@@ -180,6 +193,7 @@ export function useGameSocket(options: {
     status,
     snapshot,
     opponentConnected,
+    playersConnected,
     spectators,
     error,
     lostAt,

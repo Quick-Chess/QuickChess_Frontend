@@ -167,6 +167,32 @@ describe('opening a link to a public game being played', () => {
     expect(screen.getByText('White offered a draw.')).toBeInTheDocument();
   });
 
+  it("'presence' (backend #220) marks each player connected or not, as it arrives", async () => {
+    backend(watching(publicGame({ moves: [E4], firstMoveMsLeft: null })));
+    renderApp('/game/AbCd2345');
+    await connected();
+    serverSends(asSpectator(publicGame({ moves: [E4], firstMoveMsLeft: null })));
+    await screen.findAllByTitle('Connected');
+
+    serverSends({ type: 'presence', white: true, black: false });
+
+    expect(await screen.findByTitle('Disconnected')).toBeInTheDocument();
+    expect(screen.getAllByTitle('Connected')).toHaveLength(1);
+  });
+
+  it('opened on another device or tab (4410): "Watch here" connects again', async () => {
+    backend(watching(publicGame()));
+    renderApp('/game/AbCd2345');
+    await connected();
+    serverSends(asSpectator(publicGame()));
+    const sockets = FakeWebSocket.instances.length;
+
+    act(() => lastSocket().drop(4410, 'Game opened on another device'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Watch here' }));
+
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(sockets + 1));
+  });
+
   it('the end: the result by colour, then the connection closes; Back to lobby', async () => {
     backend(watching(publicGame()));
     renderApp('/game/AbCd2345');

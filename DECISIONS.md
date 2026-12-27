@@ -1796,3 +1796,21 @@ Backend Quick-Chess/QuickChess_Backend#202 (routes) and #210 (`visibility` on Pa
 - **Tests:** `PublicGames.test.tsx` (14), and in `GamePage.test.tsx` and `PastGames.test.tsx` the
   badges, the replay link and the name links. Removing the `youPlayed` redirect, the 404 retry or
   the plain text for a missing profile each makes tests fail.
+
+## Step F71 — One connection per game: a game opened elsewhere (4410), and both players' presence (GitHub issue #193)
+
+The backend keeps one connection per user per game (Quick-Chess/QuickChess_Backend#220): opening
+the same game on another device or tab takes it over and closes the older connection with `4410`.
+An open connection is no longer closed because its session ended; the session is checked only when
+connecting.
+
+| Decision                                                                              | Why                                                                                     |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `4410` is a final status, `opened-elsewhere`                                          | Any unknown code used to reconnect: two tabs would keep taking the game from each other |
+| **Play here** / **Watch here** connects again (a new `GameConnection` key)            | Taking the game back is the person's choice, never automatic                            |
+| The new connection starts without the page's first state                              | The server sends the current one at once; the old one could be stale                    |
+| Spectators read each player's dot from `presence`, falling back to `disconnectMsLeft` | Live from the server, as players see it; an older server still works                    |
+
+- **Tests:** `GameSocketClient.test.ts` (4410 final, `presence` → `players`, reset on a drop),
+  `GamePage.test.tsx` (the screen; **Play here** reconnects), `Spectator.test.tsx` (the dots from
+  `presence`; **Watch here**).

@@ -1036,3 +1036,46 @@ describe('signed in on another device during a game (one device per account, bac
     expect(FakeWebSocket.instances).toHaveLength(sockets);
   });
 });
+
+describe('opened on another device or tab (one connection per game, backend #220)', () => {
+  async function connected() {
+    backend(sampleGame(), 'white');
+    renderApp('/game/AbCd2345', ['/lobby']);
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
+    act(() => lastSocket().open());
+    act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
+    stateIs(sampleGame());
+  }
+
+  it('4410 → says the game is open elsewhere; nothing reconnects by itself', async () => {
+    await connected();
+    const sockets = FakeWebSocket.instances.length;
+
+    act(() => lastSocket().drop(4410, 'Game opened on another device'));
+
+    expect(
+      await screen.findByText(/This game is open on another device or tab/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play here' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the lobby' })).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(FakeWebSocket.instances).toHaveLength(sockets);
+  });
+
+  it('"Play here" connects again: this tab takes the game back', async () => {
+    await connected();
+    act(() => lastSocket().drop(4410, 'Game opened on another device'));
+    const sockets = FakeWebSocket.instances.length;
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Play here' }));
+
+    await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(sockets + 1));
+    act(() => lastSocket().open());
+    act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
+    stateIs(sampleGame());
+    expect(
+      screen.queryByText(/This game is open on another device or tab/),
+    ).not.toBeInTheDocument();
+  });
+});

@@ -20,8 +20,9 @@
  *   - 4409 (the session ended: signed out, ended by an admin, account suspended):
  *     `authFailed`, never again; there is nothing to renew. "Signed in on another device" (one
  *     device per account, backend #163) keeps that reason for the login screen;
- *   - final codes (FINAL_STATUSES: 4000, 4403, 4404, 4429, 4426, 4430): that status, never
- *     again;
+ *   - final codes (FINAL_STATUSES: 4000, 4403, 4404, 4410, 4429, 4426, 4430, 4431): that status,
+ *     never again. 4410: this game was opened on another device or tab (backend #220), which
+ *     has it now; reconnecting would take it back, so only the person does that ("Play here");
  *   - anything else: reconnect.
  * - **Hidden page during an active game** (another tab or app; on phones the app in the
  *   background, GitHub issue #74): the connection is closed on purpose, so the server's 1-minute
@@ -49,9 +50,17 @@ import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
  *   full       a public game with as many spectators as it takes (backend #201)
  *   limited    too many messages or connections
  *   outdated   this app version is too old for the server (backend #100)
+ *   opened-elsewhere  you opened this game on another device or tab, which has it now (#220)
  */
 export type FinalStatus =
-  'ended' | 'not-found' | 'private' | 'full' | 'playing-elsewhere' | 'limited' | 'outdated';
+  | 'ended'
+  | 'not-found'
+  | 'private'
+  | 'full'
+  | 'playing-elsewhere'
+  | 'opened-elsewhere'
+  | 'limited'
+  | 'outdated';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | FinalStatus;
 
@@ -63,6 +72,7 @@ const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
   [CLOSE_CODES.UPGRADE_REQUIRED]: 'outdated',
   [CLOSE_CODES.SPECTATORS_FULL]: 'full',
   [CLOSE_CODES.PLAYING_ANOTHER_GAME]: 'playing-elsewhere',
+  [CLOSE_CODES.GAME_OPENED_ELSEWHERE]: 'opened-elsewhere',
 };
 
 const FINAL: ReadonlySet<ConnectionStatus> = new Set(
@@ -76,6 +86,12 @@ export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
 
 /** Why the session is gone: undefined (log in again) or another device took over. */
 export type AuthFailure = 'signed-in-elsewhere' | undefined;
+
+/** Which players have the game open. */
+export interface PlayersPresence {
+  white: boolean;
+  black: boolean;
+}
 
 /** A hint from the server, stamped with the position it is for. */
 export interface HintEvent {
@@ -96,6 +112,11 @@ export interface GameSocketEvents {
   spectators: number;
   /** Whether the opponent has the game open; undefined: unknown (this side is disconnected). */
   presence: boolean | undefined;
+  /**
+   * Which players have the game open (backend #220, spectators too); undefined: unknown (this
+   * side is disconnected, or an older server that doesn't send it).
+   */
+  players: PlayersPresence | undefined;
   /** The server refused an action (illegal move, not your turn, …); details: e.g. retryable. */
   error: { code: string; message: string; details?: unknown };
   /**
@@ -135,6 +156,7 @@ export class GameSocketClient {
     status: new Set(),
     state: new Set(),
     presence: new Set(),
+    players: new Set(),
     spectators: new Set(),
     error: new Set(),
     hint: new Set(),
@@ -241,6 +263,9 @@ export class GameSocketClient {
       case 'opponent_presence':
         this.#emit('presence', message.connected);
         break;
+      case 'presence':
+        this.#emit('players', { white: message.white, black: message.black });
+        break;
       case 'spectators':
         this.#emit('spectators', message.count);
         break;
@@ -279,6 +304,7 @@ export class GameSocketClient {
       this.#stop();
       this.#setStatus(finalStatus);
       this.#emit('presence', undefined);
+      this.#emit('players', undefined);
       return;
     }
     if (event.code === CLOSE_CODES.SESSION_ENDED) {
@@ -294,6 +320,7 @@ export class GameSocketClient {
     }
     this.#setStatus('reconnecting');
     this.#emit('presence', undefined);
+    this.#emit('players', undefined);
     if (this.#away) return; // closed on purpose; reconnects when the page is shown again
     this.#reconnectLater();
   }
