@@ -19,6 +19,15 @@ export const gameKeys = {
       : ([...gameKeys.all, 'stats'] as const),
 };
 
+/** Public replays and profiles (#182). A username is keyed in lower case: any case finds it. */
+export const playerKeys = {
+  all: ['players'] as const,
+  publicGame: (gameId: string) => [...playerKeys.all, 'public-game', gameId] as const,
+  profile: (username: string) => [...playerKeys.all, username.toLowerCase(), 'profile'] as const,
+  publicGames: (username: string) =>
+    [...playerKeys.all, username.toLowerCase(), 'public-games'] as const,
+};
+
 /** TanStack Query keys for the computer opponent (#58). */
 export const botKeys = {
   all: ['bots'] as const,

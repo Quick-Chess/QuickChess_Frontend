@@ -149,6 +149,8 @@ export function LiveGame(props: LiveGameOptions) {
                 result={game.result}
                 yourColor={yourColor}
                 bot={bot}
+                visibility={game.visibility}
+                gameId={game.gameId}
                 onClose={closeResult}
                 closeLabel="Review"
                 footer={<BotChangeSettings bot={bot} yourColor={yourColor} primary />}
@@ -161,6 +163,8 @@ export function LiveGame(props: LiveGameOptions) {
               <GameOverPanel
                 result={game.result}
                 yourColor={yourColor}
+                visibility={game.visibility}
+                gameId={game.gameId}
                 onClose={viewSavedGame}
                 closeOnBackdrop
               />

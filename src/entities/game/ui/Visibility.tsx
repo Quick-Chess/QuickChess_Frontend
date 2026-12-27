@@ -52,6 +52,27 @@ export function VisibilityBadge({ visibility }: { visibility: Visibility }) {
 }
 
 /**
+ * A finished game's visibility, saying who sees it (#182): "Public · on both players' profiles"
+ * or "Private · only you two can see it" (a game against the computer: "only you"). It can't be
+ * changed: it was chosen when the game was created.
+ */
+export function SavedVisibility(props: { visibility: Visibility; vsComputer?: boolean }) {
+  const pub = props.visibility === 'public';
+  const note = pub
+    ? props.vsComputer
+      ? 'on your profile'
+      : 'on both players’ profiles'
+    : props.vsComputer
+      ? 'only you can see it'
+      : 'only you two can see it';
+  return (
+    <Badge tone={pub ? 'accent' : 'neutral'} className="font-normal">
+      <span className="font-semibold">{pub ? 'Public' : 'Private'}</span> · {note}
+    </Badge>
+  );
+}
+
+/**
  * How many watch the game: "3 watching". Nothing while nobody does. Shown, not announced: it
  * can change often.
  */

@@ -8,6 +8,8 @@
  *   /past-games    your finished games, filter + pages        (needs a login)
  *   /past-games/:gameId  replay of one finished game          (needs a login)
  *   /past-games/:gameId/analysis  its analysis on the device  (needs a login; #130)
+ *   /games/:gameId/replay  a public game's replay (#182)      (needs a login)
+ *   /players/:username     a player's profile (#182)          (needs a login)
  *   /insights      how QuickChess is doing (charts)           (needs a login)
  *   /download      get the Android app / iPhone Home Screen   (anyone)
  *   /docs          documentation overview                     (anyone)
@@ -24,6 +26,7 @@ import { DownloadPage } from './features/download/index.ts';
 import { loadInsightsPage } from './features/insights/index.ts';
 import { GameRoute } from './features/live-game/index.ts';
 import { LobbyPage } from './features/lobby/index.ts';
+import { PlayerProfileRoute, PublicReplayRoute } from './features/public-games/index.ts';
 import NotFoundPage from './screens/NotFoundPage.tsx';
 
 // The charts library loads only when the page is opened.
@@ -84,6 +87,22 @@ export function AppRoutes() {
             <Suspense fallback={<p className="text-ink-subtle">Opening the analysis…</p>}>
               <AnalysisPage />
             </Suspense>
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/games/:gameId/replay"
+        element={
+          <RequireSession>
+            <PublicReplayRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/players/:username"
+        element={
+          <RequireSession>
+            <PlayerProfileRoute />
           </RequireSession>
         }
       />

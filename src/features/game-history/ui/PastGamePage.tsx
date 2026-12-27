@@ -39,8 +39,9 @@ import {
   useReplay,
   formatClock,
   GameBoard,
+  SavedVisibility,
 } from '../../../entities/game/index.ts';
-import { type Player } from '../../../entities/player/index.ts';
+import { PlayerLink, type Player } from '../../../entities/player/index.ts';
 import { ApiError } from '../../../shared/api/index.ts';
 import { Alert, Badge, buttonClassName } from '../../../shared/ui/index.ts';
 import { AssistedBadge, OpponentName } from './SavedGameParts.tsx';
@@ -138,9 +139,12 @@ function Replay({ game, endedWhileAway }: { game: PastGame; endedWhileAway: bool
             </Alert>
           )}
           <p className="flex flex-wrap items-center gap-2 text-stone-300">
-            <OpponentName name={game[opponentColor].name} bot={game.bot} />
+            <OpponentName name={game[opponentColor].name} bot={game.bot} link />
             {game.outcome === 'aborted' && <Badge className="uppercase">Aborted</Badge>}
             {game.assisted && <AssistedBadge />}
+            {game.visibility && (
+              <SavedVisibility visibility={game.visibility} vsComputer={game.bot !== null} />
+            )}
           </p>
         </div>
 
@@ -210,8 +214,8 @@ function PlayerBar(props: {
             <span className="font-medium">{botLabel(bot)}</span>
           </span>
         ) : (
-          <span className="font-medium">
-            {player.name}
+          <span>
+            <PlayerLink name={player.name} />
             {you && <span className="text-stone-400"> — you</span>}
           </span>
         )}

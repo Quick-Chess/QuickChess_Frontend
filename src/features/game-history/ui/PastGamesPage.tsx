@@ -21,6 +21,7 @@ import {
   type OpponentFilter,
   type PastGamesPage,
   type ResultFilter,
+  VisibilityBadge,
   resultReason,
 } from '../../../entities/game/index.ts';
 import { cx } from '../../../shared/ui/index.ts';
@@ -182,6 +183,7 @@ function GameList(props: { data: PastGamesPage; filtered: boolean; onPage(page: 
                 <OpponentName name={game.opponent.name} bot={game.bot} />
               </span>
               {game.assisted && <AssistedBadge />}
+              {game.visibility && <VisibilityBadge visibility={game.visibility} />}
               <span className="text-sm text-stone-300">
                 {resultReason(game.result, game.yourColor)}
               </span>
