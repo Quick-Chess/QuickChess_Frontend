@@ -21,6 +21,7 @@ import {
   type PublicGameSummary,
 } from '../../../entities/game/index.ts';
 import { ApiError } from '../../../shared/api/index.ts';
+import { countOf, noun } from '../../../shared/lib/plural.ts';
 import { useDocumentTitle } from '../../../shared/lib/useDocumentTitle.ts';
 import { Alert, Badge, Button, listClassName, PageHeader } from '../../../shared/ui/index.ts';
 import { displayName, useSession } from '../../auth/index.ts';
@@ -110,16 +111,17 @@ function Record({ label, stats }: { label: string; stats: PlayerStats }) {
       <dt className="text-sm text-ink-muted">{label}</dt>
       <dd className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
         <span>
-          <span className="font-semibold">{stats.played}</span> games
+          <span className="font-semibold">{stats.played}</span> {noun(stats.played, 'game')}
         </span>
         <span>
-          <span className="font-semibold">{stats.wins}</span> wins
+          <span className="font-semibold">{stats.wins}</span> {noun(stats.wins, 'win')}
         </span>
         <span>
-          <span className="font-semibold">{stats.losses}</span> losses
+          <span className="font-semibold">{stats.losses}</span>{' '}
+          {noun(stats.losses, 'loss', 'losses')}
         </span>
         <span>
-          <span className="font-semibold">{stats.draws}</span> draws
+          <span className="font-semibold">{stats.draws}</span> {noun(stats.draws, 'draw')}
         </span>
         <span>
           <span className="font-semibold">{rate}</span> won
@@ -208,7 +210,7 @@ function GameRow({ game }: { game: PublicGameSummary }) {
       {game.assisted && <AssistedBadge />}
       <span className="text-sm text-stone-300">{resultReason(game.result, null)}</span>
       <span className="ml-auto text-right text-xs text-stone-400">
-        {timeControlText(game.timeControl)} · {game.movesPlayed} moves ·{' '}
+        {timeControlText(game.timeControl)} · {countOf(game.movesPlayed, 'move')} ·{' '}
         {new Date(game.endedAt).toLocaleDateString(undefined, {
           day: 'numeric',
           month: 'short',

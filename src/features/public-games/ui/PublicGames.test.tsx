@@ -73,6 +73,7 @@ describe('the public replay', () => {
     }
     expect(screen.getByText('White won')).toBeInTheDocument();
     expect(screen.getByText('Black resigned.')).toBeInTheDocument();
+    expect(screen.getByText(/· 2 moves ·/)).toBeInTheDocument();
     expect(screen.getByText('Public').parentElement).toHaveTextContent(
       'Public · on both players’ profiles',
     );
@@ -228,7 +229,7 @@ describe('the profile', () => {
     expect(document.title).toBe('carol · QuickChess');
     expect(screen.getByText(/Joined March 2026/)).toBeInTheDocument();
     const people = screen.getByText('Against people').parentElement!;
-    expect(people).toHaveTextContent('8 games5 wins2 losses1 draws63% won');
+    expect(people).toHaveTextContent('8 games5 wins2 losses1 draw63% won');
     expect(screen.getByText('Against the computer').parentElement!).toHaveTextContent('— won');
 
     const link = await screen.findByRole('link', { name: /vs dave/ });
@@ -287,6 +288,28 @@ describe('the profile', () => {
     await act(async () => answer?.());
     expect(await screen.findByText('No public games yet.')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Loading games' })).not.toBeInTheDocument();
+  });
+
+  it('counts of one are singular: 1 game, 1 win, 1 loss, 1 draw, 1 move (#190)', async () => {
+    profileBackend(
+      { first: { games: [row({ movesPlayed: 1 })], nextCursor: null } },
+      profile({
+        stats: {
+          human: { played: 1, wins: 1, losses: 1, draws: 1 },
+          bot: { played: 0, wins: 0, losses: 0, draws: 0 },
+        },
+      }),
+    );
+    renderApp('/players/carol');
+
+    expect(await screen.findByText('Against people')).toBeInTheDocument();
+    expect(screen.getByText('Against people').parentElement!).toHaveTextContent(
+      '1 game1 win1 loss1 draw100% won',
+    );
+    expect(screen.getByText('Against the computer').parentElement!).toHaveTextContent(
+      '0 games0 wins0 losses0 draws',
+    );
+    expect(await screen.findByRole('link', { name: /vs dave/ })).toHaveTextContent('1 move ·');
   });
 
   it('no public games → "No public games yet."', async () => {
