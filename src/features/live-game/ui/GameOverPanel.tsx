@@ -12,7 +12,7 @@ import {
   type Visibility,
 } from '../../../entities/game/index.ts';
 import { CopyLinkButton } from './GameHeaderButtons.tsx';
-import { Button, buttonClassName } from '../../../shared/ui/index.ts';
+import { Alert, Button, buttonClassName } from '../../../shared/ui/index.ts';
 
 /**
  * Shown over the board when the game ends.
@@ -25,6 +25,10 @@ import { Button, buttonClassName } from '../../../shared/ui/index.ts';
  *
  * Both say whether the game is public or private (#182; it was chosen at creation and can't be
  * changed), and a public game offers Copy replay link (/games/<id>/replay).
+ *
+ * Whether the game was saved (`game_saved`, Quick-Chess/QuickChess_Backend#221): "Saved in your
+ * past games", or that it could not be saved; then there is no past game to open or share, so the
+ * visibility and the replay link are left out (LiveGame also turns View board into Close).
  */
 export function GameOverPanel(props: {
   result: GameResult;
@@ -43,6 +47,8 @@ export function GameOverPanel(props: {
   /** The game's visibility and id: the badge, and the replay link of a public game. */
   visibility?: Visibility;
   gameId?: string;
+  /** Whether the server saved the game (#221); undefined: not said (yet, or an older server). */
+  saved?: boolean;
 }) {
   const {
     result,
@@ -55,6 +61,7 @@ export function GameOverPanel(props: {
     closeOnBackdrop = false,
     visibility,
     gameId,
+    saved,
   } = props;
   const won = result.winner === yourColor;
   const lost = result.winner !== null && !won;
@@ -94,7 +101,13 @@ export function GameOverPanel(props: {
           {bot ? botResultHeadline(result, yourColor, bot) : resultHeadline(result, yourColor)}
         </p>
         <p className="text-sm text-stone-300">{resultReason(result, yourColor)}</p>
-        {visibility && (
+        {saved === true && <p className="text-xs text-stone-400">Saved in your past games.</p>}
+        {saved === false && (
+          <Alert tone="warning">
+            This game could not be saved, so it isn’t in your past games.
+          </Alert>
+        )}
+        {visibility && saved !== false && (
           <div className="flex flex-col items-center gap-2">
             <SavedVisibility visibility={visibility} vsComputer={bot !== undefined} />
             {visibility === 'public' && gameId && (

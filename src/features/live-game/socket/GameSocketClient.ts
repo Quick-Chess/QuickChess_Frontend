@@ -117,6 +117,8 @@ export interface GameSocketEvents {
    * side is disconnected, or an older server that doesn't send it).
    */
   players: PlayersPresence | undefined;
+  /** After the result (backend #221): whether the finished game is in your past games. */
+  saved: boolean;
   /** The server refused an action (illegal move, not your turn, …); details: e.g. retryable. */
   error: { code: string; message: string; details?: unknown };
   /**
@@ -157,6 +159,7 @@ export class GameSocketClient {
     state: new Set(),
     presence: new Set(),
     players: new Set(),
+    saved: new Set(),
     spectators: new Set(),
     error: new Set(),
     hint: new Set(),
@@ -265,6 +268,9 @@ export class GameSocketClient {
         break;
       case 'presence':
         this.#emit('players', { white: message.white, black: message.black });
+        break;
+      case 'game_saved':
+        this.#emit('saved', message.saved);
         break;
       case 'spectators':
         this.#emit('spectators', message.count);

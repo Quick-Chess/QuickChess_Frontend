@@ -641,6 +641,53 @@ describe('game over', () => {
     expect(within(panel).queryByRole('button', { name: /replay link/ })).not.toBeInTheDocument();
   });
 
+  it('saved (game_saved, backend #221): says it is in your past games; View board as before', async () => {
+    await openGame(sampleGame({ visibility: 'public' }));
+    stateIs(won({ visibility: 'public' }));
+
+    serverSends({ type: 'game_saved', saved: true });
+
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+    expect(await within(panel).findByText('Saved in your past games.')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'View board' })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Copy replay link' })).toBeInTheDocument();
+  });
+
+  it('not saved (#221): says so; Close keeps the final board; no visibility or replay link', async () => {
+    const requests = backend(sampleGame({ visibility: 'public' }), 'white');
+    renderApp('/game/AbCd2345', ['/lobby']);
+    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
+    act(() => lastSocket().open());
+    act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
+    const user = userEvent.setup();
+    stateIs(won({ visibility: 'public' }));
+
+    serverSends({ type: 'game_saved', saved: false });
+
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+    expect(
+      await within(panel).findByText(
+        /This game could not be saved, so it isn’t in your past games/,
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText('Public')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: /replay link/ })).not.toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alertdialog', { name: 'Game over' })).not.toBeInTheDocument();
+    expect(requests.some((r) => r.path.startsWith('/me/past-games'))).toBe(false);
+  });
+
+  it('an older server sends no save status: the panel is as before', async () => {
+    await openGame();
+    stateIs(won());
+
+    const panel = screen.getByRole('alertdialog', { name: 'Game over' });
+    expect(within(panel).queryByText(/past games/)).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'View board' })).toBeInTheDocument();
+  });
+
   it('the players’ names open their profiles (#182)', async () => {
     await openGame();
     expect(screen.getByRole('link', { name: 'bob' })).toHaveAttribute('href', '/players/bob');

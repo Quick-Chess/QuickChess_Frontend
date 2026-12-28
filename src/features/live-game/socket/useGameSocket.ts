@@ -74,6 +74,11 @@ export interface GameSocket {
    * have the game open. Spectators get it too.
    */
   playersConnected?: PlayersPresence;
+  /**
+   * After the result (backend #221): whether the finished game was saved, i.e. is in your past
+   * games. Undefined until the server says (older servers never do).
+   */
+  saved?: boolean;
   /** How many watch the game now (backend #201): from the latest state or count message. */
   spectators: number;
   /** The last action the server refused (illegal move, not your turn, …). */
@@ -120,6 +125,7 @@ export function useGameSocket(options: {
   const [snapshot, setSnapshot] = useState<GameSnapshot | undefined>(options.initial);
   const [opponentConnected, setOpponentConnected] = useState<boolean>();
   const [playersConnected, setPlayersConnected] = useState<PlayersPresence>();
+  const [saved, setSaved] = useState<boolean>();
   const [spectators, setSpectators] = useState(options.initial?.game.spectators ?? 0);
   const [error, setError] = useState<SocketError>();
   const [lostAt, setLostAt] = useState<number>();
@@ -160,6 +166,7 @@ export function useGameSocket(options: {
     });
     client.on('presence', setOpponentConnected);
     client.on('players', setPlayersConnected);
+    client.on('saved', setSaved);
     client.on('spectators', setSpectators);
     client.on('error', (refused) => setError({ ...refused, at: performance.now() }));
     client.on('hint', (answer) => setHint({ ...answer, at: performance.now() }));
@@ -194,6 +201,7 @@ export function useGameSocket(options: {
     snapshot,
     opponentConnected,
     playersConnected,
+    saved,
     spectators,
     error,
     lostAt,
