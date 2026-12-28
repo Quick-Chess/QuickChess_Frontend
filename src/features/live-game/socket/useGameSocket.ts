@@ -28,7 +28,10 @@ import {
   type ConnectionStatus,
   type HintEvent,
   type PlayersPresence,
+  type SocketOffer,
 } from './GameSocketClient.ts';
+
+export type { SocketOffer } from './GameSocketClient.ts';
 
 export { isFinalStatus, type ConnectionStatus, type FinalStatus } from './GameSocketClient.ts';
 
@@ -79,6 +82,11 @@ export interface GameSocket {
    * games. Undefined until the server says (older servers never do).
    */
   saved?: boolean;
+  /**
+   * You aren't in the game yet (backend #222): the server's offer, until you answer it (join or
+   * watch) and the game's state arrives. Undefined for a player or spectator.
+   */
+  offer?: SocketOffer;
   /** How many watch the game now (backend #201): from the latest state or count message. */
   spectators: number;
   /** The last action the server refused (illegal move, not your turn, …). */
@@ -99,6 +107,10 @@ export interface GameSocket {
   takeback(): void;
   /** Bot games only (#128): ask for a hint (answered with `hint` or an error). */
   requestHint(): void;
+  /** Take the empty seat (backend #222): after a 'join' offer, or while watching a waiting game. */
+  join(): void;
+  /** Watch the game (backend #222), after the offer. */
+  watch(): void;
 }
 
 /** The socket of a player (`yourColor` set), for the player's view; undefined while watching. */
@@ -126,6 +138,7 @@ export function useGameSocket(options: {
   const [opponentConnected, setOpponentConnected] = useState<boolean>();
   const [playersConnected, setPlayersConnected] = useState<PlayersPresence>();
   const [saved, setSaved] = useState<boolean>();
+  const [offer, setOffer] = useState<SocketOffer>();
   const [spectators, setSpectators] = useState(options.initial?.game.spectators ?? 0);
   const [error, setError] = useState<SocketError>();
   const [lostAt, setLostAt] = useState<number>();
@@ -161,12 +174,14 @@ export function useGameSocket(options: {
       if (next === 'reconnecting') setLostAt((before) => before ?? performance.now());
     });
     client.on('state', ({ game, yourColor }) => {
+      setOffer(undefined); // in the game now: the offer was answered
       setSnapshot({ game, yourColor, receivedAt: performance.now() });
       setSpectators(game.spectators);
     });
     client.on('presence', setOpponentConnected);
     client.on('players', setPlayersConnected);
     client.on('saved', setSaved);
+    client.on('offer', setOffer);
     client.on('spectators', setSpectators);
     client.on('error', (refused) => setError({ ...refused, at: performance.now() }));
     client.on('hint', (answer) => setHint({ ...answer, at: performance.now() }));
@@ -202,6 +217,7 @@ export function useGameSocket(options: {
     opponentConnected,
     playersConnected,
     saved,
+    offer,
     spectators,
     error,
     lostAt,
@@ -214,5 +230,7 @@ export function useGameSocket(options: {
     declineDraw: () => send({ type: 'decline_draw' }),
     takeback: () => send({ type: 'takeback' }),
     requestHint: () => send({ type: 'request_hint' }),
+    join: () => send({ type: 'join' }),
+    watch: () => send({ type: 'watch' }),
   };
 }

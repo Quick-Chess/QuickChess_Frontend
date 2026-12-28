@@ -1828,3 +1828,31 @@ The backend saves a finished game before it leaves memory and tells the players,
 
 - **Tests:** `GameSocketClient.test.ts` (`game_saved` → `saved`), `GamePage.test.tsx` (saved, not
   saved with **Close**, an older server).
+
+## Step F73 — Join and watch over the WebSocket (GitHub issue #192)
+
+The backend no longer has `POST /games/:id/join` (Quick-Chess/QuickChess_Backend#222). Someone
+who opens a game they aren't playing connects as a visitor: the server sends
+`seat_available { canWatch }` (a waiting game) or `seat_taken` (a public game being played) and
+nothing of the game until the answer, `join` or `watch`.
+
+| Where                         | What happens                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| A waiting public game's link  | "Join or watch" (as before), now with **Back to lobby**; the choice is sent once the server offers it        |
+| A waiting private game's link | "Join this game?": asked first, no longer joined at once                                                     |
+| A public game being played    | "Watch this game?", naming both players; nothing connects until **Watch**                                    |
+| The lobby's **Join game**     | Opens the game page, which asks (decided with the maintainer: always ask). Errors show there                 |
+| Lost seat, public game        | `seat_taken` → "Someone just took the seat. You can still watch." with **Watch**                             |
+| Lost seat, private game       | `error GAME_FULL`, then `4403` → "Someone just took the seat. This game is private, so it can’t be watched." |
+| A spectator's **Join**        | `join` on the connection; `GAME_FULL` → "Someone just took the seat", still watching                         |
+
+- **The choice is remembered for the connection** (`intent` in `GameSession`): sent once per offer
+  that allows it, so **Play here** / **Watch here** after a takeover (4410) answers the new offer by
+  itself.
+- **The 404 fallback is gone:** an older server answered 404 for anyone else's game, and the page
+  joined to find out. Now `GAME_NOT_FOUND` opens Past games.
+- `joinedGame.ts` stays for a new bot game only.
+- **Tests:** `GameSocketClient.test.ts` (the offers, `join` / `watch`), `Spectator.test.tsx` (the
+  three cards, both races, a spectator's join, takeover), `LobbyPage.test.tsx`,
+  `GameInProgress.test.tsx`, `LoginPage.test.tsx`; the other tests answer `GET /games/:id`
+  instead of the join.

@@ -4,9 +4,10 @@
  *
  * - **No game actions** and no analysis: those are the players' own. Nothing is ever sent.
  * - **The board** starts with White at the bottom; Flip board turns it.
- * - **Join as player** while a seat is empty: the same connection becomes a player's (the server
- *   switches it, no reconnect); GameSession.tsx then shows the player's view. If someone else
- *   was faster: "Someone just took the seat", and you keep watching.
+ * - **Join as player** while a seat is empty: 'join' on this connection (backend #222), which
+ *   becomes a player's (the server switches it, no reconnect); GameSession.tsx then shows the
+ *   player's view. If someone else was faster: "Someone just took the seat", and you keep
+ *   watching.
  * - **Away players**: the server's `presence` (both players, backend #220) as it arrives, else
  *   the state (`disconnectMsLeft`).
  */
@@ -16,7 +17,6 @@ import {
   clockMsLeft,
   disconnectMsLeft,
   firstMoveMsLeft,
-  gamesApi,
   GameBoard,
   spectatorStatusText,
   useNow,
@@ -24,10 +24,8 @@ import {
   WatchingCount,
   type Color,
 } from '../../../entities/game/index.ts';
-import { ApiError, isSessionRejected } from '../../../shared/api/index.ts';
-import { toUserMessage } from '../../../shared/lib/errors.ts';
 import { Alert, Button } from '../../../shared/ui/index.ts';
-import { signOutReasonOf, type SignOutReason } from '../../auth/index.ts';
+import type { SignOutReason } from '../../auth/index.ts';
 import { isFinalStatus, type GameSnapshot, type GameSocket } from '../socket/useGameSocket.ts';
 import { ConnectionBadge } from './GameHeaderButtons.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
@@ -44,7 +42,7 @@ export function SpectatorGame(props: {
   notice?: string;
   onAuthFailed(reason?: SignOutReason): void;
 }) {
-  const { socket, snapshot, gameId } = props;
+  const { socket, snapshot } = props;
   const { game, receivedAt } = snapshot;
   const [bottom, setBottom] = useState<Color>('white');
   const now = useNow(game.status === 'active');
@@ -53,7 +51,7 @@ export function SpectatorGame(props: {
 
   const emptySeat = game.white === null || game.black === null;
   const canJoin = game.status === 'waiting' && emptySeat && !connectionOver;
-  const join = useJoinFromWatching(gameId, props.onAuthFailed);
+  const join = useJoinFromWatching(socket);
 
   const bar = (color: Color) => {
     const isBot = game.bot?.color === color;
@@ -131,7 +129,7 @@ export function SpectatorGame(props: {
 
         {canJoin && (
           <div className="space-y-2">
-            <Button variant="primary" busy={join.busy} onClick={() => void join.run()}>
+            <Button variant="primary" busy={join.busy} onClick={join.run}>
               {join.busy ? 'Joining…' : 'Join as player'}
             </Button>
             <Alert tone={join.lostRace ? 'warning' : 'error'}>{join.message}</Alert>
@@ -165,31 +163,24 @@ export function SpectatorGame(props: {
 }
 
 /**
- * Join as player from the spectator view. Success needs nothing here: the server switches this
- * connection to a player's, and its next state (with your colour) brings the player's view.
+ * Join as player from the spectator view: 'join' on this connection (backend #222). Success needs
+ * nothing here: the server switches the connection to a player's, and its next state (with your
+ * colour) brings the player's view. A refusal is the server's next error (GAME_FULL: someone was
+ * faster, and you keep watching).
  */
-function useJoinFromWatching(gameId: string, onAuthFailed: (reason?: SignOutReason) => void) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string>();
-  const [lostRace, setLostRace] = useState(false);
-  async function run() {
-    setBusy(true);
-    setMessage(undefined);
-    try {
-      await gamesApi.join(gameId);
-      // Stays "Joining…" until the player's state arrives on the connection.
-    } catch (error) {
-      setBusy(false);
-      if (isSessionRejected(error)) {
-        onAuthFailed(signOutReasonOf(error));
-        return;
-      }
-      const full = error instanceof ApiError && error.code === 'GAME_FULL';
-      setLostRace(full);
-      setMessage(
-        full ? 'Someone just took the seat. You’re still watching.' : toUserMessage(error),
-      );
-    }
-  }
-  return { busy, message, lostRace, run };
+function useJoinFromWatching(socket: GameSocket) {
+  const [askedAt, setAskedAt] = useState<number>();
+  const answer =
+    askedAt !== undefined && socket.error && socket.error.at >= askedAt ? socket.error : undefined;
+  const lostRace = answer?.code === 'GAME_FULL';
+  return {
+    busy: askedAt !== undefined && !answer,
+    lostRace,
+    message:
+      answer && (lostRace ? 'Someone just took the seat. You’re still watching.' : answer.message),
+    run() {
+      setAskedAt(performance.now());
+      socket.join();
+    },
+  };
 }

@@ -208,7 +208,7 @@ describe('an earlier session', () => {
 describe('pages that need a player', () => {
   it('a game link while logged out → login, then back to that game', async () => {
     const requests = fakeBackend((request) => {
-      if (request.path === '/games/AbCd2345/join') {
+      if (request.method === 'GET' && request.path === '/games/AbCd2345') {
         return { status: 200, body: { ...sampleGame(), yourColor: 'white' } };
       }
       return backend(request);
@@ -221,7 +221,7 @@ describe('pages that need a player', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
-    expect(requests.some((r) => r.path === '/games/AbCd2345/join')).toBe(true);
+    expect(requests.some((r) => r.path === '/games/AbCd2345')).toBe(true);
   });
 
   it('a game link while logged out → the login screen says you were invited', async () => {
@@ -343,7 +343,7 @@ describe('sign up', () => {
 
     const joinAnswers = (request: SentRequest) => {
       if (request.path === SIGN_UP) return signedUp();
-      if (request.path === '/games/AbCd2345/join') {
+      if (request.method === 'GET' && request.path === '/games/AbCd2345') {
         return { status: 200, body: { ...sampleGame(), yourColor: 'black' } };
       }
       return backend(request);
@@ -355,7 +355,7 @@ describe('sign up', () => {
       await toSignupFromInvite(user);
 
       expect(screen.getByText(/You've been invited to game/)).toHaveTextContent(
-        "You'll join it as soon as your account is created.",
+        'It opens as soon as your account is created.',
       );
       await user.type(screen.getByLabelText('Username'), 'alice');
       await user.type(screen.getByLabelText('Email'), 'alice@example.com');
@@ -364,7 +364,7 @@ describe('sign up', () => {
       await user.click(screen.getByRole('button', { name: 'Create account' }));
 
       expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
-      expect(requests.find((r) => r.path === '/games/AbCd2345/join')?.withCookies).toBe(true);
+      expect(requests.find((r) => r.path === '/games/AbCd2345')?.withCookies).toBe(true);
     });
   });
 

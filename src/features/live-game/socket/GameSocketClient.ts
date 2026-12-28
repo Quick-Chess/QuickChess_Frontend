@@ -87,6 +87,12 @@ export function isFinalStatus(status: ConnectionStatus): status is FinalStatus {
 /** Why the session is gone: undefined (log in again) or another device took over. */
 export type AuthFailure = 'signed-in-elsewhere' | undefined;
 
+/**
+ * What the server offers someone who isn't one of the game's players (backend #222): the empty
+ * seat of a waiting game (watching it too when public), or watching a public game being played.
+ */
+export type SocketOffer = { kind: 'join'; canWatch: boolean } | { kind: 'watch' };
+
 /** Which players have the game open. */
 export interface PlayersPresence {
   white: boolean;
@@ -119,6 +125,8 @@ export interface GameSocketEvents {
   players: PlayersPresence | undefined;
   /** After the result (backend #221): whether the finished game is in your past games. */
   saved: boolean;
+  /** You aren't in the game yet (backend #222): what the server offers. */
+  offer: SocketOffer;
   /** The server refused an action (illegal move, not your turn, …); details: e.g. retryable. */
   error: { code: string; message: string; details?: unknown };
   /**
@@ -160,6 +168,7 @@ export class GameSocketClient {
     presence: new Set(),
     players: new Set(),
     saved: new Set(),
+    offer: new Set(),
     spectators: new Set(),
     error: new Set(),
     hint: new Set(),
@@ -271,6 +280,12 @@ export class GameSocketClient {
         break;
       case 'game_saved':
         this.#emit('saved', message.saved);
+        break;
+      case 'seat_available':
+        this.#emit('offer', { kind: 'join', canWatch: message.canWatch });
+        break;
+      case 'seat_taken':
+        this.#emit('offer', { kind: 'watch' });
         break;
       case 'spectators':
         this.#emit('spectators', message.count);

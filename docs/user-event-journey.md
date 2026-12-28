@@ -37,7 +37,7 @@ flowchart TD
 ```mermaid
 stateDiagram-v2
     [*] --> waiting: POST /games
-    waiting --> active: POST /games/:id/join (second player)
+    waiting --> active: join on the WebSocket (second player)
     waiting --> [*]: cancelled / creator away 60 s / 4 h cleanup
     active --> finished: checkmate, resign, timeout, draw, no first move, disconnect
     finished --> [*]: right after its final game_state (connections closed with 4000)
@@ -111,12 +111,10 @@ watching a game when the server closes it with `4431` (you started or joined a g
 
 ### 3b. Join by ID or link (Bob)
 
-| #    | Trigger                    | Events                                                             | Result                                                  |
-| ---- | -------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------- |
-| 3b.1 | Bob pastes an ID or link   | FE extracts the 8-character ID; none found → message, nothing sent | "Enter an 8-character game ID, or paste the game link." |
-| 3b.2 | **Join game**              | `POST /games/<id>/join` (see Stage 5 for what the server does)     | Success → navigate to `/game/<id>`                      |
-| 3b.3 | Game missing               | `404 GAME_NOT_FOUND`                                               | "No live game with this ID."                            |
-| 3b.4 | Both seats taken by others | `409 GAME_FULL`                                                    | "This game already has two players."                    |
+| #    | Trigger                  | Events                                                             | Result                                                  |
+| ---- | ------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------- |
+| 3b.1 | Bob pastes an ID or link | FE extracts the 8-character ID; none found → message, nothing sent | "Enter an 8-character game ID, or paste the game link." |
+| 3b.2 | **Join game**            | Nothing sent: the page asks first (Stage 4, backend #222)          | Navigate to `/game/<id>`                                |
 
 **Branches from the lobby:** a session rejected at any call (`401`) → logged out → Log in screen.
 Selecting **Your current game** → Stage 4 for that game.
@@ -126,20 +124,26 @@ Selecting **Your current game** → Stage 4 for that game.
 Every visit to `/game/<id>` (from a shared link, a refresh) first reads the game,
 `GET /games/<id>`, whose answer depends on who you are in it (backend #201):
 
-| Answer                                   | The page                                                                                      |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
-| you're a player                          | your game (below)                                                                             |
-| a waiting **public** game you're not in  | **Join as player** or **Watch**                                                               |
-| a waiting **private** game you're not in | joins at once (`POST …/join`), as below                                                       |
-| a **public** game being played           | the spectator view: read-only, on the same WebSocket (`role: spectator`, `yourColor: null`)   |
-| `403 GAME_PRIVATE`                       | "This game is private." with **Go to the lobby**                                              |
-| any `404`                                | joins anyway: an older server says 404 for anyone else's game, and the join says if it exists |
+| Answer                                   | The page                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------ |
+| you're a player                          | your game (below)                                                                    |
+| a waiting **public** game you're not in  | "Join or watch": **Join as player**, **Watch** or **Back to lobby**                  |
+| a waiting **private** game you're not in | "Join this game?": **Join as player** or **Back to lobby**                           |
+| a **public** game being played           | "Watch this game?": **Watch**, then the read-only spectator view (`role: spectator`) |
+| `403 GAME_PRIVATE`                       | "This game is private." with **Go to the lobby**                                     |
+| `404 GAME_NOT_FOUND`                     | its Past games page (below)                                                          |
 
-A spectator who takes the empty seat (**Join as player**) keeps the connection: the server
-switches it, the next `game_state` has their colour, and the page shows the player's view. If
-someone was faster (`409 GAME_FULL`): "Someone just took the seat", still watching. A hidden page
-never closes a spectator's connection: spectators have no away rule. From the lobby's "Join a
-game", the lobby has joined already and the page uses its answer. Then:
+Opening a link seats nobody (backend #222): the choice is made on the WebSocket. The page
+connects; the server, seeing someone who isn't a player, sends `seat_available { canWatch }` or
+`seat_taken` and nothing of the game; the page answers `join` or `watch` as chosen. If the seat
+went first: a public game → `seat_taken`, "Someone just took the seat. You can still watch." and
+**Watch**; a private game → `error GAME_FULL`, then `4403`: "Someone just took the seat. This game
+is private, so it can’t be watched."
+
+A spectator who takes the empty seat (**Join as player**) sends `join` and keeps the connection:
+the next `game_state` has their colour, and the page shows the player's view. If someone was
+faster (`GAME_FULL`): "Someone just took the seat", still watching. A hidden page never closes a
+spectator's connection: spectators have no away rule. A player's page:
 
 ```mermaid
 sequenceDiagram
@@ -147,9 +151,8 @@ sequenceDiagram
     participant API
     participant WS
     participant GS
-    FE->>API: POST /games/<id>/join
-    API->>GS: joinGame (no change if already a player)
-    API-->>FE: 200 {game, yourColor}
+    FE->>API: GET /games/<id>
+    API-->>FE: 200 {game, role: player, yourColor}
     FE->>FE: show board, open WebSocket
     FE->>WS: connect /ws/games/<id> (cookies + Origin)
     WS->>GS: check session, game and seat, then add the connection to the game's room and sync presence
@@ -158,18 +161,17 @@ sequenceDiagram
     WS-->>FE: opponent_presence {connected}
 ```
 
-| Trigger                              | Events                                                                                                                                                | Result                                                                                                                  |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `POST …/join` → `404 GAME_NOT_FOUND` | FE asks `GET /me/past-games/<id>`                                                                                                                     | Saved game of yours → redirected to its **replay**; otherwise "No live game with this ID."                              |
-| `POST …/join` → `409 GAME_FULL`      | —                                                                                                                                                     | "This game already has two players."                                                                                    |
-| `POST …/join` → `401`                | Logged out                                                                                                                                            | Log in screen; after login, back to this game                                                                           |
-| WebSocket refused by origin          | HTTP 403 on connect                                                                                                                                   | Reconnecting… (retries)                                                                                                 |
-| WS closes `4401`                     | Session rejected                                                                                                                                      | Logged out → Log in                                                                                                     |
-| WS closes `4409`                     | Connecting with a session a sign-in elsewhere ended: no reconnect                                                                                     | The Log in screen ("You signed in on another device" when that is the reason)                                           |
-| WS closes `4404`                     | Game not live: finished, or e.g. a server restart; or not yours (backend #188) (no reconnect)                                                         | Its **Past games** page (`GET /me/past-games/<id>`, asked once); not there → "Game not found. Try refreshing the page." |
-| WS closes `4000`                     | The game left server memory, after its last `game_state` (no reconnect)                                                                               | Finished → the result panel stays (**View board**, **Back to lobby**); waiting → "This game was closed."                |
-| WS closes `4429`                     | Too many messages or connections (no reconnect)                                                                                                       | "Too many actions or open tabs. Wait a moment and reload the page." Board and game buttons locked                       |
-| Presence sync on entering            | Waiting game: creator-away timer cancelled. Active game: that player's disconnect timer cancelled; opponent gets `opponent_presence {connected:true}` | Green dot by the opponent's name                                                                                        |
+| Trigger                        | Events                                                                                                                                                | Result                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `GET …` → `404 GAME_NOT_FOUND` | FE asks `GET /me/past-games/<id>`                                                                                                                     | Saved game of yours → redirected to its **replay**; otherwise "Game not found. Try refreshing the page."                |
+| `GET …` → `401`                | Logged out                                                                                                                                            | Log in screen; after login, back to this game                                                                           |
+| WebSocket refused by origin    | HTTP 403 on connect                                                                                                                                   | Reconnecting… (retries)                                                                                                 |
+| WS closes `4401`               | Session rejected                                                                                                                                      | Logged out → Log in                                                                                                     |
+| WS closes `4409`               | Connecting with a session a sign-in elsewhere ended: no reconnect                                                                                     | The Log in screen ("You signed in on another device" when that is the reason)                                           |
+| WS closes `4404`               | Game not live: finished, or e.g. a server restart; or not yours (backend #188) (no reconnect)                                                         | Its **Past games** page (`GET /me/past-games/<id>`, asked once); not there → "Game not found. Try refreshing the page." |
+| WS closes `4000`               | The game left server memory, after its last `game_state` (no reconnect)                                                                               | Finished → the result panel stays (**View board**, **Back to lobby**); waiting → "This game was closed."                |
+| WS closes `4429`               | Too many messages or connections (no reconnect)                                                                                                       | "Too many actions or open tabs. Wait a moment and reload the page." Board and game buttons locked                       |
+| Presence sync on entering      | Waiting game: creator-away timer cancelled. Active game: that player's disconnect timer cancelled; opponent gets `opponent_presence {connected:true}` | Green dot by the opponent's name                                                                                        |
 
 ## Stage 5 — Waiting for an opponent (Alice)
 
@@ -185,19 +187,18 @@ Alice sees "Waiting for an opponent. Send them the link.", **Copy link**, and an
 | Alice closes the tab / reloads / loses network | WS closes → creator-away timer **60 s** starts                                                                             | Back within 60 s → timer cancelled                                               |
 | Creator-away timer fires                       | GS removes the game (log `waiting game removed: creator away`). Nobody is told                                             | Link → `404 GAME_NOT_FOUND`                                                      |
 | Still waiting after 4 hours                    | 4-hourly cleanup removes it                                                                                                | Same                                                                             |
-| **Bob joins** (`POST /games/<id>/join`)        | GS seats Bob, `status = active`, `startedAt` set, **first-move timer 60 s** starts, log `game joined`, emits a game update | See Stage 6                                                                      |
+| **Bob joins** (`join` on the WebSocket)        | GS seats Bob, `status = active`, `startedAt` set, **first-move timer 60 s** starts, log `game joined`, emits a game update | See Stage 6                                                                      |
 
 ## Stage 6 — Game starts
 
 When Bob's join is accepted the server emits one game update:
 
-1. **Presence sync**: Bob has not opened his WebSocket yet, so **his disconnect timer (60 s)**
-   starts; Alice is connected.
+1. **Presence sync**: Bob joined on his open WebSocket, so both are connected (no disconnect
+   timer starts).
 2. Alice receives `game_state` (`status: active`) → **start sound**, Bob's name appears, status
    line "White to move" / "Your move", first-move notice "Make your first move within 60 s, or
    you lose."
-3. Bob's page connects (Stage 4) → his disconnect timer is cancelled; Alice gets
-   `opponent_presence {connected: true}`.
+3. Bob's connection became a player's (Stage 4): Alice gets `opponent_presence {connected: true}`.
 
 **Branches:**
 

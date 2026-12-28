@@ -29,6 +29,10 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('takeback') }),
   /** Bot games only (#128, backend #142): on your turn, the engine's best move for you. */
   z.object({ type: z.literal('request_hint') }),
+  /** Take the empty seat of a waiting game (Quick-Chess/QuickChess_Backend#222). */
+  z.object({ type: z.literal('join') }),
+  /** Watch a public game, after the server offered it (backend #222). */
+  z.object({ type: z.literal('watch') }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
@@ -65,6 +69,14 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
    * was saved (one attempt), i.e. is in your past games. Then the connection closes (4000).
    */
   z.object({ type: z.literal('game_saved'), saved: z.boolean() }),
+  /**
+   * To someone who isn't one of the game's players (Quick-Chess/QuickChess_Backend#222): a
+   * waiting game's seat is free. Answer 'join' (or 'watch' when canWatch). Nothing of the game
+   * arrives until then.
+   */
+  z.object({ type: z.literal('seat_available'), canWatch: z.boolean() }),
+  /** To someone who isn't one of its players (backend #222): a public game being played. */
+  z.object({ type: z.literal('seat_taken') }),
   /** How many watch the game (backend #201), each time it changes (backend #220). */
   z.object({ type: z.literal('spectators'), count: z.number().int() }),
   /**

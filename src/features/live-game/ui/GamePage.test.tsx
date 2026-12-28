@@ -28,7 +28,7 @@ beforeEach(() => {
   useFakeWebSocket();
 });
 
-/** alice logged in; joining any game returns `game` with alice as `yourColor`. */
+/** alice logged in; reading any game (GET /games/:id) returns `game` with alice as `yourColor`. */
 function backend(
   game: GameView,
   yourColor: 'white' | 'black' = 'white',
@@ -39,7 +39,7 @@ function backend(
     if (answer) return answer;
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
     if (request.path === '/me/game') return { status: 200, body: null };
-    if (request.path.endsWith('/join')) {
+    if (/^\/games\/\w+$/.test(request.path)) {
       const gameId = request.path.split('/')[2];
       return { status: 200, body: { ...game, gameId, yourColor } };
     }
@@ -104,7 +104,7 @@ function square(name: string): HTMLElement {
 }
 
 describe('opening the page', () => {
-  it("joins over HTTP, then connects to the game's own URL; nothing to send to start", async () => {
+  it("reads the game (GET, no join), then connects to the game's own URL; nothing to send to start", async () => {
     const socket = await openGame();
 
     expect(socket.url).toBe(`ws://${window.location.host}/ws/games/AbCd2345`);
@@ -113,7 +113,7 @@ describe('opening the page', () => {
 
   it('a game that is not live and not saved → "Game not found. Try refreshing the page." (the header has the way back)', async () => {
     const requests = backend(sampleGame(), 'white', (request) =>
-      request.path.endsWith('/join') || request.path === '/me/past-games/AbCd2345'
+      /^\/games\/\w+$/.test(request.path) || request.path === '/me/past-games/AbCd2345'
         ? { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') }
         : undefined,
     );
@@ -128,7 +128,7 @@ describe('opening the page', () => {
 
   it('no longer live but one of your saved games → the replay opens instead', async () => {
     backend(sampleGame(), 'white', (request) => {
-      if (request.path.endsWith('/join')) {
+      if (/^\/games\/\w+$/.test(request.path)) {
         return { status: 404, body: errorBody('GAME_NOT_FOUND', 'Game not found') };
       }
       if (request.path === '/me/past-games/AbCd2345') return { status: 200, body: savedGame() };

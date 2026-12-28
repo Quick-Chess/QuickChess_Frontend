@@ -1,33 +1,20 @@
 /**
- * "Join a game": by its ID or a pasted game link. It joins over HTTP here, so problems (no such
- * game, the game is full) show in the lobby, then opens the game page with that answer, which
- * doesn't join again (entities/game joinedGame.ts, GitHub issue #49).
+ * "Join a game": by its ID or a pasted game link. It opens the game page, which asks first
+ * ("Join this game?") and joins on the game's connection (Quick-Chess/QuickChess_Backend#222:
+ * there is no HTTP join). Problems (no such game, a private game being played, a game of your
+ * own) show there.
  */
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import {
-  extractGameId,
-  gameInProgress,
-  type GameInProgress,
-  GameInProgressDialog,
-  gamesApi,
-  joinedGameState,
-} from '../../../entities/game/index.ts';
-import { signOutReasonOf, type SignOutReason } from '../../auth/index.ts';
-import { isSessionRejected } from '../../../shared/api/index.ts';
-import { toUserMessage } from '../../../shared/lib/errors.ts';
+import { extractGameId } from '../../../entities/game/index.ts';
 import { Alert, Button, Card, Field } from '../../../shared/ui/index.ts';
 
-export function JoinGameForm(props: { onAuthFailed(reason?: SignOutReason): void }) {
-  const { onAuthFailed } = props;
+export function JoinGameForm() {
   const navigate = useNavigate();
   const [input, setInput] = useState('');
-  const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string>();
-  // You already have a game (409 GAME_IN_PROGRESS, backend #175): the popup leads to it (#163).
-  const [yourGame, setYourGame] = useState<GameInProgress>();
 
-  async function onJoin(event: FormEvent) {
+  function onJoin(event: FormEvent) {
     event.preventDefault();
     setError(undefined);
 
@@ -36,18 +23,7 @@ export function JoinGameForm(props: { onAuthFailed(reason?: SignOutReason): void
       setError('Enter an 8-character game ID, or paste the game link.');
       return;
     }
-
-    setJoining(true);
-    try {
-      const game = await gamesApi.join(gameId);
-      navigate(`/game/${gameId}`, { state: joinedGameState(gameId, game) });
-    } catch (caught) {
-      setJoining(false);
-      // A rejected session (expired login): log in again. RequireSession shows the login screen.
-      if (isSessionRejected(caught)) onAuthFailed(signOutReasonOf(caught));
-      else if (gameInProgress(caught)) setYourGame(gameInProgress(caught));
-      else setError(toUserMessage(caught));
-    }
+    navigate(`/game/${gameId}`);
   }
 
   return (
@@ -63,9 +39,8 @@ export function JoinGameForm(props: { onAuthFailed(reason?: SignOutReason): void
         className="font-mono"
       />
       <Alert tone="error">{error}</Alert>
-      <GameInProgressDialog game={yourGame} onClose={() => setYourGame(undefined)} />
-      <Button type="submit" variant="primary" fullWidth busy={joining}>
-        {joining ? 'Joining…' : 'Join game'}
+      <Button type="submit" variant="primary" fullWidth>
+        Join game
       </Button>
     </Card>
   );

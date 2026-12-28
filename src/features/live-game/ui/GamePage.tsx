@@ -2,21 +2,19 @@
  * The game page.
  *
  * 1. Read the game (GET /games/:id): the answer depends on your role in it
- *    (Quick-Chess/QuickChess_Backend#201):
+ *    (Quick-Chess/QuickChess_Backend#201). Opening a link seats nobody (#222):
  *    - a player → your game;
- *    - a waiting **public** game you're not in → Join as player or Watch (JoinOrWatch.tsx);
- *    - a waiting **private** game you're not in → joined at once (POST /games/:id/join), as a
- *      shared link always did;
- *    - a **public** game being played → watching it (SpectatorGame.tsx);
+ *    - a waiting game you're not in → "Join this game?" (JoinOrWatch.tsx): Join as player, Watch
+ *      (a public one) or back to the lobby;
+ *    - a **public** game being played → "Watch this game?" (SeatOffer.tsx);
  *    - a private game being played by others → "This game is private" (403 GAME_PRIVATE);
  *    - you have a game of your own (409 GAME_IN_PROGRESS, backend #175, #207: one game per
  *      player, no watching either) → the popup that leads to it (PlayingElsewhere.tsx, #163);
- *    - any 404 → joined anyway: an older server answers 404 for anyone else's game, and the
- *      join says whether there is a game (then GAME_NOT_FOUND opens Past games, below).
- *    Opened from the lobby's "Join a game", the lobby has joined already and hands its answer
- *    over (router state): the game is joined only once (entities/game joinedGame.ts, #49).
+ *    - 404 GAME_NOT_FOUND → its Past games page (below).
+ *    A bot game just started hands its answer over (router state, entities/game joinedGame.ts).
  * 2. Then the live part (GameSession.tsx): one WebSocket connection to this game
- *    (/ws/games/<id>), for a player or a spectator. A spectator who joins keeps it.
+ *    (/ws/games/<id>). The choice is sent on it ('join' or 'watch', #222): there is no HTTP join.
+ *    A spectator who joins keeps the connection.
  *
  * The server holds only waiting and active games (Quick-Chess/QuickChess_Backend#177): a finished
  * game is read only from the database. So a game that isn't live (GAME_NOT_FOUND, or the
@@ -27,6 +25,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { GameSession } from './GameSession.tsx';
 import { GameRefusal } from './GameRefusal.tsx';
 import { JoinOrWatch } from './JoinOrWatch.tsx';
+import { SeatOffer } from './SeatOffer.tsx';
 import { PlayingElsewhere } from './PlayingElsewhere.tsx';
 import type { GameSnapshot } from '../socket/useGameSocket.ts';
 import { useSession, signOutReasonOf } from '../../auth/index.ts';
@@ -50,12 +49,15 @@ type Load =
   | { state: 'private' }
   /** You have a game of your own (409 GAME_IN_PROGRESS, backend #175, #207): the popup. */
   | { state: 'in-progress'; yourGame: GameInProgress }
-  | { state: 'choose'; preview: GamePreview; joining: boolean; message?: string }
-  /** `initial` undefined: watching a waiting game from its preview (the socket sends the state). */
-  | { state: 'ready'; initial?: GameSnapshot; notice?: string };
-
-/** "Someone else took the seat first" (a lost race to join from the preview). */
-const SEAT_TAKEN = 'Someone just took the seat. You can still watch.';
+  /** A waiting game you're not in: join or watch it (#222). */
+  | { state: 'choose'; preview: GamePreview }
+  /** A public game being played by others: watch it? (#222) */
+  | { state: 'offer-watch'; white: string | undefined; black: string | undefined }
+  /**
+   * The live part. `initial` undefined: the socket sends the state. `intent`: not a player
+   * yet, what was chosen (sent once the server offers it, #222).
+   */
+  | { state: 'ready'; initial?: GameSnapshot; intent?: 'join' | 'watch' };
 
 /**
  * A fresh page for each game id: going from one game to another (/game/A → /game/B) starts again
@@ -72,11 +74,11 @@ const snapshotOf = (game: GameAccess): GameSnapshot | undefined => {
   return { game: view, yourColor, receivedAt: performance.now() };
 };
 
-function ready(game: GameAccess, notice?: string): Load {
-  return { state: 'ready', initial: snapshotOf(game), ...(notice && { notice }) };
+function ready(game: GameAccess): Load {
+  return { state: 'ready', initial: snapshotOf(game) };
 }
 
-/** What opening and joining need from the page. */
+/** What opening the game needs from the page. */
 interface Flow {
   gameId: string;
   /** The page moved on (another game, or left): drop the answer. */
@@ -87,7 +89,7 @@ interface Flow {
 }
 
 /** Read the game and show what your role allows. */
-async function openGame(flow: Flow, notice?: string): Promise<void> {
+async function openGame(flow: Flow): Promise<void> {
   let access: GameAccess;
   try {
     access = await gamesApi.get(flow.gameId);
@@ -100,52 +102,24 @@ async function openGame(flow: Flow, notice?: string): Promise<void> {
       flow.setLoad({ state: 'in-progress', yourGame });
     } else if (error instanceof ApiError && error.code === 'GAME_PRIVATE') {
       flow.setLoad({ state: 'private' });
-    } else if (error instanceof ApiError && error.status === 404) {
-      // An older server says 404 for anyone else's game; or the game just went. The join tells.
-      await joinGame(flow);
-    } else {
+    } else if (!flow.handled(error)) {
       flow.setLoad({ state: 'error', message: toUserMessage(error) });
     }
     return;
   }
   if (flow.isCancelled()) return;
-  if (access.role !== 'visitor') {
-    flow.setLoad(ready(access, notice));
-  } else if (access.canWatch) {
-    flow.setLoad({ state: 'choose', preview: access, joining: false, message: notice });
+  if (access.role === 'visitor') {
+    flow.setLoad({ state: 'choose', preview: access });
+  } else if (access.role === 'spectator') {
+    flow.setLoad({ state: 'offer-watch', white: access.white?.name, black: access.black?.name });
   } else {
-    await joinGame(flow); // a private waiting game: the link was shared to invite you
-  }
-}
-
-/** Take the empty seat. From the preview, a lost race reads the game again (to watch it). */
-async function joinGame(flow: Flow, fromPreview?: GamePreview): Promise<void> {
-  try {
-    const joined = await gamesApi.join(flow.gameId);
-    if (!flow.isCancelled()) flow.setLoad(ready(joined));
-  } catch (error) {
-    if (flow.isCancelled() || flow.handled(error)) return;
-    const yourGame = gameInProgress(error);
-    if (yourGame) {
-      flow.setLoad({ state: 'in-progress', yourGame });
-    } else if (fromPreview && error instanceof ApiError && error.code === 'GAME_FULL') {
-      await openGame(flow, SEAT_TAKEN);
-    } else if (fromPreview) {
-      flow.setLoad({
-        state: 'choose',
-        preview: fromPreview,
-        joining: false,
-        message: toUserMessage(error),
-      });
-    } else {
-      flow.setLoad({ state: 'error', message: toUserMessage(error) });
-    }
+    flow.setLoad(ready(access));
   }
 }
 
 function GamePage({ gameId }: { gameId: string }) {
   const { logout } = useSession();
-  // Joined already by the lobby? Then that answer, read once when the page opens.
+  // A bot game just started? Then that answer, read once when the page opens.
   const location = useLocation();
   const [handed] = useState(() => joinedGameFrom(location.state, gameId));
   const [load, setLoad] = useState<Load>(() => (handed ? ready(handed) : { state: 'loading' }));
@@ -153,7 +127,7 @@ function GamePage({ gameId }: { gameId: string }) {
   const navigate = useNavigate();
 
   /**
-   * No live game with this id (the join said so, or later the connection: 4404, e.g. after a
+   * No live game with this id (the read said so, or later the connection: 4404, e.g. after a
    * server restart or a reload after the end): open it from Past games, which says "Game not
    * found. Try refreshing the page." if it isn't one of your saved games. `endedWhileAway`: the
    * connection had dropped first, so it most likely ended while you were away (#131).
@@ -190,7 +164,7 @@ function GamePage({ gameId }: { gameId: string }) {
   );
 
   useEffect(() => {
-    if (handed) return; // joined in the lobby
+    if (handed) return; // a bot game just started
     let cancelled = false;
     void openGame(flow(() => cancelled));
     return () => {
@@ -207,21 +181,29 @@ function GamePage({ gameId }: { gameId: string }) {
   }
 
   if (load.state === 'choose') {
-    const { preview } = load;
     return (
       <JoinOrWatch
-        preview={preview}
-        joining={load.joining}
-        message={load.message}
-        onJoin={() => {
-          setLoad({ ...load, joining: true, message: undefined });
-          void joinGame(
-            flow(() => false),
-            preview,
-          );
-        }}
-        onWatch={() => setLoad({ state: 'ready' })}
+        preview={load.preview}
+        onJoin={() => setLoad({ state: 'ready', intent: 'join' })}
+        onWatch={() => setLoad({ state: 'ready', intent: 'watch' })}
       />
+    );
+  }
+
+  if (load.state === 'offer-watch') {
+    return (
+      <SeatOffer
+        gameId={gameId}
+        offer={{ kind: 'watch' }}
+        onJoin={() => undefined}
+        onWatch={() => setLoad({ state: 'ready', intent: 'watch' })}
+      >
+        {load.white && load.black && (
+          <p className="text-sm text-ink-muted">
+            {load.white} (White) against {load.black} (Black)
+          </p>
+        )}
+      </SeatOffer>
     );
   }
 
@@ -242,7 +224,7 @@ function GamePage({ gameId }: { gameId: string }) {
     <GameSession
       gameId={gameId}
       initial={load.initial}
-      notice={load.notice}
+      intent={load.intent}
       onAuthFailed={logout}
       onGone={showNotLive}
     />

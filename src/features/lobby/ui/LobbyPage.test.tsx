@@ -21,6 +21,19 @@ beforeEach(() => {
   useFakeWebSocket();
 });
 
+/** GET /games/:id of bob's waiting private game, for alice (backend #201). */
+const WAITING_PREVIEW = {
+  role: 'visitor',
+  gameId: 'AbCd2345',
+  status: 'waiting',
+  visibility: 'private',
+  creator: { name: 'bob' },
+  creatorColor: 'white',
+  timeControl: { initialMs: 600_000, incrementMs: 0 },
+  canJoin: true,
+  canWatch: false,
+};
+
 /** alice is logged in; `extra` answers the requests a test is about. */
 function backend(extra: (request: SentRequest) => FakeResponse | undefined = () => undefined) {
   return fakeBackend((request) => {
@@ -28,8 +41,8 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined = () 
     if (answer) return answer;
     if (request.path === '/me') return { status: 200, body: { user: ALICE_USER } };
     if (request.path === '/me/game') return { status: 200, body: null };
-    if (request.path.endsWith('/join')) {
-      return { status: 200, body: { ...sampleGame(), yourColor: 'white' } };
+    if (request.method === 'GET' && request.path === '/games/AbCd2345') {
+      return { status: 200, body: WAITING_PREVIEW };
     }
     return undefined;
   });
@@ -112,11 +125,11 @@ describe('create a game', () => {
   });
 });
 
-describe('join a game', () => {
-  it('a pasted link → that game', async () => {
+describe('join a game (backend #222: the game page asks, then joins on its connection)', () => {
+  it("a pasted link → that game's page, which asks first; the lobby sends nothing", async () => {
     const requests = backend();
     const user = userEvent.setup();
-    renderApp('/lobby');
+    const { router } = renderApp('/lobby');
 
     await user.type(
       await screen.findByLabelText('Game ID or link'),
@@ -124,39 +137,24 @@ describe('join a game', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Join game' }));
 
-    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
-    expect(requests.some((r) => r.path === '/games/AbCd2345/join')).toBe(true);
+    expect(await screen.findByRole('heading', { name: 'Join this game?' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/game/AbCd2345');
+    expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
   });
 
-  it("the game is joined once: the game page uses the lobby's answer (#49)", async () => {
-    const requests = backend();
+  it("an ID → that game's page", async () => {
+    backend();
     const user = userEvent.setup();
-    renderApp('/lobby');
+    const { router } = renderApp('/lobby');
 
     await user.type(await screen.findByLabelText('Game ID or link'), 'AbCd2345');
     await user.click(screen.getByRole('button', { name: 'Join game' }));
 
-    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
-    expect(requests.filter((r) => r.path === '/games/AbCd2345/join')).toHaveLength(1);
+    expect(await screen.findByRole('button', { name: 'Join as player' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/game/AbCd2345');
   });
 
-  it('a join refused (game full) → shown in the lobby, the game page not opened', async () => {
-    backend((request) =>
-      request.path.endsWith('/join')
-        ? { status: 409, body: errorBody('GAME_FULL', 'This game already has two players.') }
-        : undefined,
-    );
-    const user = userEvent.setup();
-    renderApp('/lobby');
-
-    await user.type(await screen.findByLabelText('Game ID or link'), 'AbCd2345');
-    await user.click(screen.getByRole('button', { name: 'Join game' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(/two players|full/i);
-    expect(screen.getByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
-  });
-
-  it('not an ID → explained, nothing sent', async () => {
+  it('not an ID → explained, nothing sent, still in the lobby', async () => {
     const requests = backend();
     const user = userEvent.setup();
     renderApp('/lobby');
@@ -167,23 +165,7 @@ describe('join a game', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Enter an 8-character game ID, or paste the game link.',
     );
-    expect(requests.some((r) => r.path.endsWith('/join'))).toBe(false);
-  });
-
-  it.each([
-    ['GAME_FULL', 409, 'This game already has two players.'],
-    ['GAME_NOT_FOUND', 404, 'No live game with this ID.'],
-  ])('%s → explained in the lobby', async (code, status, text) => {
-    backend((request) =>
-      request.path.endsWith('/join') ? { status, body: errorBody(code, 'x') } : undefined,
-    );
-    const user = userEvent.setup();
-    renderApp('/lobby');
-
-    await user.type(await screen.findByLabelText('Game ID or link'), 'AbCd2345');
-    await user.click(screen.getByRole('button', { name: 'Join game' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(requests.some((r) => r.path.startsWith('/games/'))).toBe(false);
     expect(screen.getByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
   });
 });
