@@ -126,6 +126,20 @@ describe('opening the page', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   });
 
+  it('reading the game is refused for the session (401) → the login screen says why; no connection', async () => {
+    backend(sampleGame(), 'white', (request) => {
+      if (request.path === '/api/auth/sign-out') return { status: 204 };
+      return /^\/games\/\w+$/.test(request.path)
+        ? { status: 401, body: errorBody('SIGNED_IN_ELSEWHERE', 'Signed in on another device') }
+        : undefined;
+    });
+    renderApp('/game/AbCd2345');
+
+    expect(await screen.findByText(/You signed in on another device/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
+    expect(FakeWebSocket.instances).toHaveLength(0);
+  });
+
   it('no longer live but one of your saved games → the replay opens instead', async () => {
     backend(sampleGame(), 'white', (request) => {
       if (/^\/games\/\w+$/.test(request.path)) {
