@@ -38,6 +38,12 @@ export function firstMoveMsLeft(game: GameView, receivedAt: number, now: number)
   return Math.max(0, game.firstMoveMsLeft - elapsed(receivedAt, now));
 }
 
+/** A Play search's time left to find an opponent (backend #242), as of `now`; else undefined. */
+export function searchMsLeft(game: GameView, receivedAt: number, now: number) {
+  if (game.searchMsLeft === null || game.status !== 'waiting') return undefined;
+  return Math.max(0, game.searchMsLeft - elapsed(receivedAt, now));
+}
+
 /** A disconnected player's time left to come back, as of `now`; undefined if connected. */
 export function disconnectMsLeft(game: GameView, color: Color, receivedAt: number, now: number) {
   const left = game.disconnectMsLeft[color];

@@ -1896,3 +1896,36 @@ accepted; locked after a drop (no move dots); a draw offer can't be answered whi
 connection. Tests that open a game page now accept its connection first (`findGamePage` in
 `test/helpers.tsx`). Fault-checked: each of the reconnect drop, the event-number error check, the
 timeout, the send check, the loader and the board lock makes a test fail when removed.
+
+## Step F75 — Play, the searching screen, and Cancel on a waiting game (GitHub issue #202)
+
+**Why:** the lobby redesign (decided with the maintainer, 28 Dec 2026; backend
+Quick-Chess/QuickChess_Backend#242): a **Play** button that pairs two people who want a game now,
+and a visible Cancel while you wait.
+
+**Decided:**
+
+- **Play** (`features/play`): `POST /games/play`, then the game page with the answer. Matched → the
+  board at once, never a Cancel button. Otherwise the game page shows the **searching screen**
+  instead of the board: "Searching for an opponent…", the countdown (`searchMsLeft`, counted from
+  when the search was created), and **Cancel search**.
+- **Cancel shows only while connected and waiting** (after `authenticated`), for a Play search and
+  for your private game waiting for its friend (**Cancel game**). It is `DELETE /games/:id` (no new
+  socket message); the server closes the connection (4000); the page goes to the lobby, which says
+  "Search cancelled." / "Game cancelled." once. The leave guard lets go first (the navigation runs in
+  an effect after the guard re-rendered).
+- **The search ends without a game:** `4001` → "No opponent found in 5 minutes. Try again."; a
+  search that is gone on reconnect (`4404`: the server ends a search as soon as its page drops) →
+  "The search ended: the connection was lost." Both offer **Try again** (Play again) and **Back to
+  the lobby**; never the "Game not found" of Past games.
+- **Leaving** a search asks "Stop searching?" (Keep searching / Stop and leave).
+- The lobby's current game says "Searching for an opponent" for a search.
+
+**Tests:** `src/features/play/Play.test.tsx` (14): the card's notice; matched at once (no
+searching, no Cancel); 409 popup; 429 message; the searching screen (no board, the countdown,
+Cancel only once connected, hidden after a drop); matched → the board; Cancel search → DELETE, the
+lobby's notice, no leave question; 4001 → Try again plays again; 4404 → the lost text; leaving asks;
+Cancel game on a private game (shown once connected, hidden after a drop, DELETE → the lobby's
+notice; GAME_NOT_WAITING → the game goes on). Fault-checked: showing Cancel while not connected
+(search or private game), treating a lost search as "not live", ignoring 4001, or keeping the guard
+after a cancel each fails a test.

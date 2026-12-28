@@ -11,6 +11,7 @@ type Mode = 'waiting' | 'active';
  * asks first, while there is something to lose. One guard for both cases: React Router allows
  * one blocker at a time.
  *
+ * - **A Play search** (backend #242): "Stop searching?", "Stop and leave" cancels it the same way.
  * - **Waiting for an opponent:** "Cancel game and leave" cancels the game on the server
  *   (DELETE /games/:id, so the shared link stops working) and then leaves; "Stay and wait" stays.
  * - **Being played** (GitHub issue #74): "Leave the game? If you're not back within 1 minute,
@@ -32,8 +33,11 @@ export function LeaveGameGuard(props: {
   awayLimit?: string;
   /** Against the computer (#131): also say that your clock keeps running while you're away. */
   clockRuns?: boolean;
+  /** A Play search (backend #242): leaving ends it (the server does too, when the page goes). */
+  search?: boolean;
 }) {
   const { gameId, waiting, active, awayLimit = '1 minute', clockRuns = false } = props;
+  const { search = false } = props;
   const mode: Mode | undefined = waiting ? 'waiting' : active ? 'active' : undefined;
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -118,10 +122,14 @@ export function LeaveGameGuard(props: {
   return (
     <AlertDialog
       open
-      title="Leave and cancel this game?"
-      description="Nobody has joined yet. If you leave now, the game is cancelled and the link you shared will stop working."
-      cancelLabel="Stay and wait"
-      confirmLabel="Cancel game and leave"
+      title={search ? 'Stop searching?' : 'Leave and cancel this game?'}
+      description={
+        search
+          ? 'No opponent yet. If you leave now, the search ends.'
+          : 'Nobody has joined yet. If you leave now, the game is cancelled and the link you shared will stop working.'
+      }
+      cancelLabel={search ? 'Keep searching' : 'Stay and wait'}
+      confirmLabel={search ? 'Stop and leave' : 'Cancel game and leave'}
       busyLabel="Cancelling…"
       busy={busy}
       onClose={stay}

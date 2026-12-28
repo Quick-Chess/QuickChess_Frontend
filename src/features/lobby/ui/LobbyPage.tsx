@@ -1,19 +1,27 @@
 /**
- * The lobby: create a game (choosing a color) or join one by its ID (or a pasted game link).
+ * The lobby: Play (paired with whoever is looking, backend #242), create a game (choosing a color)
+ * or join one by its ID (or a pasted game link).
  * Both lead to /game/<ID>. Or play the computer (when the server offers it). Your game, waiting or
  * being played, is at the top (CurrentGame): logging in lands here, never straight in the game
  * (#163). Finished games and the win/loss record are on Past games (header link).
  */
+import { useState } from 'react';
+import { useLocation } from 'react-router';
 import { displayName, useSession } from '../../auth/index.ts';
 import { PlayComputerCard } from '../../bot/index.ts';
 import { GetTheAppBanner } from '../../download/index.ts';
-import { PageHeader } from '../../../shared/ui/index.ts';
+import { lobbyNoticeFrom } from '../../live-game/index.ts';
+import { PlayCard } from '../../play/index.ts';
+import { Alert, PageHeader } from '../../../shared/ui/index.ts';
 import { CreateGameForm } from './CreateGameForm.tsx';
 import { CurrentGame } from './CurrentGame.tsx';
 import { JoinGameForm } from './JoinGameForm.tsx';
 
 export default function LobbyPage() {
   const { session, logout } = useSession();
+  // "Search cancelled." and the like, from the page you came from (frontend #202): read once.
+  const location = useLocation();
+  const [notice] = useState(() => lobbyNoticeFrom(location.state));
 
   return (
     <section className="space-y-8">
@@ -27,11 +35,14 @@ export default function LobbyPage() {
         }
       />
 
+      <Alert tone="neutral">{notice}</Alert>
+
       <CurrentGame />
 
       <GetTheAppBanner />
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <PlayCard />
         <CreateGameForm onAuthFailed={logout} />
         <JoinGameForm />
         {/* Only when the server has bot games on (#59). */}

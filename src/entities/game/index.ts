@@ -37,6 +37,7 @@ export { MoveReplay } from './ui/MoveReplay.tsx';
 export {
   clockMsLeft,
   clockUrgency,
+  searchMsLeft,
   disconnectMsLeft,
   firstMoveMsLeft,
   formatClock,

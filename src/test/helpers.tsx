@@ -177,6 +177,8 @@ export function sampleGame(overrides: Partial<GameView> = {}): GameView {
     gameId: 'AbCd2345',
     bot: null,
     takebacks: 0,
+    matchmaking: false,
+    searchMsLeft: null,
     assisted: false,
     hintsUsed: 0,
     hintsLeft: null,

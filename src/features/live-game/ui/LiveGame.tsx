@@ -3,8 +3,12 @@
  * game's connection. Opened by GameSession.tsx, which holds the connection (a spectator who takes
  * the seat arrives here on the same one, backend #201). The logic is in useLiveGame
  * (hooks/useLiveGame.ts); this file only lays it out.
+ *
+ * Waiting for an opponent (frontend #202): your private game shows "Cancel game", and a Play
+ * search (Quick-Chess/QuickChess_Backend#242) shows the searching screen instead of the board
+ * (Searching.tsx), both only while connected. A cancel goes back to the lobby, which says so.
  */
-import type { KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   AssistedBadge,
@@ -29,7 +33,10 @@ import {
   VibrationToggle,
 } from './GameHeaderButtons.tsx';
 import { GameOverPanel } from './GameOverPanel.tsx';
+import { CancelWaitingGame } from './CancelWaitingGame.tsx';
 import { LeaveGameGuard } from './LeaveGameGuard.tsx';
+import { lobbyNoticeState } from './lobbyNotice.ts';
+import { SearchEnded, Searching } from './Searching.tsx';
 import { PlayerBar } from './PlayerBar.tsx';
 import { ResignControl } from './ResignControl.tsx';
 import {
@@ -51,6 +58,9 @@ export function LiveGame(props: LiveGameOptions) {
     yourColor,
     opponentColor,
     closedWhileWaiting,
+    searching,
+    searchEnded,
+    receivedAt,
     connectionEnded,
     connected,
     moveNotDelivered,
@@ -85,12 +95,35 @@ export function LiveGame(props: LiveGameOptions) {
   // from Past games. The connection has closed with the end; the server holds only live games.
   const navigate = useNavigate();
   const viewSavedGame = () => navigate(pastGameLink(game.gameId));
+  // Cancelled here (frontend #202): the leave guard lets go, then the lobby says so. In an effect,
+  // so the guard has re-rendered without its question before the page leaves.
+  const [cancelled, setCancelled] = useState(false);
+  const cancelledNotice = game.matchmaking ? 'Search cancelled.' : 'Game cancelled.';
+  useEffect(() => {
+    if (cancelled) void navigate('/lobby', { state: lobbyNoticeState(cancelledNotice) });
+  }, [cancelled, cancelledNotice, navigate]);
+  const waiting = game.status === 'waiting' && !closedWhileWaiting && !cancelled;
   // Backspace on the board takes back, in a bot game (#60).
   function onBoardKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Backspace' && canTakeBack) {
       event.preventDefault();
       socket.takeback();
     }
+  }
+
+  if (searchEnded) return <SearchEnded why={searchEnded} />;
+  if (searching) {
+    return (
+      <>
+        <LeaveGameGuard gameId={props.gameId} waiting={!cancelled} active={false} search />
+        <Searching
+          game={game}
+          receivedAt={receivedAt}
+          connected={connected}
+          onCancelled={() => setCancelled(true)}
+        />
+      </>
+    );
   }
 
   return (
@@ -105,7 +138,7 @@ export function LiveGame(props: LiveGameOptions) {
           active one is lost after 1 minute away (#74). A closed game asks nothing. */}
       <LeaveGameGuard
         gameId={props.gameId}
-        waiting={game.status === 'waiting' && !closedWhileWaiting}
+        waiting={waiting}
         active={game.status === 'active' && !connectionEnded}
         awayLimit={awayText(awayLimitMs)}
         clockRuns={bot !== null}
@@ -219,6 +252,13 @@ export function LiveGame(props: LiveGameOptions) {
           <p className="text-sm text-ink-muted">
             Invite a player, or share the link to let people watch.
           </p>
+        )}
+        {waiting && connected && (
+          <CancelWaitingGame
+            gameId={game.gameId}
+            label="Cancel game"
+            onCancelled={() => setCancelled(true)}
+          />
         )}
         {endedLive && youWon && <Confetti />}
 
