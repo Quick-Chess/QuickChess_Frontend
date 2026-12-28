@@ -55,7 +55,12 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     ),
   /** Players only: whether the opponent has the game open. */
   z.object({ type: z.literal('opponent_presence'), connected: z.boolean() }),
-  /** How many watch the game (backend #201), when it changes; at most every 2 seconds. */
+  /**
+   * To everyone, spectators too (Quick-Chess/QuickChess_Backend#220): which players have the game
+   * open (a bot always has). On connecting, and whenever a player connects or leaves.
+   */
+  z.object({ type: z.literal('presence'), white: z.boolean(), black: z.boolean() }),
+  /** How many watch the game (backend #201), each time it changes (backend #220). */
   z.object({ type: z.literal('spectators'), count: z.number().int() }),
   /**
    * Your hint (#128), to the tab that asked only, after the game_state that counts it.
@@ -96,11 +101,18 @@ export const CLOSE_CODES = {
    */
   GAME_NOT_FOUND: 4404,
   /**
-   * The session ended (signed out, signed in on another device, ended by an admin, account
-   * suspended; the reason says which). Sign in again; don't reconnect. A session that only runs
-   * out never closes a game connection (Quick-Chess/QuickChess_Backend#177).
+   * Connecting with a session that a sign-in on another device ended (reason "Signed in on
+   * another device"). Sign in again; don't reconnect. Since Quick-Chess/QuickChess_Backend#220 an
+   * open connection is never closed because its session ended (older servers did: signed out,
+   * ended by an admin, account suspended).
    */
   SESSION_ENDED: 4409,
+  /**
+   * You opened this game again, on another device or in another tab
+   * (Quick-Chess/QuickChess_Backend#220): that one has it now. Don't reconnect, or the two would
+   * keep taking it from each other.
+   */
+  GAME_OPENED_ELSEWHERE: 4410,
   /** Too many messages, or too many connections. Don't reconnect automatically. */
   TOO_MANY_REQUESTS: 4429,
   /** This app version is too old for the server (backend #100); the reason is the minimum. */

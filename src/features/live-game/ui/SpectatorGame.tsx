@@ -7,8 +7,8 @@
  * - **Join as player** while a seat is empty: the same connection becomes a player's (the server
  *   switches it, no reconnect); GameSession.tsx then shows the player's view. If someone else
  *   was faster: "Someone just took the seat", and you keep watching.
- * - **Away players** come from the state (`disconnectMsLeft`): spectators get no presence
- *   messages.
+ * - **Away players**: the server's `presence` (both players, backend #220) as it arrives, else
+ *   the state (`disconnectMsLeft`).
  */
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -63,7 +63,7 @@ export function SpectatorGame(props: {
         color={color}
         ms={clockMsLeft(game, color, receivedAt, now)}
         running={game.clock.running === color}
-        connected={game.disconnectMsLeft[color] === null}
+        connected={socket.playersConnected?.[color] ?? game.disconnectMsLeft[color] === null}
         showPresence={!isBot && game.status === 'active'}
         bot={isBot && game.bot ? game.bot : undefined}
       />

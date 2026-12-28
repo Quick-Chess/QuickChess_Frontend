@@ -69,6 +69,7 @@ function setUp(options: { active?: boolean } = {}) {
     status: [],
     state: [],
     presence: [],
+    players: [],
     spectators: [],
     error: [],
     hint: [],
@@ -229,6 +230,7 @@ describe('close codes', () => {
     [4426, 'outdated'],
     [4430, 'full'],
     [4431, 'playing-elsewhere'],
+    [4410, 'opened-elsewhere'],
   ] as const)('%i → status %s for good: no reconnect, sending says ended', async (code, status) => {
     const { client, events } = setUp();
     accept();
@@ -238,6 +240,7 @@ describe('close codes', () => {
     expect(events.status.at(-1)).toBe(status);
     expect(isFinalStatus(client.status)).toBe(true);
     expect(events.presence.at(-1)).toBeUndefined();
+    expect(events.players.at(-1)).toBeUndefined();
     expect(FakeSocket.all).toHaveLength(1);
     expect(client.send({ type: 'resign' })).toBe('ended');
   });
@@ -325,6 +328,30 @@ describe('the module', () => {
     );
     expect(source).toMatch(/export class GameSocketClient/);
     expect(source).not.toMatch(/from 'react'/);
+  });
+});
+
+describe('presence of both players (backend #220)', () => {
+  it("'presence' becomes the players event; a drop makes it unknown again", () => {
+    const { events } = setUp();
+    accept();
+
+    latest().receive({ type: 'presence', white: true, black: false });
+    expect(events.players).toEqual([{ white: true, black: false }]);
+
+    latest().drop(1006);
+    expect(events.players.at(-1)).toBeUndefined();
+  });
+
+  it('a takeover (4410) never reconnects by itself: the two would keep taking the game back', async () => {
+    const { events } = setUp();
+    accept();
+    latest().drop(4410, 'Game opened on another device');
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+    expect(events.status.at(-1)).toBe('opened-elsewhere');
+    expect(events.authFailed).toEqual([]);
+    expect(FakeSocket.all).toHaveLength(1);
   });
 });
 
