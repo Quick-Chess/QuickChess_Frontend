@@ -6,7 +6,7 @@
  *    - a player → your game;
  *    - a waiting game you're not in → "Join this game?" (JoinOrWatch.tsx): Join as player or back
  *      to the lobby (#204: no Watch; the Spectate list watches waiting games);
- *    - a **public** game being played → "Watch this game?" (SeatOffer.tsx);
+ *    - a game being played with Spectators On → watched at once, no question (#208);
  *    - a private game being played by others → "This game is private" (403 GAME_PRIVATE);
  *    - you have a game of your own (409 GAME_IN_PROGRESS, backend #175, #207: one game per
  *      player, no watching either) → the popup that leads to it (PlayingElsewhere.tsx, #163);
@@ -25,7 +25,6 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { GameSession } from './GameSession.tsx';
 import { GameRefusal } from './GameRefusal.tsx';
 import { JoinOrWatch } from './JoinOrWatch.tsx';
-import { SeatOffer } from './SeatOffer.tsx';
 import { PlayingElsewhere } from './PlayingElsewhere.tsx';
 import type { GameSnapshot } from '../socket/useGameSocket.ts';
 import { useSession, signOutReasonOf } from '../../auth/index.ts';
@@ -53,7 +52,6 @@ type Load =
   /** A waiting game you're not in: join or watch it (#222). */
   | { state: 'choose'; preview: GamePreview }
   /** A public game being played by others: watch it? (#222) */
-  | { state: 'offer-watch'; white: string | undefined; black: string | undefined }
   /**
    * The live part. `initial` undefined: the socket sends the state. `intent`: not a player
    * yet, what was chosen (sent once the server offers it, #222).
@@ -82,7 +80,7 @@ function ready(game: GameAccess): Load {
 /** What opening the game needs from the page. */
 interface Flow {
   gameId: string;
-  /** Opened from the Spectate list (#203): watch at once, no "Watch this game?" question. */
+  /** Opened from the Spectate list (#203): a waiting game is watched too, not joined. */
   watch: boolean;
   /** The page moved on (another game, or left): drop the answer. */
   isCancelled(): boolean;
@@ -111,7 +109,8 @@ async function openGame(flow: Flow): Promise<void> {
     return;
   }
   if (flow.isCancelled()) return;
-  if (flow.watch && access.role === 'spectator') {
+  // A game being played with Spectators On: watched at once, from a link or the list (#208).
+  if (access.role === 'spectator') {
     flow.setLoad({ state: 'ready', intent: 'watch' });
     return;
   }
@@ -121,8 +120,6 @@ async function openGame(flow: Flow): Promise<void> {
   }
   if (access.role === 'visitor') {
     flow.setLoad({ state: 'choose', preview: access });
-  } else if (access.role === 'spectator') {
-    flow.setLoad({ state: 'offer-watch', white: access.white?.name, black: access.black?.name });
   } else {
     flow.setLoad(ready(access));
   }
@@ -199,23 +196,6 @@ function GamePage({ gameId }: { gameId: string }) {
         preview={load.preview}
         onJoin={() => setLoad({ state: 'ready', intent: 'join' })}
       />
-    );
-  }
-
-  if (load.state === 'offer-watch') {
-    return (
-      <SeatOffer
-        gameId={gameId}
-        offer={{ kind: 'watch' }}
-        onJoin={() => undefined}
-        onWatch={() => setLoad({ state: 'ready', intent: 'watch' })}
-      >
-        {load.white && load.black && (
-          <p className="text-sm text-ink-muted">
-            {load.white} (White) against {load.black} (Black)
-          </p>
-        )}
-      </SeatOffer>
     );
   }
 

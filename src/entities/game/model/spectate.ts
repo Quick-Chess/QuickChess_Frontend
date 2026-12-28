@@ -30,7 +30,8 @@ export type SpectateList = z.infer<typeof spectateListSchema>;
 
 /**
  * "Watch it" handed to /game/<id> in the router state (frontend #203): the page connects as a
- * spectator at once, with no "Watch this game?" question (the Spectate button was the choice).
+ * spectator at once, even a game still waiting for its second player (whose link would ask
+ * "Join this game?"): the Spectate button was the choice.
  */
 export interface WatchGameState {
   watchGame: string;

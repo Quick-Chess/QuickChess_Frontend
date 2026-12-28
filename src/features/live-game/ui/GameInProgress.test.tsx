@@ -148,8 +148,7 @@ describe('watching, then the server closes with 4431 (you started a game elsewhe
       return undefined;
     });
     const user = userEvent.setup();
-    const { router } = renderApp('/game/AbCd2345');
-    await user.click(await screen.findByRole('button', { name: 'Watch' }));
+    const { router } = renderApp('/game/AbCd2345'); // watched at once (#208)
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     const socket = lastSocket();
     act(() => socket.open());
@@ -172,8 +171,7 @@ describe('watching, then the server closes with 4431 (you started a game elsewhe
       }
       return undefined;
     });
-    renderApp('/game/AbCd2345');
-    await userEvent.click(await screen.findByRole('button', { name: 'Watch' }));
+    renderApp('/game/AbCd2345'); // watched at once (#208)
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     const socket = lastSocket();
     act(() => socket.open());
