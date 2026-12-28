@@ -8,6 +8,11 @@
  * snapshot's `yourColor` is null while watching, and becomes a colour when the spectator takes
  * the empty seat (no reconnect). `asPlayerSocket` narrows it for the player's view.
  *
+ * **Order of events** (GitHub issue #1): every state, error, hint and accepted connection gets the
+ * next number of a counter (`seq`). The page compares these numbers, never clock times, to tell
+ * whether an answer came after an action: `performance.now()` is coarse in some browsers (down
+ * to 100 ms steps), so two events can have the same time. `currentSeq()` is the latest number.
+ *
  * Each browser tab opens its OWN connection; the server keeps one per user per game, so opening
  * the game in another tab or device takes it over (status 'opened-elsewhere', backend #220). The Android app connects exactly like the website:
  * its page runs on https://chess.quadtekk.in, the API's site, so the WebView sends the cookie too
@@ -41,6 +46,8 @@ export interface GameSnapshot {
   yourColor: Color | null;
   /** performance.now() when this state arrived; clocks count down from here. */
   receivedAt: number;
+  /** Its place in the order of events (#1); 0 or absent for the page's state from HTTP. */
+  seq?: number;
 }
 
 /** A player's snapshot: always a colour. */
@@ -53,14 +60,18 @@ export interface SocketError {
   message: string;
   /** The server's details, e.g. { retryable } on HINT_NOT_AVAILABLE. */
   details?: unknown;
-  /** performance.now() when it arrived (to tell newer errors from older ones). */
+  /** performance.now() when it arrived. */
   at: number;
+  /** Its place in the order of events (#1): compare this, not `at`, with an action's. */
+  seq: number;
 }
 
 /** Your latest hint (bot games, #128). */
 export interface SocketHint extends HintEvent {
   /** performance.now() when it arrived. */
   at: number;
+  /** Its place in the order of events (#1). */
+  seq: number;
 }
 
 export interface GameSocket {
@@ -98,6 +109,13 @@ export interface GameSocket {
   lostAt?: number;
   /** The latest hint; useLiveGame shows it only while its `token` is the game's. */
   hint?: SocketHint;
+  /**
+   * The event number (#1) of the latest 'authenticated': a move made before it (on an earlier
+   * connection) can't still be on its way. 0 until the first.
+   */
+  openSeq: number;
+  /** The latest event number (#1), to remember with an action. */
+  currentSeq(): number;
   move(from: string, to: string, promotion?: PromotionPiece): void;
   resign(): void;
   offerDraw(): void;
@@ -143,6 +161,10 @@ export function useGameSocket(options: {
   const [error, setError] = useState<SocketError>();
   const [lostAt, setLostAt] = useState<number>();
   const [hint, setHint] = useState<SocketHint>();
+  const [openSeq, setOpenSeq] = useState(0);
+  // The order of events (#1): each state, error, hint and 'authenticated' takes the next number.
+  const seqRef = useRef(0);
+  const nextSeq = () => ++seqRef.current;
   const clientRef = useRef<GameSocketClient | null>(null);
 
   // Kept in a ref so a new callback identity doesn't reconnect.
@@ -169,13 +191,16 @@ export function useGameSocket(options: {
     clientRef.current = client;
     client.on('status', (next) => {
       setStatus(next);
-      if (next === 'open') setLostAt(undefined);
+      if (next === 'open') {
+        setLostAt(undefined);
+        setOpenSeq(nextSeq());
+      }
       // The first drop of this outage: the server's away countdown runs from about then.
       if (next === 'reconnecting') setLostAt((before) => before ?? performance.now());
     });
     client.on('state', ({ game, yourColor }) => {
       setOffer(undefined); // in the game now: the offer was answered
-      setSnapshot({ game, yourColor, receivedAt: performance.now() });
+      setSnapshot({ game, yourColor, receivedAt: performance.now(), seq: nextSeq() });
       setSpectators(game.spectators);
     });
     client.on('presence', setOpponentConnected);
@@ -183,8 +208,10 @@ export function useGameSocket(options: {
     client.on('saved', setSaved);
     client.on('offer', setOffer);
     client.on('spectators', setSpectators);
-    client.on('error', (refused) => setError({ ...refused, at: performance.now() }));
-    client.on('hint', (answer) => setHint({ ...answer, at: performance.now() }));
+    client.on('error', (refused) =>
+      setError({ ...refused, at: performance.now(), seq: nextSeq() }),
+    );
+    client.on('hint', (answer) => setHint({ ...answer, at: performance.now(), seq: nextSeq() }));
     client.on('authFailed', (reason) => onAuthFailedRef.current(reason));
     client.start();
     return () => {
@@ -201,12 +228,14 @@ export function useGameSocket(options: {
         code: 'CONNECTION_ENDED',
         message: 'The connection to this game has ended. Reload the page.',
         at: performance.now(),
+        seq: nextSeq(),
       });
     } else if (result === 'not-connected') {
       setError({
         code: 'NOT_CONNECTED',
         message: 'Not connected to the server. Reconnecting…',
         at: performance.now(),
+        seq: nextSeq(),
       });
     }
   }, []);
@@ -222,6 +251,8 @@ export function useGameSocket(options: {
     error,
     lostAt,
     hint,
+    openSeq,
+    currentSeq: () => seqRef.current,
     move: (from, to, promotion) =>
       send({ type: 'move', from, to, ...(promotion && { promotion }) }),
     resign: () => send({ type: 'resign' }),

@@ -55,7 +55,6 @@ async function openGame(
 ) {
   backend(game, yourColor, extra);
   renderApp(`/game/${game.gameId}`);
-  await screen.findByRole('heading', { name: /Game/ });
   // The socket is opened by an effect, which React may run a moment after showing the page.
   await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
   const socket = lastSocket();
@@ -75,6 +74,7 @@ function stateIs(game: GameView, yourColor: 'white' | 'black' = 'white') {
 
 const E4: PlayedMove = { color: 'white', from: 'e2', to: 'e4', san: 'e4', clockMsLeft: 600_000 };
 const E5: PlayedMove = { color: 'black', from: 'e7', to: 'e5', san: 'e5', clockMsLeft: 600_000 };
+const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
 /** GET /me/past-games/AbCd2345: the game as saved (1. e4, then Black resigned). */
 function savedGame() {
@@ -181,7 +181,6 @@ describe('leaving a game nobody has joined', () => {
       request.method === 'DELETE' ? cancel : undefined,
     );
     const { router } = renderApp('/game/AbCd2345', ['/lobby']);
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     act(() => lastSocket().open());
     act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
@@ -345,7 +344,6 @@ describe('leaving a game being played (GitHub issue #74)', () => {
   async function activeGame() {
     const requests = backend(sampleGame());
     const { router } = renderApp('/game/AbCd2345', ['/lobby']);
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     act(() => lastSocket().open());
     act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
@@ -463,6 +461,213 @@ describe('moves', () => {
 
     expect(screen.getByText('White to move.')).not.toHaveClass('bg-red-900/60');
     expect(screen.queryByText(/Check!/)).not.toBeInTheDocument();
+  });
+});
+
+describe('a move on its way (GitHub issue #1)', () => {
+  /** The piece on a square ("wP"), or null. */
+  const pieceOn = (name: string) =>
+    square(name).querySelector('[data-piece]')?.getAttribute('data-piece') ?? null;
+  const sentMoves = (socket: FakeWebSocket) => socket.sent.filter((m) => m.type === 'move');
+
+  async function playE4(socket: FakeWebSocket) {
+    const user = userEvent.setup();
+    await user.click(square('e2'));
+    await user.click(square('e4'));
+    expect(sentMoves(socket)).toHaveLength(1);
+    return user;
+  }
+
+  it('shows at once, and the board stays locked until the server answers', async () => {
+    const socket = await openGame();
+    const user = await playE4(socket);
+
+    await waitFor(() => expect(pieceOn('e4')).toBe('wP'));
+    await waitFor(() => expect(pieceOn('e2')).toBeNull());
+    await user.click(square('d2'));
+    await user.click(square('d4'));
+    expect(sentMoves(socket)).toHaveLength(1);
+  });
+
+  it('a state about something else (a spectator) keeps it: the piece does not jump back', async () => {
+    const socket = await openGame();
+    await playE4(socket);
+
+    stateIs(sampleGame({ spectators: 1 }));
+
+    await waitFor(() => expect(pieceOn('e4')).toBe('wP'));
+    // Still locked: the move is still on its way.
+    const user = userEvent.setup();
+    await user.click(square('d2'));
+    await user.click(square('d4'));
+    expect(sentMoves(socket)).toHaveLength(1);
+    expect(screen.queryByText('Move not delivered. Try again.')).not.toBeInTheDocument();
+  });
+
+  it('lost in a reconnect: the state after it has no move → the piece goes back, you can move again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const socket = await openGame();
+    await playE4(socket);
+
+    act(() => socket.drop(1006));
+    act(() => vi.advanceTimersByTime(1_000));
+    const back = lastSocket();
+    act(() => back.open());
+    act(() => back.receive({ type: 'authenticated', player: ALICE }));
+    stateIs(sampleGame());
+
+    await waitFor(() => expect(pieceOn('e2')).toBe('wP'));
+    await waitFor(() => expect(pieceOn('e4')).toBeNull());
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(square('d2'));
+    await user.click(square('d4'));
+    expect(sentMoves(back)).toEqual([{ type: 'move', from: 'd2', to: 'd4' }]);
+  });
+
+  it('the server got it before the drop: the state after the reconnect has it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const socket = await openGame();
+    await playE4(socket);
+
+    act(() => socket.drop(1006));
+    act(() => vi.advanceTimersByTime(1_000));
+    const back = lastSocket();
+    act(() => back.open());
+    act(() => back.receive({ type: 'authenticated', player: ALICE }));
+    stateIs(sampleGame({ moves: [E4], turn: 'black', fen: AFTER_E4 }));
+
+    await waitFor(() => expect(pieceOn('e4')).toBe('wP'));
+    expect(screen.queryByText('Move not delivered. Try again.')).not.toBeInTheDocument();
+  });
+
+  it('a refusal at the same clock time still drops it (a coarse performance.now)', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    const socket = await openGame();
+    const user = await playE4(socket);
+
+    serverSends({ type: 'error', code: 'ILLEGAL_MOVE', message: 'x' });
+
+    await waitFor(() => expect(pieceOn('e2')).toBe('wP'));
+    await user.click(square('d2'));
+    await user.click(square('d4'));
+    expect(sentMoves(socket)).toHaveLength(2);
+  });
+
+  it('no answer within 5 s → the piece goes back, "Move not delivered", and you can move again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const socket = await openGame();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(square('e2'));
+    await user.click(square('e4'));
+
+    act(() => vi.advanceTimersByTime(4_000));
+    await waitFor(() => expect(pieceOn('e4')).toBe('wP'));
+    act(() => vi.advanceTimersByTime(1_100));
+
+    await waitFor(() => expect(pieceOn('e2')).toBe('wP'));
+    expect(screen.getByText('Move not delivered. Try again.')).toBeInTheDocument();
+    await user.click(square('e2'));
+    await user.click(square('e4'));
+    expect(sentMoves(socket)).toHaveLength(2);
+    expect(screen.queryByText('Move not delivered. Try again.')).not.toBeInTheDocument();
+  });
+
+  it('the answer comes after the 5 s after all: the board shows it and the notice goes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const socket = await openGame();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(square('e2'));
+    await user.click(square('e4'));
+    expect(sentMoves(socket)).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(5_100));
+    expect(screen.getByText('Move not delivered. Try again.')).toBeInTheDocument();
+
+    stateIs(sampleGame({ moves: [E4], turn: 'black', fen: AFTER_E4 }));
+
+    await waitFor(() => expect(pieceOn('e4')).toBe('wP'));
+    expect(screen.queryByText('Move not delivered. Try again.')).not.toBeInTheDocument();
+  });
+
+  it('Offer draw: a refusal at the same clock time makes it usable again', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    await openGame();
+    const user = userEvent.setup();
+    stateIs(sampleGame({ moves: [E4], turn: 'black', firstMoveMsLeft: null }));
+    await user.click(screen.getByRole('button', { name: 'Offer draw' }));
+    expect(screen.getByRole('button', { name: 'Offer draw' })).toBeDisabled();
+
+    serverSends({ type: 'error', code: 'DRAW_ALREADY_OFFERED', message: 'x' });
+
+    expect(screen.getByRole('button', { name: 'Offer draw' })).toBeEnabled();
+  });
+});
+
+describe("until the server accepts the connection ('authenticated', GitHub issue #141)", () => {
+  /** The page with its socket open, but not yet accepted by the server. */
+  async function openNotAccepted(game: GameView) {
+    backend(game);
+    renderApp(`/game/${game.gameId}`);
+    await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
+    const socket = lastSocket();
+    act(() => socket.open());
+    return socket;
+  }
+  const playing = () => sampleGame({ moves: [E4, E5], turn: 'white', firstMoveMsLeft: null });
+
+  it('no board yet: "Connecting to the game…", and nothing is sent', async () => {
+    const socket = await openNotAccepted(playing());
+
+    expect(screen.getByText('Connecting to the game…')).toBeInTheDocument();
+    expect(document.querySelector('[data-square]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument();
+    expect(socket.sent).toEqual([]);
+  });
+
+  it("once 'authenticated' arrives: the board, unlocked; a move is sent", async () => {
+    const socket = await openNotAccepted(playing());
+    act(() => socket.receive({ type: 'authenticated', player: ALICE }));
+    const user = userEvent.setup();
+
+    expect(screen.queryByText('Connecting to the game…')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Game/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resign' })).toBeEnabled();
+    await user.click(square('g1'));
+    await user.click(square('f3'));
+    expect(socket.sent).toEqual([{ type: 'move', from: 'g1', to: 'f3' }]);
+  });
+
+  it('after a drop the board stays, locked, until the new connection is accepted', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const socket = await openGame(playing());
+    act(() => socket.drop(1006));
+    act(() => vi.advanceTimersByTime(1_000));
+    const back = lastSocket();
+    act(() => back.open());
+
+    expect(document.querySelector('[data-square]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Resign' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Offer draw' })).toBeDisabled();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    // The board itself is locked: a piece can't be picked up (no dots on where it could go).
+    await user.click(square('g1'));
+    expect(square('f3').querySelector(':scope > div')?.getAttribute('style') ?? '').not.toContain(
+      'radial-gradient',
+    );
+    await user.click(square('f3'));
+    expect(back.sent).toEqual([]);
+
+    act(() => back.receive({ type: 'authenticated', player: ALICE }));
+    expect(screen.getByRole('button', { name: 'Resign' })).toBeEnabled();
+  });
+
+  it("the opponent's draw offer can't be answered while reconnecting", async () => {
+    const socket = await openGame(
+      sampleGame({ moves: [E4], turn: 'black', drawOffer: 'black', firstMoveMsLeft: null }),
+    );
+    act(() => socket.drop(1006));
+
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeDisabled();
   });
 });
 
@@ -670,7 +875,6 @@ describe('game over', () => {
   it('not saved (#221): says so; Close keeps the final board; no visibility or replay link', async () => {
     const requests = backend(sampleGame({ visibility: 'public' }), 'white');
     renderApp('/game/AbCd2345', ['/lobby']);
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     act(() => lastSocket().open());
     act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
@@ -919,7 +1123,6 @@ describe('connection', () => {
   it('the server rejects the session (4401) → logged out, back to the login screen', async () => {
     const requests = backend(sampleGame());
     renderApp('/game/AbCd2345');
-    await screen.findByRole('heading', { name: /Game/ });
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
 
     act(() => lastSocket().drop(4401, 'Unknown or expired session'));
@@ -1080,7 +1283,6 @@ describe('signed in on another device during a game (one device per account, bac
       request.path === '/api/auth/sign-out' ? { status: 204 } : undefined,
     );
     renderApp('/game/AbCd2345', ['/lobby']);
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     act(() => lastSocket().open());
     act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
@@ -1102,7 +1304,6 @@ describe('opened on another device or tab (one connection per game, backend #220
   async function connected() {
     backend(sampleGame(), 'white');
     renderApp('/game/AbCd2345', ['/lobby']);
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
     await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
     act(() => lastSocket().open());
     act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));

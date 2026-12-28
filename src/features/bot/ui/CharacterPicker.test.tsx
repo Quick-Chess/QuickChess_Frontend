@@ -13,6 +13,7 @@ import {
   sampleGame,
   useFakeWebSocket,
   type SentRequest,
+  findGamePage,
 } from '../../../test/helpers.tsx';
 import { BOT_SETTINGS_KEY } from '../model/settings.ts';
 
@@ -108,9 +109,7 @@ describe('the character picker', () => {
     expect(screen.getByRole('radio', { name: /^Vera/ })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Start game' }));
 
-    expect(
-      await screen.findByRole('heading', { name: /Game AbCd2345/ }, { timeout: 5_000 }),
-    ).toBeInTheDocument();
+    expect(await findGamePage('AbCd2345')).toBeInTheDocument();
     expect(starts(requests)).toEqual([
       { characterId: 'vera', color: 'random', timeControl: TEN_MINUTES, visibility: 'private' },
     ]);
@@ -176,7 +175,7 @@ describe('the character picker', () => {
 
     await user.click(screen.getByText('Custom'));
     await user.click(screen.getByRole('button', { name: 'Start game' }));
-    await screen.findByRole('heading', { name: /Game AbCd2345/ }, { timeout: 5_000 });
+    await findGamePage('AbCd2345');
     expect(starts(requests)).toEqual([
       {
         elo: 2250,

@@ -129,7 +129,13 @@ export function SpectatorGame(props: {
 
         {canJoin && (
           <div className="space-y-2">
-            <Button variant="primary" busy={join.busy} onClick={join.run}>
+            <Button
+              variant="primary"
+              busy={join.busy}
+              onClick={join.run}
+              // Until the server accepts the connection (#141), nothing can be sent.
+              disabled={socket.status !== 'open'}
+            >
               {join.busy ? 'Joining…' : 'Join as player'}
             </Button>
             <Alert tone={join.lostRace ? 'warning' : 'error'}>{join.message}</Alert>

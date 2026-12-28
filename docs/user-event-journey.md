@@ -241,7 +241,7 @@ only):
 | It is your turn                                         | `NOT_YOUR_TURN`                   | "It's your opponent's turn."                      |
 | The move is legal (and has a promotion piece if needed) | `ILLEGAL_MOVE`                    | e.g. "e2-e5 is not a legal move"                  |
 
-On a refusal the pending move is dropped and the board shows the server's position again.
+The board stays locked from the move until the server answers. The pending move is dropped, and the board shows the server's position again, on a refusal, on a reconnect (the server's new state has the move or not), or after 5 s without an answer ("Move not delivered. Try again.", GitHub issue #1).
 
 **Effects of an accepted move:**
 

@@ -295,6 +295,28 @@ describe('sending and closing', () => {
     expect(latest().sent).toEqual([{ type: 'move', from: 'e2', to: 'e4' }, { type: 'takeback' }]);
   });
 
+  it('open but not yet authenticated (#141): nothing is sent, "not connected"', () => {
+    const { client } = setUp();
+    latest().open();
+    expect(client.send({ type: 'move', from: 'e2', to: 'e4' })).toBe('not-connected');
+    expect(latest().sent).toEqual([]);
+    latest().receive({ type: 'authenticated', player: { playerId: 'p1', name: 'alice' } });
+    expect(client.send({ type: 'resign' })).toBe('sent');
+    expect(latest().sent).toEqual([{ type: 'resign' }]);
+  });
+
+  it('after a drop, the new connection sends only once it is accepted again (#141)', () => {
+    const { client } = setUp();
+    accept();
+    latest().drop(1006);
+    vi.advanceTimersByTime(1_000);
+    latest().open();
+    expect(client.send({ type: 'resign' })).toBe('not-connected');
+    expect(latest().sent).toEqual([]);
+    latest().receive({ type: 'authenticated', player: { playerId: 'p1', name: 'alice' } });
+    expect(client.send({ type: 'resign' })).toBe('sent');
+  });
+
   it('close(): the connection closes, visibility is no longer watched, nothing more happens', async () => {
     const { client, events, stopWatching } = setUp();
     accept();

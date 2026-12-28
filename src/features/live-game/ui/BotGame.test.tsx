@@ -75,13 +75,20 @@ async function openGame(
 ) {
   const requests = backend(game, yourColor, extra);
   renderApp(`/game/${game.gameId}`);
-  await screen.findByRole('heading', { name: /Game/ });
   await waitFor(() => expect(FakeWebSocket.instances).not.toHaveLength(0));
   const socket = lastSocket();
   act(() => socket.open());
   act(() => socket.receive({ type: 'authenticated', player: ALICE }));
   act(() => socket.receive({ type: 'game_state', game, yourColor }));
   return { socket, requests };
+}
+
+/** The new game's page: the server accepts its connection (#141: no board before), its heading. */
+async function acceptSocketOf(gameId: string) {
+  await waitFor(() => expect(lastSocket().url).toContain(gameId), { timeout: 5_000 });
+  act(() => lastSocket().open());
+  act(() => lastSocket().receive({ type: 'authenticated', player: ALICE }));
+  return screen.findByRole('heading', { name: new RegExp(`Game ${gameId}`) });
 }
 
 function stateIs(game: GameView, yourColor: 'white' | 'black' = 'white') {
@@ -406,9 +413,7 @@ describe('the result panel', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: /Play again/ }));
-    expect(
-      await screen.findByRole('heading', { name: /Game Next2345/ }, { timeout: 5_000 }),
-    ).toBeInTheDocument();
+    expect(await acceptSocketOf('Next2345')).toBeInTheDocument();
     expect(requests.filter((r) => r.path === '/games/bot').map((r) => r.body)).toEqual([
       {
         level: 5,
@@ -430,7 +435,7 @@ describe('the result panel', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: /Play again/ }));
-    await screen.findByRole('heading', { name: /Game Next2345/ }, { timeout: 5_000 });
+    await acceptSocketOf('Next2345');
     expect(requests.find((r) => r.path === '/games/bot')?.body).toMatchObject({
       level: 5,
       color: 'white',
@@ -746,7 +751,7 @@ describe('a character (#127)', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: /Play again/ }));
-    await screen.findByRole('heading', { name: /Game Next2345/ }, { timeout: 5_000 });
+    await acceptSocketOf('Next2345');
     expect(requests.find((r) => r.path === '/games/bot')?.body).toEqual({
       characterId: 'vera',
       color: 'white',

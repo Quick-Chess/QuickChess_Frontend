@@ -52,6 +52,8 @@ export function LiveGame(props: LiveGameOptions) {
     opponentColor,
     closedWhileWaiting,
     connectionEnded,
+    connected,
+    moveNotDelivered,
     endedLive,
     youWon,
     reviewing,
@@ -268,6 +270,8 @@ export function LiveGame(props: LiveGameOptions) {
         )}
 
         {error && <Alert tone="error">{toUserMessage(error, { context: 'action' })}</Alert>}
+        {/* No answer to your move in time (#1): it was taken back on the board. */}
+        {moveNotDelivered && <Alert tone="error">Move not delivered. Try again.</Alert>}
 
         {showActions && (
           <div
@@ -276,7 +280,14 @@ export function LiveGame(props: LiveGameOptions) {
             className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-center gap-2 border-t border-line bg-canvas/95 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur md:static md:z-auto md:block md:space-y-2 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none short-landscape:static short-landscape:block short-landscape:space-y-2 short-landscape:border-0 short-landscape:bg-transparent short-landscape:p-0"
           >
             {/* No draw offers against the computer (#171): Resign, or an automatic draw. */}
-            {!bot && <DrawControls game={game} yourColor={yourColor} socket={socket} />}
+            {!bot && (
+              <DrawControls
+                game={game}
+                yourColor={yourColor}
+                socket={socket}
+                connected={connected}
+              />
+            )}
             {bot && (
               <TakebackControl
                 enabled={canTakeBack}
@@ -297,7 +308,7 @@ export function LiveGame(props: LiveGameOptions) {
             )}
             {/* While answering the opponent's draw offer, only Accept / Decline are shown;
                 Resign comes back once the offer is answered (or a move ends it). */}
-            {!answeringDraw && <ResignControl onResign={socket.resign} />}
+            {!answeringDraw && <ResignControl onResign={socket.resign} disabled={!connected} />}
           </div>
         )}
       </div>
