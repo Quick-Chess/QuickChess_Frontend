@@ -210,7 +210,8 @@ export function sampleGame(overrides: Partial<GameView> = {}): GameView {
  * `router` can go back (router.navigate(-1)) like the browser's Back button.
  */
 export function renderApp(
-  path: string,
+  /** A path, or a location with router state (e.g. the Spectate list's watchGameState). */
+  path: string | { pathname: string; state: unknown },
   history: string[] = [],
   /** `appRetries`: keep the app's retry rule (shared/api/queryClient.ts) instead of none. */
   { appRetries = false }: { appRetries?: boolean } = {},

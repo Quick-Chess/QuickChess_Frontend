@@ -20,3 +20,4 @@ export { AlertDialog, Dialog, type AlertDialogProps, type DialogProps } from './
 export { Field, Input, type FieldProps, type InputProps } from './Field.tsx';
 export { PageHeader } from './PageHeader.tsx';
 export { Spinner } from './Spinner.tsx';
+export { Switch } from './Switch.tsx';

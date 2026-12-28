@@ -38,7 +38,7 @@ Someone else joined first. Ask for a new link.
 ### Play says "No opponent found in 5 minutes"
 
 Nobody else pressed Play while you waited. Select **Try again**, or invite a friend with
-**New game**.
+**Private game**.
 
 ### My search ended by itself
 
@@ -65,6 +65,17 @@ opponent shows only with **Hide waiting games** off.
 
 The game ended between the list's refresh and your click. Finished public games can be replayed
 from the players' profiles.
+
+### I opened a friend's link and can't watch, only join
+
+A game still waiting for its second player can only be joined from its link. To watch a waiting
+game, find it in **Spectate** with **Hide waiting games** off (Spectators On games only).
+
+### What does "Spectators On" mean?
+
+Anyone signed in can watch the game live and replay it afterwards, and it shows on both players'
+profiles. **Off**: only the two players see it. It is chosen when the game is created and can't be
+changed.
 
 ## During a game
 

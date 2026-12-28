@@ -4,8 +4,8 @@
  * 1. Read the game (GET /games/:id): the answer depends on your role in it
  *    (Quick-Chess/QuickChess_Backend#201). Opening a link seats nobody (#222):
  *    - a player → your game;
- *    - a waiting game you're not in → "Join this game?" (JoinOrWatch.tsx): Join as player, Watch
- *      (a public one) or back to the lobby;
+ *    - a waiting game you're not in → "Join this game?" (JoinOrWatch.tsx): Join as player or back
+ *      to the lobby (#204: no Watch; the Spectate list watches waiting games);
  *    - a **public** game being played → "Watch this game?" (SeatOffer.tsx);
  *    - a private game being played by others → "This game is private" (403 GAME_PRIVATE);
  *    - you have a game of your own (409 GAME_IN_PROGRESS, backend #175, #207: one game per
@@ -198,7 +198,6 @@ function GamePage({ gameId }: { gameId: string }) {
       <JoinOrWatch
         preview={load.preview}
         onJoin={() => setLoad({ state: 'ready', intent: 'join' })}
-        onWatch={() => setLoad({ state: 'ready', intent: 'watch' })}
       />
     );
   }

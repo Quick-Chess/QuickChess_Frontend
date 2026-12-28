@@ -1956,3 +1956,32 @@ remembered off); the 10 s refresh; refresh on tab focus; Spectate on a played an
 watches at once (only `watch` sent); ended meanwhile; a direct link still asks. `Spectator.test.tsx`:
 no Join button, the waiting text, the game appearing when someone joins. Fault-checked: the
 default, remembering, the interval, the focus refresh and both watch paths each fail a test.
+
+## Step F77 — Spectators On/Off, the lobby's options, and "Join this game?" for links (GitHub issue #204)
+
+**Why:** the lobby redesign's third feature (decided with the maintainer, 28 Dec 2026; backend
+Quick-Chess/QuickChess_Backend#247).
+
+**Decided:**
+
+- **Spectators On/Off** replaces Public/Private everywhere: the creation switch (`VisibilityChoice`,
+  now a `Switch`), the badges, the result panel, Past games and the replay. The API keeps
+  `visibility` (`public` = On).
+- **On by default** in the Private game form and the bot setup; never remembered.
+- **Lobby order:** your current game, then Play, Private game (was "New game"), Spectate, Play vs
+  computer, and **Have a code?** (was "Join a game") last.
+- **A waiting game opened by link or code:** "Join this game?" with **Join as player** only.
+  Watching a waiting game is the Spectate list's path (`watchGameState`); the server offers both
+  (`canWatch: true`), so the rule lives here: JoinOrWatch has no Watch, and SeatOffer shows a free
+  seat alone.
+- **A game being played opened by link:** On → "Watch this game?" as before; Off → "This game is
+  private."
+- The waiting player's hint: "The link invites a player. Anyone can watch from Spectate."
+- `shared/ui/Switch`: one switch for Spectators and Hide waiting games.
+
+**Tests:** LobbyPage (the options in order; Spectators On at first, its text, Off sends private;
+created without choosing → public), BotSetup (On at first; Off sends private; not remembered),
+SeatOffer and Spectator (a link to a waiting game: Join only; from the list: watch at once),
+ui.test (Switch: click, keyboard, disabled), and the new wording in GamePage, PastGames and
+PublicGames. Fault-checked: Watch back on the join card or SeatOffer, the bot default Off and
+the old lobby order each fail a test.

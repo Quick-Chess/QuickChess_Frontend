@@ -838,8 +838,8 @@ describe('game over', () => {
     stateIs(won({ visibility: 'public' }));
 
     const panel = screen.getByRole('alertdialog', { name: 'Game over' });
-    expect(within(panel).getByText('Public').parentElement).toHaveTextContent(
-      'Public · on both players’ profiles',
+    expect(within(panel).getByText('Spectators On').parentElement).toHaveTextContent(
+      'Spectators On · on both players’ profiles',
     );
     await act(async () => {
       fireEvent.click(within(panel).getByRole('button', { name: 'Copy replay link' }));
@@ -854,8 +854,8 @@ describe('game over', () => {
     stateIs(won());
 
     const panel = screen.getByRole('alertdialog', { name: 'Game over' });
-    expect(within(panel).getByText('Private').parentElement).toHaveTextContent(
-      'Private · only you two can see it',
+    expect(within(panel).getByText('Spectators Off').parentElement).toHaveTextContent(
+      'Spectators Off · only you two can see it',
     );
     expect(within(panel).queryByRole('button', { name: /replay link/ })).not.toBeInTheDocument();
   });
@@ -889,7 +889,7 @@ describe('game over', () => {
         /This game could not be saved, so it isn’t in your past games/,
       ),
     ).toBeInTheDocument();
-    expect(within(panel).queryByText('Public')).not.toBeInTheDocument();
+    expect(within(panel).queryByText('Spectators On')).not.toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: /replay link/ })).not.toBeInTheDocument();
 
     await user.click(within(panel).getByRole('button', { name: 'Close' }));

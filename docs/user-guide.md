@@ -20,14 +20,14 @@ one out (and moves a game you're playing there).
 
 ## The lobby
 
-| Section               | What it does                                                         |
-| --------------------- | -------------------------------------------------------------------- |
-| **Play**              | Get paired with the next player who is looking for a game            |
-| **Spectate**          | Watch games being played right now                                   |
-| **New game**          | Pick White, Black or Random, Private or Public, then **Create game** |
-| **Join a game**       | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)       |
-| **Your current game** | Return to the game you're waiting in or still playing                |
-| **Play vs computer**  | Play a computer character at the level you choose (see below)        |
+| Section               | What it does                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Your current game** | Return to the game you're waiting in or still playing                                                                    |
+| **Play**              | Get paired with the next player who is looking for a game                                                                |
+| **Private game**      | A game for a friend: pick White, Black or Random and Spectators On or Off, then **Create game**, and send the link or ID |
+| **Spectate**          | Watch games being played right now                                                                                       |
+| **Play vs computer**  | Play a computer character at the level you choose (see below)                                                            |
+| **Have a code?**      | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)                                                           |
 
 ## Play: a game with whoever is looking
 
@@ -66,39 +66,41 @@ then start the next one. **Your current game**, at the top of the lobby, takes y
 logging in always opens the lobby, and your game waits there with **Continue** (or **Open** while
 it waits for an opponent).
 
-## Public and private games
+## Spectators On or Off
 
-Every game is **Private** unless you choose **Public** when you create it. You can't change it
-later.
+When you create a game (**Private game**, or **Play vs computer**), the **Spectators** switch says
+who can see it. It starts **On**; you can't change it later. Games from **Play** always have
+Spectators On.
 
-- **Private:** only the two players can see the game.
-- **Public:** anyone signed in with the link can **watch it live**. Players see how many people
-  are watching ("3 watching"), never who.
+- **Spectators On:** anyone signed in can **watch it live** (from **Spectate**, or a link to the
+  game being played) and replay it afterwards. Players see how many people are watching
+  ("3 watching"), never who.
+- **Spectators Off:** only the players can see the game.
 
-**Opening someone's link:**
+**Opening someone's link or code:**
 
-- A public game still waiting for an opponent: choose **Join as player** or **Watch**.
-- A public game already being played: you watch it.
-- A private game: you join it while it waits; once it's being played, you see "This game is
-  private."
+- A game still waiting for an opponent: **Join this game?** asks once, then you play. There is
+  no watching from a link: waiting games are watched from **Spectate**.
+- A game being played with Spectators On: **Watch this game?**, then you watch it.
+- A game being played with Spectators Off: you see "This game is private."
 
 **Watching:** you see the board, both players and their clocks, live. You can't move, offer
 draws or resign, and there's no analysis: that is for the players. **Flip board** shows the game
 from Black's side. Watching a game that is still waiting for an opponent, you can't take the
 empty seat: you see the game as soon as it starts. A game can have up to 50 people watching.
 
-**Spectate:** **Spectate** in the lobby lists the public games being played right now, the most
+**Spectate:** **Spectate** in the lobby lists the games with Spectators On being played right now, the most
 watched first: the players, "vs computer" for a game against the computer, the time, the moves
 played and how many are watching. Select **Spectate** on a game to watch it. **Hide waiting
 games** (on at first, remembered on this device) leaves out games still waiting for an opponent.
 The list refreshes every 10 seconds.
 
 **After the game:** it stays as it was created. The result screen, Past games and the replay
-say **Public** or **Private**:
+say **Spectators On** or **Off**:
 
-- **Public · on both players' profiles:** anyone signed in can replay it, at
+- **Spectators On · on both players' profiles:** anyone signed in can replay it, at
   `/games/<id>/replay`. **Copy replay link** on the result screen copies that address.
-- **Private · only you two can see it:** only the two players, in their Past games. It counts in
+- **Spectators Off · only you two can see it:** only the two players, in their Past games. It counts in
   your record, as a number, and is never listed anywhere.
 
 **Replaying someone's public game:** the board, the moves (buttons, the arrow keys, or swipe the

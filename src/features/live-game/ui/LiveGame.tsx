@@ -250,7 +250,7 @@ export function LiveGame(props: LiveGameOptions) {
         </div>
         {game.status === 'waiting' && game.visibility === 'public' && !closedWhileWaiting && (
           <p className="text-sm text-ink-muted">
-            Invite a player, or share the link to let people watch.
+            The link invites a player. Anyone can watch from Spectate.
           </p>
         )}
         {waiting && connected && (
