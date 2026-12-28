@@ -34,6 +34,7 @@ import {
 } from '../../../entities/game/index.ts';
 import { PlayerLink } from '../../../entities/player/index.ts';
 import { ApiError, shouldRetry } from '../../../shared/api/index.ts';
+import { countOf } from '../../../shared/lib/plural.ts';
 import { useDocumentTitle } from '../../../shared/lib/useDocumentTitle.ts';
 import { Alert, buttonClassName } from '../../../shared/ui/index.ts';
 
@@ -156,7 +157,7 @@ function Replay({ game }: { game: PublicGame }) {
           <p className="text-2xl font-bold text-amber-300">{spectatorHeadline(game.result)}</p>
           <p className="text-sm text-stone-300">{resultReason(game.result, null)}</p>
           <p className="text-xs text-stone-400">
-            {new Date(game.endedAt).toLocaleString()} · {game.movesPlayed} moves ·{' '}
+            {new Date(game.endedAt).toLocaleString()} · {countOf(game.movesPlayed, 'move')} ·{' '}
             {timeControlText(game.timeControl)}
           </p>
         </div>
