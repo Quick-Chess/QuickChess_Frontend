@@ -324,3 +324,79 @@ describe('a private game waiting for its friend', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('more Play situations', () => {
+  it('a double click sends one Play', async () => {
+    const requests = backend(playAnswer(SEARCH));
+    const user = userEvent.setup();
+    renderApp('/lobby');
+
+    await user.dblClick(await screen.findByRole('button', { name: 'Play' }));
+
+    await waitFor(() => expect(lastSocket().url).toContain('Srch2345'));
+    expect(requests.filter((r) => r.path === '/games/play')).toHaveLength(1);
+  });
+
+  it('the server is full (503) → its message, still in the lobby', async () => {
+    backend((request) =>
+      request.path === '/games/play'
+        ? {
+            status: 503,
+            body: errorBody(
+              'TOO_MANY_LIVE_GAMES',
+              'Too many live games are being played. Wait for some time to start a new game.',
+            ),
+          }
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/lobby');
+
+    await user.click(await screen.findByRole('button', { name: 'Play' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Too many live games/);
+    expect(screen.getByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+  });
+
+  it('the lobby’s current game says "Searching for an opponent" for a search', async () => {
+    backend((request) =>
+      request.path === '/me/game'
+        ? {
+            status: 200,
+            body: {
+              gameId: 'Srch2345',
+              status: 'waiting',
+              yourColor: 'white',
+              opponent: null,
+              movesPlayed: 0,
+              bot: null,
+              takebacks: 0,
+              matchmaking: true,
+              createdAt: '2026-12-28T10:00:00.000Z',
+            },
+          }
+        : undefined,
+    );
+    renderApp('/lobby');
+
+    expect(await screen.findByText('Searching for an opponent')).toBeInTheDocument();
+  });
+
+  it('the search is closed from elsewhere (4000) → "The search ended.", Try again', async () => {
+    await startSearch();
+    const socket = acceptSearch();
+
+    act(() => socket.drop(4000, 'Game ended'));
+
+    expect(await screen.findByText('The search ended.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('the countdown goes down from the server’s time left', async () => {
+    await startSearch();
+    acceptSearch({ ...SEARCH, searchMsLeft: 65_000 });
+
+    expect(await screen.findByText('1:05')).toBeInTheDocument();
+    expect(await screen.findByText('1:04', {}, { timeout: 3_000 })).toBeInTheDocument();
+  });
+});

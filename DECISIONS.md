@@ -1921,7 +1921,7 @@ and a visible Cancel while you wait.
 - **Leaving** a search asks "Stop searching?" (Keep searching / Stop and leave).
 - The lobby's current game says "Searching for an opponent" for a search.
 
-**Tests:** `src/features/play/Play.test.tsx` (14): the card's notice; matched at once (no
+**Tests:** `src/features/play/Play.test.tsx` (19): one request per double click; 503; the lobby's "Searching for an opponent"; a search closed elsewhere (4000); the countdown going down; the card's notice; matched at once (no
 searching, no Cancel); 409 popup; 429 message; the searching screen (no board, the countdown,
 Cancel only once connected, hidden after a drop); matched → the board; Cancel search → DELETE, the
 lobby's notice, no leave question; 4001 → Try again plays again; 4404 → the lost text; leaving asks;
