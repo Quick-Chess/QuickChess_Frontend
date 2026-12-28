@@ -20,6 +20,7 @@ import { Route, Routes } from 'react-router';
 import { LoginPage, RequireSession, SignupPage } from './features/auth/index.ts';
 import { loadAnalysisPage } from './features/analysis/index.ts';
 import { BotSetupPage } from './features/bot/index.ts';
+import { SpectatePage } from './features/spectate/index.ts';
 import { PastGameRoute, PastGamesPage } from './features/game-history/index.ts';
 import { DocsPage } from './features/docs/index.ts';
 import { DownloadPage } from './features/download/index.ts';
@@ -53,6 +54,14 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <BotSetupPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/spectate"
+        element={
+          <RequireSession>
+            <SpectatePage />
           </RequireSession>
         }
       />

@@ -4,10 +4,8 @@
  *
  * - **No game actions** and no analysis: those are the players' own. Nothing is ever sent.
  * - **The board** starts with White at the bottom; Flip board turns it.
- * - **Join as player** while a seat is empty: 'join' on this connection (backend #222), which
- *   becomes a player's (the server switches it, no reconnect); GameSession.tsx then shows the
- *   player's view. If someone else was faster: "Someone just took the seat", and you keep
- *   watching.
+ * - **No joining from here** (frontend #203, backend #243): watching is its own path, and a
+ *   spectator never takes the empty seat. A waiting game says so.
  * - **Away players**: the server's `presence` (both players, backend #220) as it arrives, else
  *   the state (`disconnectMsLeft`).
  */
@@ -48,10 +46,6 @@ export function SpectatorGame(props: {
   const now = useNow(game.status === 'active');
   // Ended for good (the game left memory, too many tabs, …): nothing more will arrive.
   const connectionOver = isFinalStatus(socket.status);
-
-  const emptySeat = game.white === null || game.black === null;
-  const canJoin = game.status === 'waiting' && emptySeat && !connectionOver;
-  const join = useJoinFromWatching(socket);
 
   const bar = (color: Color) => {
     const isBot = game.bot?.color === color;
@@ -127,19 +121,10 @@ export function SpectatorGame(props: {
           </p>
         )}
 
-        {canJoin && (
-          <div className="space-y-2">
-            <Button
-              variant="primary"
-              busy={join.busy}
-              onClick={join.run}
-              // Until the server accepts the connection (#141), nothing can be sent.
-              disabled={socket.status !== 'open'}
-            >
-              {join.busy ? 'Joining…' : 'Join as player'}
-            </Button>
-            <Alert tone={join.lostRace ? 'warning' : 'error'}>{join.message}</Alert>
-          </div>
+        {game.status === 'waiting' && (
+          <p className="text-sm text-ink-muted">
+            Waiting for an opponent. You’ll see the game as soon as it starts.
+          </p>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
@@ -166,27 +151,4 @@ export function SpectatorGame(props: {
       </div>
     </section>
   );
-}
-
-/**
- * Join as player from the spectator view: 'join' on this connection (backend #222). Success needs
- * nothing here: the server switches the connection to a player's, and its next state (with your
- * colour) brings the player's view. A refusal is the server's next error (GAME_FULL: someone was
- * faster, and you keep watching).
- */
-function useJoinFromWatching(socket: GameSocket) {
-  const [askedAt, setAskedAt] = useState<number>();
-  const answer =
-    askedAt !== undefined && socket.error && socket.error.at >= askedAt ? socket.error : undefined;
-  const lostRace = answer?.code === 'GAME_FULL';
-  return {
-    busy: askedAt !== undefined && !answer,
-    lostRace,
-    message:
-      answer && (lostRace ? 'Someone just took the seat. You’re still watching.' : answer.message),
-    run() {
-      setAskedAt(performance.now());
-      socket.join();
-    },
-  };
 }
