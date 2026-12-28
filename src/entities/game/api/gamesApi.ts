@@ -13,6 +13,7 @@ import {
   type GameWithColor,
   type Visibility,
 } from '../model/game.ts';
+import { spectateListSchema, type SpectateList } from '../model/spectate.ts';
 import {
   pastGameSchema,
   pastGamesPageSchema,
@@ -43,6 +44,14 @@ export const gamesApi = {
    */
   play(): Promise<GameWithColor> {
     return apiClient.post('/games/play', { schema: gameWithColorSchema });
+  },
+
+  /**
+   * The Spectate list (Quick-Chess/QuickChess_Backend#243): live games you may watch, most watched
+   * first, then (unless `waiting` is false) games waiting for their second player. At most 100.
+   */
+  spectateList(waiting: boolean): Promise<SpectateList> {
+    return apiClient.get(`/games/spectate?waiting=${waiting}`, { schema: spectateListSchema });
   },
 
   /**

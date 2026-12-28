@@ -33,6 +33,7 @@ import {
   gameInProgress,
   gamesApi,
   joinedGameFrom,
+  wantsToWatch,
   pastGameLink,
   type GameAccess,
   type GameInProgress,
@@ -81,6 +82,8 @@ function ready(game: GameAccess): Load {
 /** What opening the game needs from the page. */
 interface Flow {
   gameId: string;
+  /** Opened from the Spectate list (#203): watch at once, no "Watch this game?" question. */
+  watch: boolean;
   /** The page moved on (another game, or left): drop the answer. */
   isCancelled(): boolean;
   setLoad(load: Load): void;
@@ -108,6 +111,14 @@ async function openGame(flow: Flow): Promise<void> {
     return;
   }
   if (flow.isCancelled()) return;
+  if (flow.watch && access.role === 'spectator') {
+    flow.setLoad({ state: 'ready', intent: 'watch' });
+    return;
+  }
+  if (flow.watch && access.role === 'visitor' && access.canWatch) {
+    flow.setLoad({ state: 'ready', intent: 'watch' });
+    return;
+  }
   if (access.role === 'visitor') {
     flow.setLoad({ state: 'choose', preview: access });
   } else if (access.role === 'spectator') {
@@ -122,6 +133,8 @@ function GamePage({ gameId }: { gameId: string }) {
   // A bot game just started? Then that answer, read once when the page opens.
   const location = useLocation();
   const [handed] = useState(() => joinedGameFrom(location.state, gameId));
+  // The Spectate list's button (#203): read once, like the handed game.
+  const [watch] = useState(() => wantsToWatch(location.state, gameId));
   const [load, setLoad] = useState<Load>(() => (handed ? ready(handed) : { state: 'loading' }));
 
   const navigate = useNavigate();
@@ -159,8 +172,8 @@ function GamePage({ gameId }: { gameId: string }) {
   );
 
   const flow = useCallback(
-    (isCancelled: () => boolean): Flow => ({ gameId, isCancelled, setLoad, handled }),
-    [gameId, handled],
+    (isCancelled: () => boolean): Flow => ({ gameId, watch, isCancelled, setLoad, handled }),
+    [gameId, watch, handled],
   );
 
   useEffect(() => {

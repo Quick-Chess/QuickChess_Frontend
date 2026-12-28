@@ -303,7 +303,11 @@ describe('a waiting public game: Join as player or Watch', () => {
     serverSends(asSpectator(publicGame({ status: 'waiting', black: null, firstMoveMsLeft: null })));
 
     expect(await screen.findByText('Waiting for an opponent.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Join as player' })).toBeInTheDocument();
+    // Watching is its own path (#203, backend #243): no taking the seat from here.
+    expect(screen.queryByRole('button', { name: 'Join as player' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Waiting for an opponent. You’ll see the game as soon as it starts.'),
+    ).toBeInTheDocument();
   });
 
   it("Join as player → 'join' on the connection → the player view; no HTTP join", async () => {
@@ -400,46 +404,29 @@ describe('a waiting private game: asked first (backend #222)', () => {
   });
 });
 
-describe('a spectator takes the empty seat (one connection, backend #201)', () => {
+describe('watching a waiting public game (#203: a spectator never takes the seat)', () => {
   const waiting = () => publicGame({ status: 'waiting', black: null, firstMoveMsLeft: null });
 
-  it("Join as player → 'join' on the same connection → the player view, no reconnect", async () => {
-    const user = userEvent.setup();
-    const { socket, requests } = await watchFromLink(waiting());
-
-    await user.click(await screen.findByRole('button', { name: 'Join as player' }));
-    expect(screen.getByRole('button', { name: /Joining/ })).toBeInTheDocument();
-    expect(socket.sent).toEqual([{ type: 'watch' }, { type: 'join' }]);
-    // The server switches this connection and sends the player's state on it.
-    serverSends({
-      type: 'game_state',
-      game: publicGame({ black: CAROL }),
-      role: 'player',
-      yourColor: 'black',
-    });
-
-    expect(await screen.findByRole('button', { name: /Resign/ })).toBeInTheDocument();
-    expect(screen.queryByText(/You’re watching this game/)).not.toBeInTheDocument();
-    expect(FakeWebSocket.instances).toHaveLength(1);
-    expect(socket.readyState).toBe(FakeWebSocket.OPEN);
-    expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
-  });
-
-  it('GAME_FULL → "Someone just took the seat", and still watching', async () => {
-    const user = userEvent.setup();
-    await watchFromLink(waiting());
-
-    await user.click(await screen.findByRole('button', { name: 'Join as player' }));
-    serverSends({ type: 'error', code: 'GAME_FULL', message: 'Someone just took the seat' });
+  it('no Join as player; it says the game shows when it starts; nothing but watch is sent', async () => {
+    const { socket } = await watchFromLink(waiting());
 
     expect(
-      await screen.findByText('Someone just took the seat. You’re still watching.'),
+      await screen.findByText('Waiting for an opponent. You’ll see the game as soon as it starts.'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/You’re watching this game/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Join as player' })).not.toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
+    expect(screen.queryByRole('button', { name: 'Join as player' })).not.toBeInTheDocument();
+    expect(socket.sent).toEqual([{ type: 'watch' }]);
+  });
+
+  it('someone joins by the link → the game appears in the spectator view', async () => {
+    const { socket } = await watchFromLink(waiting());
+
+    serverSends(asSpectator(publicGame({ black: CAROL })));
+
+    expect(await screen.findByText(/You’re watching this game/)).toBeInTheDocument();
+    expect(
+      screen.queryByText('Waiting for an opponent. You’ll see the game as soon as it starts.'),
+    ).not.toBeInTheDocument();
+    expect(socket.sent).toEqual([{ type: 'watch' }]);
   });
 
   it('the creator cancels while you watch → "closed before anyone joined"', async () => {

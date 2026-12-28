@@ -12,6 +12,8 @@ export const gameKeys = {
       { result: filter.result, opponent: filter.opponent ?? 'all', page: filter.page },
     ] as const,
   past: (gameId: string) => [...gameKeys.all, 'past', gameId] as const,
+  /** The Spectate list (#203), with or without the waiting games. */
+  spectate: (waiting: boolean) => [...gameKeys.all, 'spectate', { waiting }] as const,
   /** Every record (people and computer): `stats()` as a prefix matches both. */
   stats: (opponent?: StatsOpponent) =>
     opponent

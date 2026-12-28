@@ -54,6 +54,18 @@ The server is at capacity. Wait a few minutes and try again.
 Game IDs are exactly 8 characters and never contain `0`, `O`, `o`, `1`, `I` or `l`. Pasting
 the whole link is easiest.
 
+## Watching
+
+### I can't find a friend's game in Spectate
+
+Only public games are listed. A private game can't be watched, and a game still waiting for an
+opponent shows only with **Hide waiting games** off.
+
+### I clicked a game in Spectate and it says "Game not found"
+
+The game ended between the list's refresh and your click. Finished public games can be replayed
+from the players' profiles.
+
 ## During a game
 
 ### I switched tabs and lost the game

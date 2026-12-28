@@ -23,6 +23,7 @@ one out (and moves a game you're playing there).
 | Section               | What it does                                                         |
 | --------------------- | -------------------------------------------------------------------- |
 | **Play**              | Get paired with the next player who is looking for a game            |
+| **Spectate**          | Watch games being played right now                                   |
 | **New game**          | Pick White, Black or Random, Private or Public, then **Create game** |
 | **Join a game**       | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)       |
 | **Your current game** | Return to the game you're waiting in or still playing                |
@@ -83,8 +84,14 @@ later.
 
 **Watching:** you see the board, both players and their clocks, live. You can't move, offer
 draws or resign, and there's no analysis: that is for the players. **Flip board** shows the game
-from Black's side. While a seat is still empty, **Join as player** takes it, without reloading.
-If someone else takes it first, you keep watching. A game can have up to 50 people watching.
+from Black's side. Watching a game that is still waiting for an opponent, you can't take the
+empty seat: you see the game as soon as it starts. A game can have up to 50 people watching.
+
+**Spectate:** **Spectate** in the lobby lists the public games being played right now, the most
+watched first: the players, "vs computer" for a game against the computer, the time, the moves
+played and how many are watching. Select **Spectate** on a game to watch it. **Hide waiting
+games** (on at first, remembered on this device) leaves out games still waiting for an opponent.
+The list refreshes every 10 seconds.
 
 **After the game:** it stays as it was created. The result screen, Past games and the replay
 say **Public** or **Private**:

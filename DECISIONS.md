@@ -1929,3 +1929,30 @@ Cancel game on a private game (shown once connected, hidden after a drop, DELETE
 notice; GAME_NOT_WAITING → the game goes on). Fault-checked: showing Cancel while not connected
 (search or private game), treating a lost search as "not live", ignoring 4001, or keeping the guard
 after a cancel each fails a test.
+
+## Step F76 — The Spectate list; spectators never take the seat (GitHub issue #203)
+
+**Why:** the lobby redesign (decided with the maintainer, 28 Dec 2026; backend
+Quick-Chess/QuickChess_Backend#243): a **Spectate** button listing every game that can be watched,
+and watching as its own path.
+
+**Decided:**
+
+- `/spectate` (`features/spectate`): tiles from `GET /games/spectate`: the players (or "Waiting for
+  an opponent"), "vs computer" with the bot's name and level, the time control, the moves and how
+  many watch. **Spectate** opens the game with `watchGameState`: the game page watches at once
+  (no "Watch this game?" question); a link opened directly still asks.
+- **Hide waiting games:** a switch, on by default, remembered on the device
+  (`quickchess.spectate.hideWaiting`); off asks the list with `waiting=true`.
+- **Refresh:** every 10 s while visible (paused in a hidden tab) and when the tab is shown again;
+  the previous list stays while the next loads.
+- **A game ended meanwhile:** the game page's usual `404` → Past games' "Game not found".
+- **No Join as player in the spectator view:** the backend refuses a spectator's `join`. A waiting
+  game says "You’ll see the game as soon as it starts."
+
+**Tests:** `src/features/spectate/Spectate.test.tsx` (14): the lobby card; tiles; "vs computer";
+empty; error; the switch (default on, `waiting=false`; off shows waiting tiles and is remembered;
+remembered off); the 10 s refresh; refresh on tab focus; Spectate on a played and a waiting game
+watches at once (only `watch` sent); ended meanwhile; a direct link still asks. `Spectator.test.tsx`:
+no Join button, the waiting text, the game appearing when someone joins. Fault-checked: the
+default, remembering, the interval, the focus refresh and both watch paths each fail a test.

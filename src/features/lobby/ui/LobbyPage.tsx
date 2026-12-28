@@ -12,6 +12,7 @@ import { PlayComputerCard } from '../../bot/index.ts';
 import { GetTheAppBanner } from '../../download/index.ts';
 import { lobbyNoticeFrom } from '../../live-game/index.ts';
 import { PlayCard } from '../../play/index.ts';
+import { SpectateCard } from '../../spectate/index.ts';
 import { Alert, PageHeader } from '../../../shared/ui/index.ts';
 import { CreateGameForm } from './CreateGameForm.tsx';
 import { CurrentGame } from './CurrentGame.tsx';
@@ -44,6 +45,7 @@ export default function LobbyPage() {
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <PlayCard />
         <CreateGameForm onAuthFailed={logout} />
+        <SpectateCard />
         <JoinGameForm />
         {/* Only when the server has bot games on (#59). */}
         <PlayComputerCard />
