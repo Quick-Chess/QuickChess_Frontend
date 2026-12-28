@@ -121,7 +121,7 @@ player with this name."
 > losing internet. **Come back within 1 minute or you lose.** Your clock keeps running while
 > you're away.
 
-When you return, you reconnect automatically to the same position. If your opponent leaves,
+When you return, you reconnect automatically to the same position. While the page connects, it shows "Connecting to the game…"; after a dropped connection the board stays but is locked until you're back. A move the server never received goes back after 5 seconds ("Move not delivered. Try again."): just play it again. If your opponent leaves,
 you'll see a countdown; if they don't return, you win. The dot next to their name shows whether
 they're online.
 

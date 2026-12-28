@@ -16,6 +16,10 @@
  * sent as soon as it is offered; if it no longer is (someone else just took the seat), or none was
  * made, SeatOffer asks. A private game whose seat went first ends with "Someone just took the
  * seat" (the server's GAME_FULL, then 4403).
+ *
+ * No board until the server accepts the connection ('authenticated', GitHub issue #141): the
+ * first connection shows "Connecting to the game…", for a player and a spectator alike. After a
+ * drop the board stays, locked, while it reconnects (useLiveGame `connected`).
  */
 import { useEffect, useRef, useState } from 'react';
 import { Spinner } from '../../../shared/ui/index.ts';
@@ -109,6 +113,10 @@ function GameConnection(props: GameSessionProps & { onUseHere(): void }) {
   // Taken over by another device or tab (4410): for a player and a spectator alike.
   if (status === 'opened-elsewhere') {
     return <OpenedElsewhere gameId={gameId} watching={watching} onUseHere={props.onUseHere} />;
+  }
+  // Not accepted yet (#141): nothing to show or press until then.
+  if (status === 'connecting') {
+    return <Spinner label={intent === 'join' ? 'Joining…' : 'Connecting to the game…'} />;
   }
   if (player) return <LiveGame gameId={gameId} socket={player} onGone={onGone} />;
   if (status === 'private') {

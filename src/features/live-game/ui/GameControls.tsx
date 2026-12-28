@@ -10,10 +10,13 @@ export function DrawControls({
   game,
   yourColor,
   socket,
+  connected,
 }: {
   game: GameView;
   yourColor: Color;
   socket: Socket;
+  /** Until the server accepts the connection ('authenticated', #141) nothing can be sent. */
+  connected: boolean;
 }) {
   if (game.drawOffer === yourColor) {
     return (
@@ -26,10 +29,10 @@ export function DrawControls({
     return (
       <div className="flex flex-wrap items-center gap-2 rounded-control bg-panel px-3 py-2">
         <span className="text-sm">Your opponent offers a draw.</span>
-        <Button variant="primary" size="sm" onClick={socket.acceptDraw}>
+        <Button variant="primary" size="sm" onClick={socket.acceptDraw} disabled={!connected}>
           Accept
         </Button>
-        <Button size="sm" onClick={socket.declineDraw}>
+        <Button size="sm" onClick={socket.declineDraw} disabled={!connected}>
           Decline
         </Button>
       </div>
@@ -41,7 +44,7 @@ export function DrawControls({
     <Button
       size="sm"
       onClick={socket.offerDraw}
-      disabled={tooEarly || socket.waitingFor.offerDraw}
+      disabled={tooEarly || socket.waitingFor.offerDraw || !connected}
       title={tooEarly ? 'A draw can be offered after the first move' : undefined}
       className="mr-2"
     >

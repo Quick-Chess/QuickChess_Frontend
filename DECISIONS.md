@@ -1856,3 +1856,43 @@ nothing of the game until the answer, `join` or `watch`.
   three cards, both races, a spectator's join, takeover), `LobbyPage.test.tsx`,
   `GameInProgress.test.tsx`, `LoginPage.test.tsx`; the other tests answer `GET /games/:id`
   instead of the join.
+
+## Step F74 — A move on its way, and nothing before 'authenticated' (GitHub issues #1, #141)
+
+**#1, a move could stay pending and lock the board.** A move is shown at once and was cleared only
+by a state with more moves, or by an error with a later `performance.now()`. A move lost in a
+reconnect (the new state has the same moves, no error) stayed shown, the board locked and the clock
+ran out; and in browsers with a coarse clock (Firefox fingerprinting protection, Tor: up to 100 ms
+steps) a refusal at the same time was ignored.
+
+- **Event numbers, not clock time:** `useGameSocket` gives each state, error, hint and
+  `authenticated` the next number (`seq`). A pending move, a one-shot button click (Offer draw,
+  Take back) and a hint request remember `currentSeq()`; an answer counts when its number is
+  higher.
+- **The pending move is dropped** by an error after it, by a reconnect (`openSeq` after it: the
+  server's new state has the move or not), or after `MOVE_ANSWER_TIMEOUT_MS` (5 s) without an
+  answer: the piece goes back, "Move not delivered. Try again.", the board unlocks. The notice goes
+  with your next move or once the game moves on (a late answer still shows).
+- **A state about something else** (presence, a spectator) **doesn't drop it** (decided with the
+  maintainer): otherwise the piece jumps back for a moment and a second move could be sent.
+- The board stays locked from the move until one of those (as before).
+
+**#141, actions before `authenticated`.** The server checks the session after the socket opens.
+
+- **No board until the first `authenticated`** (decided with the maintainer): `GameSession` shows
+  "Connecting to the game…" (or "Joining…"), for players and spectators. `authenticated` is
+  always the server's first message: a connection it refuses is only closed.
+- **After a drop the board stays, locked** (`connected` in `useLiveGame`): the board, Resign,
+  Offer draw, Accept / Decline, Take back, Hint and a spectator's Join, with the away countdown.
+- `GameSocketClient.send` sends only once `authenticated` (else `not-connected`). The backend now
+  ignores what arrives before it (Quick-Chess/QuickChess_Backend#240: the held messages removed).
+
+**Tests:** `GamePage.test.tsx` "a move on its way (#1)": shown at once and locked; a state about
+something else keeps it; lost in a reconnect → back, playable; got before the drop → kept; a refusal
+at the same clock time; the 5 s timeout and a late answer; Offer draw at the same clock time.
+"until the server accepts the connection (#141)": no board and nothing sent; the board once
+accepted; locked after a drop (no move dots); a draw offer can't be answered while reconnecting.
+`GameSocketClient.test.ts`: nothing sent before `authenticated`, on the first and a new
+connection. Tests that open a game page now accept its connection first (`findGamePage` in
+`test/helpers.tsx`). Fault-checked: each of the reconnect drop, the event-number error check, the
+timeout, the send check, the loader and the board lock makes a test fail when removed.

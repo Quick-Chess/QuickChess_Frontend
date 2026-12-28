@@ -2,9 +2,9 @@
  * Test helpers: a fake backend (fetch), a fake WebSocket, sample data, and rendering the whole
  * app at a given address. No real server is involved.
  */
-import { render } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import App from '../App.tsx';
 import { AppProviders } from '../app/providers.tsx';
 import { createQueryClient } from '../shared/api/queryClient.ts';
@@ -141,6 +141,21 @@ export function lastSocket(): FakeWebSocket {
   const socket = FakeWebSocket.instances.at(-1);
   if (!socket) throw new Error('No WebSocket was opened');
   return socket;
+}
+
+/**
+ * A game page opened by the app (e.g. after starting a game): the fake server accepts its
+ * connection, since the board shows only after 'authenticated' (GitHub issue #141). Resolves to
+ * the page's heading.
+ */
+export async function findGamePage(gameId: string) {
+  await waitFor(() => expect(lastSocket().url).toContain(gameId), { timeout: 5_000 });
+  const socket = lastSocket();
+  if (socket.readyState !== FakeWebSocket.OPEN) {
+    act(() => socket.open());
+    act(() => socket.receive({ type: 'authenticated', player: ALICE }));
+  }
+  return screen.findByRole('heading', { name: new RegExp(`Game ${gameId}`) });
 }
 
 // ── Sample data ──────────────────────────────────────────────────────────────

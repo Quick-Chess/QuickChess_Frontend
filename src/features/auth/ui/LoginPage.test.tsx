@@ -14,6 +14,7 @@ import {
   sampleGame,
   useFakeWebSocket,
   type SentRequest,
+  findGamePage,
 } from '../../../test/helpers.tsx';
 
 /** better-auth's routes on the backend (Quick-Chess/QuickChess_Backend#131). */
@@ -220,7 +221,7 @@ describe('pages that need a player', () => {
     await user.type(screen.getByLabelText('Password'), 'correct horse');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
-    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+    expect(await findGamePage('AbCd2345')).toBeInTheDocument();
     expect(requests.some((r) => r.path === '/games/AbCd2345')).toBe(true);
   });
 
@@ -363,7 +364,7 @@ describe('sign up', () => {
       await user.type(screen.getByLabelText('Repeat password'), 'correct horse');
       await user.click(screen.getByRole('button', { name: 'Create account' }));
 
-      expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+      expect(await findGamePage('AbCd2345')).toBeInTheDocument();
       expect(requests.find((r) => r.path === '/games/AbCd2345')?.withCookies).toBe(true);
     });
   });

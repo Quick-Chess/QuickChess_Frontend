@@ -14,6 +14,7 @@ import {
   useFakeWebSocket,
   type FakeResponse,
   type SentRequest,
+  findGamePage,
 } from '../../../test/helpers.tsx';
 import { BOT_SETTINGS_KEY } from '../model/settings.ts';
 
@@ -159,7 +160,7 @@ describe('the setup', () => {
     await user.click(await screen.findByRole('radio', { name: new RegExp(`^${name}`) }));
     await user.click(screen.getByRole('button', { name: 'Start game' }));
 
-    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+    expect(await findGamePage('AbCd2345')).toBeInTheDocument();
     expect(starts(requests).map((r) => r.body)).toEqual([
       { level, color: 'random', timeControl: TEN_MINUTES, visibility: 'private' },
     ]);
@@ -173,7 +174,7 @@ describe('the setup', () => {
     await user.click(await screen.findByRole('radio', { name: label }));
     await user.click(screen.getByRole('button', { name: 'Start game' }));
 
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await findGamePage('AbCd2345');
     expect(starts(requests)[0]?.body).toMatchObject({ color: label.toLowerCase() });
   });
 
@@ -216,7 +217,7 @@ describe('the setup', () => {
     expect(think).toHaveAttribute('aria-valuetext', '0.9 s');
 
     await user.click(screen.getByRole('button', { name: 'Start game' }));
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await findGamePage('AbCd2345');
     expect(starts(requests)[0]?.body).toEqual({
       elo: 2350,
       thinkMs: 900,
@@ -250,7 +251,7 @@ describe('the setup', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Public' }));
     await user.click(screen.getByRole('button', { name: 'Start game' }));
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await findGamePage('AbCd2345');
     expect(starts(requests)[0]?.body).toMatchObject({ visibility: 'public' });
     unmount();
 
@@ -279,7 +280,7 @@ describe('the setup', () => {
     expect(await screen.findByRole('button', { name: 'Starting…' })).toBeDisabled();
     await act(async () => release());
 
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await findGamePage('AbCd2345');
     expect(starts(requests)).toHaveLength(1);
   });
 });
@@ -292,7 +293,7 @@ describe('remembered settings', () => {
     await user.click(await screen.findByRole('radio', { name: /^Maximum/ }));
     await user.click(screen.getByRole('radio', { name: 'Black' }));
     await user.click(screen.getByRole('button', { name: 'Start game' }));
-    await screen.findByRole('heading', { name: /Game AbCd2345/ });
+    await findGamePage('AbCd2345');
     first.unmount();
 
     expect(JSON.parse(localStorage.getItem(BOT_SETTINGS_KEY)!)).toEqual({
@@ -339,7 +340,7 @@ describe('a refused start', () => {
     busy = false;
     await user.click(screen.getByRole('button', { name: 'Retry' }));
 
-    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+    expect(await findGamePage('AbCd2345')).toBeInTheDocument();
     expect(starts(requests)).toHaveLength(2);
   });
 
@@ -383,7 +384,7 @@ describe('a refused start', () => {
     expect(screen.queryByText(/Try again in \d+ s/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start game' }));
 
-    expect(await screen.findByRole('heading', { name: /Game AbCd2345/ })).toBeInTheDocument();
+    expect(await findGamePage('AbCd2345')).toBeInTheDocument();
   });
 
   it('BOT_UNAVAILABLE: a message; the catalogue is asked again and the setup closes', async () => {

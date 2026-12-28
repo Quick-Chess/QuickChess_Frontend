@@ -11,6 +11,9 @@
  * colour.
  *
  * The rules:
+ * - **Nothing is sent before 'authenticated'** (GitHub issue #141): the server checks the session
+ *   after the socket opens, and ignores what arrives before. Until then `send` answers
+ *   'not-connected' (the page keeps its board and buttons locked meanwhile, useLiveGame).
  * - **Every message is checked** with zod (entities/game/model/socket.ts); one that doesn't match
  *   (a bug, or a newer server) is reported and ignored.
  * - **Reconnects** after 1 s, 2 s, 4 s … up to 10 s when the connection drops (server restart,
@@ -220,11 +223,11 @@ export class GameSocketClient {
     this.#socket = null;
   }
 
-  /** Send an action to the game, if connected. */
+  /** Send an action to the game, if connected and accepted ('authenticated', #141). */
   send(message: ClientMessage): SendResult {
     const socket = this.#socket;
     const WebSocketClass = this.#options.WebSocketClass ?? WebSocket;
-    if (socket?.readyState === WebSocketClass.OPEN) {
+    if (this.#status === 'open' && socket?.readyState === WebSocketClass.OPEN) {
       socket.send(JSON.stringify(message));
       return 'sent';
     }

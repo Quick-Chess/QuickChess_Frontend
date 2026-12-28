@@ -146,6 +146,7 @@ describe('messages and actions', () => {
   it('every action sends its message (a move with or without promotion)', () => {
     render(<Probe />);
     act(() => latest().emit('open'));
+    act(() => latest().receive({ type: 'authenticated', player: { name: 'alice' } }));
     act(() => {
       probe.socket!.move('e2', 'e4');
       probe.socket!.move('a7', 'a8', 'q');

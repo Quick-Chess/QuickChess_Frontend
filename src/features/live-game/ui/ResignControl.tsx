@@ -2,11 +2,12 @@
 import { useState } from 'react';
 import { AlertDialog, Button } from '../../../shared/ui/index.ts';
 
-export function ResignControl({ onResign }: { onResign(): void }) {
+/** `disabled`: until the server accepts the connection ('authenticated', #141). */
+export function ResignControl({ onResign, disabled }: { onResign(): void; disabled?: boolean }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <>
-      <Button size="sm" onClick={() => setConfirming(true)}>
+      <Button size="sm" onClick={() => setConfirming(true)} disabled={disabled}>
         Resign
       </Button>
       <AlertDialog
