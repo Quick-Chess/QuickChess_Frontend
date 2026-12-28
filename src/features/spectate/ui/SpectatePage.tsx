@@ -18,7 +18,7 @@ import {
   type SpectateTile,
 } from '../../../entities/game/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
-import { Alert, buttonClassName, PageHeader, Spinner } from '../../../shared/ui/index.ts';
+import { Alert, buttonClassName, PageHeader, Spinner, Switch } from '../../../shared/ui/index.ts';
 import { readHideWaiting, saveHideWaiting } from '../model/hideWaiting.ts';
 import { useSpectateList } from '../model/useSpectateList.ts';
 
@@ -26,8 +26,7 @@ export default function SpectatePage() {
   const [hideWaiting, setHideWaiting] = useState(() => readHideWaiting());
   const list = useSpectateList(hideWaiting);
 
-  function toggle() {
-    const next = !hideWaiting;
+  function toggle(next: boolean) {
     setHideWaiting(next);
     saveHideWaiting(next);
   }
@@ -39,27 +38,9 @@ export default function SpectatePage() {
         description="Games being played right now that anyone can watch."
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={hideWaiting}
-          onClick={toggle}
-          className="inline-flex items-center gap-2 text-sm"
-        >
-          <span
-            aria-hidden="true"
-            className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${
-              hideWaiting ? 'bg-accent' : 'bg-stone-600'
-            }`}
-          >
-            <span
-              className={`size-4 rounded-full bg-white transition-transform ${
-                hideWaiting ? 'translate-x-4' : ''
-              }`}
-            />
-          </span>
+        <Switch checked={hideWaiting} onChange={toggle}>
           Hide waiting games
-        </button>
+        </Switch>
         {list.isFetching && !list.isPending && <Spinner label="Refreshing…" />}
       </div>
 

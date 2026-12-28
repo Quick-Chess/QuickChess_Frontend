@@ -1,7 +1,7 @@
 /**
- * The lobby: Play (paired with whoever is looking, backend #242), create a game (choosing a color)
- * or join one by its ID (or a pasted game link).
- * Both lead to /game/<ID>. Or play the computer (when the server offers it). Your game, waiting or
+ * The lobby (#204): Play (paired with whoever is looking, backend #242), Private game (a game by
+ * link or code), Spectate (#203), Play vs computer (when the server offers it), and "Have a code?"
+ * to join a game by its ID (or a pasted link). Games open at /game/<ID>. Your game, waiting or
  * being played, is at the top (CurrentGame): logging in lands here, never straight in the game
  * (#163). Finished games and the win/loss record are on Past games (header link).
  */
@@ -46,9 +46,9 @@ export default function LobbyPage() {
         <PlayCard />
         <CreateGameForm onAuthFailed={logout} />
         <SpectateCard />
-        <JoinGameForm />
         {/* Only when the server has bot games on (#59). */}
         <PlayComputerCard />
+        <JoinGameForm />
       </div>
     </section>
   );

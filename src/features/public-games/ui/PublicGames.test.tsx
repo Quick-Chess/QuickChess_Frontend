@@ -74,8 +74,8 @@ describe('the public replay', () => {
     expect(screen.getByText('White won')).toBeInTheDocument();
     expect(screen.getByText('Black resigned.')).toBeInTheDocument();
     expect(screen.getByText(/· 2 moves ·/)).toBeInTheDocument();
-    expect(screen.getByText('Public').parentElement).toHaveTextContent(
-      'Public · on both players’ profiles',
+    expect(screen.getByText('Spectators On').parentElement).toHaveTextContent(
+      'Spectators On · on both players’ profiles',
     );
 
     // Stepping: buttons and keys.
@@ -129,7 +129,9 @@ describe('the public replay', () => {
     expect(heading).toHaveTextContent(/erin/);
     expect(screen.queryByRole('link', { name: 'erin' })).not.toBeInTheDocument();
     expect(screen.getByText('Assisted')).toBeInTheDocument();
-    expect(screen.getByText('Public').parentElement).toHaveTextContent('Public · on your profile');
+    expect(screen.getByText('Spectators On').parentElement).toHaveTextContent(
+      'Spectators On · on your profile',
+    );
   });
 
   it('a game you played (youPlayed) → your own Past games page, which has the analysis', async () => {

@@ -48,6 +48,37 @@ function backend(extra: (request: SentRequest) => FakeResponse | undefined = () 
   });
 }
 
+describe('the options (#204)', () => {
+  it('Play, Private game, Spectate, Play vs computer, then Have a code?', async () => {
+    backend((request) =>
+      request.path === '/bots'
+        ? {
+            status: 200,
+            body: {
+              enabled: true,
+              engine: { name: 'Stockfish 17' },
+              levels: [{ level: 1, name: 'Beginner', approxElo: 800, description: 'Learning.' }],
+              characters: [],
+              custom: null,
+              timeControls: [{ initialMs: 600_000, incrementMs: 0 }],
+              hintsPerGame: 3,
+            },
+          }
+        : undefined,
+    );
+    renderApp('/lobby');
+
+    await screen.findByText(/No opponent online\? Play Stockfish 17/);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Play',
+      'Private game',
+      'Spectate',
+      'Play vs computer',
+      'Have a code?',
+    ]);
+  });
+});
+
 describe('create a game', () => {
   it('with the chosen color → the new game page', async () => {
     const requests = backend((request) =>
@@ -69,7 +100,7 @@ describe('create a game', () => {
     });
   });
 
-  it('who can watch (backend #201): Private unless chosen; Public is sent as asked', async () => {
+  it('Spectators (#204): On at first, with what it means; Off sends private', async () => {
     const requests = backend((request) =>
       request.method === 'POST' && request.path === '/games'
         ? { status: 201, body: { ...sampleGame({ status: 'waiting' }), yourColor: 'white' } }
@@ -78,21 +109,26 @@ describe('create a game', () => {
     const user = userEvent.setup();
     renderApp('/lobby');
 
-    const privately = await screen.findByRole('button', { name: 'Private' });
-    expect(privately).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/Only the two players can see this game/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Public' }));
-    expect(screen.getByText(/Anyone signed in with the link can watch live/)).toBeInTheDocument();
+    const spectators = await screen.findByRole('switch', { name: 'Spectators' });
+    expect(spectators).toHaveAttribute('aria-checked', 'true');
+    expect(spectators).toHaveTextContent('Spectators On');
+    expect(
+      screen.getByText(/Anyone signed in can watch it live, and replay it/),
+    ).toBeInTheDocument();
+    await user.click(spectators);
+    expect(spectators).toHaveAttribute('aria-checked', 'false');
+    expect(spectators).toHaveTextContent('Spectators Off');
+    expect(screen.getByText(/Only the players can see this game/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create game' }));
 
     await screen.findByRole('heading', { name: /Game AbCd2345/ });
     expect(requests.find((r) => r.path === '/games')?.body).toEqual({
       color: 'random',
-      visibility: 'public',
+      visibility: 'private',
     });
   });
 
-  it('a game created without choosing is private', async () => {
+  it('a game created without choosing has Spectators On (public, #204)', async () => {
     const requests = backend((request) =>
       request.method === 'POST' && request.path === '/games'
         ? { status: 201, body: { ...sampleGame({ status: 'waiting' }), yourColor: 'white' } }
@@ -106,7 +142,7 @@ describe('create a game', () => {
     await screen.findByRole('heading', { name: /Game AbCd2345/ });
     expect(requests.find((r) => r.path === '/games')?.body).toEqual({
       color: 'random',
-      visibility: 'private',
+      visibility: 'public',
     });
   });
 

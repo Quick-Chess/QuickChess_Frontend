@@ -1,6 +1,7 @@
 /**
- * "New game": choose a color (White / Random / Black) and who can watch (Private / Public,
- * backend #201), then Create game → /game/<new ID>.
+ * "Private game" (#204): a game for someone you send the link or code to. Choose a color (White /
+ * Random / Black) and Spectators On/Off (backend #201; On by default), then Create game →
+ * /game/<new ID>.
  * Used in the lobby.
  */
 import { useState } from 'react';
@@ -32,8 +33,8 @@ export function CreateGameForm(props: {
   const { onAuthFailed } = props;
   const navigate = useNavigate();
   const [color, setColor] = useState<ColorChoice>('random');
-  // Private unless chosen each time: never remembered, so nobody makes a game public by habit.
-  const [visibility, setVisibility] = useState<Visibility>('private');
+  // Spectators On unless switched off (#204); never remembered.
+  const [visibility, setVisibility] = useState<Visibility>('public');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
   // You already have a game (409 GAME_IN_PROGRESS, backend #175): the popup leads to it (#163).
@@ -54,7 +55,7 @@ export function CreateGameForm(props: {
   }
 
   return (
-    <Card title="New game">
+    <Card title="Private game">
       <fieldset className="space-y-2">
         <legend className="text-sm text-ink-muted">Play as</legend>
         <div className="grid grid-cols-3 gap-2">

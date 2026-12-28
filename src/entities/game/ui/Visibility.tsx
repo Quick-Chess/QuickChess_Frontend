@@ -1,59 +1,57 @@
 /**
- * Public and private games (Quick-Chess/QuickChess_Backend#201): the choice when creating a game
- * (the lobby and the bot setup), the badge that says which a game is, and how many watch it.
+ * Public and private games (Quick-Chess/QuickChess_Backend#201), worded **Spectators On/Off**
+ * (#204): the switch when creating a game (the lobby and the bot setup), the badge that says which
+ * a game is, and how many watch it.
  */
 import { useId } from 'react';
-import { Badge, Button } from '../../../shared/ui/index.ts';
+import { Badge, Switch } from '../../../shared/ui/index.ts';
 import type { Visibility } from '../model/game.ts';
 
-const OPTIONS: { value: Visibility; label: string }[] = [
-  { value: 'private', label: 'Private' },
-  { value: 'public', label: 'Public' },
-];
-
-/** Private (the default) or Public, with the one line that says what it means. */
+/**
+ * The Spectators switch (lobby redesign, #204): On (`public`) or Off (`private`), with the line
+ * that says what it means. The forms start it On.
+ */
 export function VisibilityChoice(props: {
   value: Visibility;
   onChange(value: Visibility): void;
   disabled?: boolean;
 }) {
   const helpId = useId();
+  const on = props.value === 'public';
   return (
-    <fieldset className="space-y-2" aria-describedby={helpId} disabled={props.disabled}>
-      <legend className="text-sm text-ink-muted">Who can watch</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {OPTIONS.map((option) => (
-          <Button
-            key={option.value}
-            variant="option"
-            aria-pressed={props.value === option.value}
-            onClick={() => props.onChange(option.value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </div>
+    <div className="space-y-1">
+      <Switch
+        checked={on}
+        onChange={(checked) => props.onChange(checked ? 'public' : 'private')}
+        disabled={props.disabled}
+        aria-describedby={helpId}
+      >
+        Spectators{' '}
+        <span aria-hidden="true" className="font-semibold">
+          {on ? 'On' : 'Off'}
+        </span>
+      </Switch>
       <p id={helpId} className="text-xs text-ink-muted">
-        {props.value === 'public'
-          ? 'Anyone signed in with the link can watch live. This can’t be changed later.'
-          : 'Only the two players can see this game. This can’t be changed later.'}
+        {on
+          ? 'Anyone signed in can watch it live, and replay it afterwards. This can’t be changed later.'
+          : 'Only the players can see this game. This can’t be changed later.'}
       </p>
-    </fieldset>
+    </div>
   );
 }
 
-/** "Public" or "Private", as text (never colour alone). */
+/** "Spectators On" or "Spectators Off", as text (never colour alone). */
 export function VisibilityBadge({ visibility }: { visibility: Visibility }) {
   return (
     <Badge tone={visibility === 'public' ? 'accent' : 'neutral'}>
-      {visibility === 'public' ? 'Public' : 'Private'}
+      {visibility === 'public' ? 'Spectators On' : 'Spectators Off'}
     </Badge>
   );
 }
 
 /**
- * A finished game's visibility, saying who sees it (#182): "Public · on both players' profiles"
- * or "Private · only you two can see it" (a game against the computer: "only you"). It can't be
+ * A finished game's visibility, saying who sees it (#182, wording #204): "Spectators On · on both
+ * players' profiles" or "Spectators Off · only you two can see it" (a game against the computer: "only you"). It can't be
  * changed: it was chosen when the game was created.
  */
 export function SavedVisibility(props: { visibility: Visibility; vsComputer?: boolean }) {
@@ -67,7 +65,7 @@ export function SavedVisibility(props: { visibility: Visibility; vsComputer?: bo
       : 'only you two can see it';
   return (
     <Badge tone={pub ? 'accent' : 'neutral'} className="font-normal">
-      <span className="font-semibold">{pub ? 'Public' : 'Private'}</span> · {note}
+      <span className="font-semibold">{pub ? 'Spectators On' : 'Spectators Off'}</span> · {note}
     </Badge>
   );
 }

@@ -27,18 +27,17 @@ function renderOffer(offer: SocketOffer, notice?: string) {
 const button = (name: string) => screen.queryByRole('button', { name });
 
 describe('SeatOffer: what the socket offers', () => {
-  it('a public waiting game: Join as player (first choice) and Watch', () => {
-    const { onJoin, onWatch } = renderOffer({ kind: 'join', canWatch: true });
+  it('a waiting game with Spectators On: the seat only, no Watch (#204: watching is the list’s path)', () => {
+    const { onJoin } = renderOffer({ kind: 'join', canWatch: true });
 
     expect(screen.getByText('Join this game?')).toBeInTheDocument();
     expect(screen.getByText('Its seat is free: join to play.')).toBeInTheDocument();
     expect(screen.getByText('alice plays White')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to lobby' })).toHaveAttribute('href', '/lobby');
 
+    expect(button('Watch')).toBeNull();
     fireEvent.click(button('Join as player')!);
     expect(onJoin).toHaveBeenCalledTimes(1);
-    fireEvent.click(button('Watch')!);
-    expect(onWatch).toHaveBeenCalledTimes(1);
   });
 
   it('a private waiting game: Join as player only; no Watch', () => {
@@ -100,26 +99,25 @@ function preview(overrides: Partial<GamePreview> = {}): GamePreview {
 
 function renderPreview(game: GamePreview, message?: string) {
   const onJoin = vi.fn();
-  const onWatch = vi.fn();
   render(
     <MemoryRouter>
-      <JoinOrWatch preview={game} message={message} onJoin={onJoin} onWatch={onWatch} />
+      <JoinOrWatch preview={game} message={message} onJoin={onJoin} />
     </MemoryRouter>,
   );
-  return { onJoin, onWatch };
+  return { onJoin };
 }
 
 describe('JoinOrWatch: a waiting game opened from its link', () => {
-  it('public, creator White: "Join or watch", you would play Black, both buttons', () => {
-    const { onJoin, onWatch } = renderPreview(preview());
+  it('Spectators On, creator White: "Join this game?", you would play Black, no Watch (#204)', () => {
+    const { onJoin } = renderPreview(preview());
 
-    expect(screen.getByText('Join or watch')).toBeInTheDocument();
+    expect(screen.getByText('Join this game?')).toBeInTheDocument();
     expect(screen.getByText('alice')).toBeInTheDocument();
     expect(screen.getByText('You would play').nextElementSibling).toHaveTextContent('Black');
+    expect(screen.getByText('Spectators On')).toBeInTheDocument();
+    expect(button('Watch')).toBeNull();
     fireEvent.click(button('Join as player')!);
-    fireEvent.click(button('Watch')!);
     expect(onJoin).toHaveBeenCalledTimes(1);
-    expect(onWatch).toHaveBeenCalledTimes(1);
   });
 
   it('private, creator Black: "Join this game?", you would play White, no Watch', () => {

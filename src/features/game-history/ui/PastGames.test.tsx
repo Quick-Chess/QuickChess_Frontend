@@ -520,9 +520,9 @@ describe('public or private, and names that open profiles (#182)', () => {
         expect(link).toBeDefined();
         return link!;
       });
-    expect(await row('Publ2345')).toHaveTextContent('Public');
-    expect(await row('Priv2345')).toHaveTextContent('Private');
-    expect(await row('Oldg2345')).not.toHaveTextContent(/Public|Private/);
+    expect(await row('Publ2345')).toHaveTextContent('Spectators On');
+    expect(await row('Priv2345')).toHaveTextContent('Spectators Off');
+    expect(await row('Oldg2345')).not.toHaveTextContent(/Spectators/);
     // No link inside a row link: the opponent's name is plain text here.
     expect(within(await row('Publ2345')).queryByRole('link')).not.toBeInTheDocument();
   });
@@ -531,8 +531,8 @@ describe('public or private, and names that open profiles (#182)', () => {
     openReplay(pastGame({ visibility: 'private' }));
 
     await screen.findByText('Move 3 of 3');
-    expect(screen.getByText('Private').parentElement).toHaveTextContent(
-      'Private · only you two can see it',
+    expect(screen.getByText('Spectators Off').parentElement).toHaveTextContent(
+      'Spectators Off · only you two can see it',
     );
     for (const link of screen.getAllByRole('link', { name: 'bob' })) {
       expect(link).toHaveAttribute('href', '/players/bob');
@@ -553,6 +553,8 @@ describe('public or private, and names that open profiles (#182)', () => {
 
     await screen.findByText('Move 3 of 3');
     expect(screen.queryByRole('link', { name: /Vera/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Public').parentElement).toHaveTextContent('Public · on your profile');
+    expect(screen.getByText('Spectators On').parentElement).toHaveTextContent(
+      'Spectators On · on your profile',
+    );
   });
 });

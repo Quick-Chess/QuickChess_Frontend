@@ -15,6 +15,7 @@ import {
   Field,
   PageHeader,
   Spinner,
+  Switch,
 } from './index.ts';
 
 describe('cx', () => {
@@ -176,6 +177,41 @@ function DialogHarness(props: { onConfirm?: () => void; busy?: boolean }) {
     </>
   );
 }
+
+describe('Switch', () => {
+  function Controlled() {
+    const [on, setOn] = useState(true);
+    return (
+      <Switch checked={on} onChange={setOn}>
+        Sound
+      </Switch>
+    );
+  }
+
+  it('role switch named by its label; a click and the keyboard flip aria-checked', async () => {
+    const user = userEvent.setup();
+    render(<Controlled />);
+    const toggle = screen.getByRole('switch', { name: 'Sound' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    toggle.focus();
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('disabled: nothing changes', async () => {
+    const onChange = vi.fn();
+    render(
+      <Switch checked={false} onChange={onChange} disabled>
+        Sound
+      </Switch>,
+    );
+    await userEvent.click(screen.getByRole('switch', { name: 'Sound' }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
 
 describe('Dialog / AlertDialog', () => {
   it('closed → nothing; open → a modal alertdialog named by its title and description', async () => {

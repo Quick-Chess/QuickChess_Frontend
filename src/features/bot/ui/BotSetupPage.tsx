@@ -59,8 +59,8 @@ function BotSetupForm({ catalog }: { catalog: BotCatalog }) {
   const { settings, setSettings, fieldErrors, refusal } = setup;
   const custom = settings.strength.kind === 'custom';
   const update = (change: Partial<BotSettings>) => setSettings({ ...settings, ...change });
-  // Public or private (backend #201): private unless chosen, never remembered.
-  const [visibility, setVisibility] = useState<Visibility>('private');
+  // Spectators On/Off (backend #201): On unless switched off (#204), never remembered.
+  const [visibility, setVisibility] = useState<Visibility>('public');
 
   return (
     <Card

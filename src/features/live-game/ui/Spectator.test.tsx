@@ -21,7 +21,12 @@ import {
   type FakeResponse,
   type SentRequest,
 } from '../../../test/helpers.tsx';
-import type { GameView, PlayedMove, ServerMessage } from '../../../entities/game/index.ts';
+import {
+  watchGameState,
+  type GameView,
+  type PlayedMove,
+  type ServerMessage,
+} from '../../../entities/game/index.ts';
 
 beforeEach(() => {
   useFakeWebSocket();
@@ -109,8 +114,13 @@ async function watchFromLink(
 ) {
   const waitingGame = game.status === 'waiting';
   const requests = backend(waitingGame ? preview() : watching(game), extra);
-  renderApp('/game/AbCd2345');
-  await userEvent.click(await screen.findByRole('button', { name: 'Watch' }));
+  if (waitingGame) {
+    // A waiting game is watched only from the Spectate list (#204): its link offers the seat.
+    renderApp({ pathname: '/game/AbCd2345', state: watchGameState('AbCd2345') });
+  } else {
+    renderApp('/game/AbCd2345');
+    await userEvent.click(await screen.findByRole('button', { name: 'Watch' }));
+  }
   const socket = await connected();
   serverSends(waitingGame ? SEAT_AVAILABLE : SEAT_TAKEN);
   await waitFor(() => expect(socket.sent).toEqual([{ type: 'watch' }]));
@@ -127,7 +137,7 @@ describe('opening a link to a public game being played', () => {
     expect(screen.getByText('alice')).toBeInTheDocument();
     expect(screen.getByText('bob')).toBeInTheDocument();
     expect(screen.getByText('White to move.')).toBeInTheDocument();
-    expect(screen.getByText('Public')).toBeInTheDocument();
+    expect(screen.getByText('Spectators On')).toBeInTheDocument();
     expect(screen.getByText('2 watching')).toBeInTheDocument();
     for (const name of [/Resign/, /Offer draw/, /Take back/, /Hint/, /Join as player/]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -276,26 +286,26 @@ describe('refused', () => {
   });
 });
 
-describe('a waiting public game: Join as player or Watch', () => {
-  it('the choice card: who waits, the colour you would play, the time, Public', async () => {
+describe('a waiting game with Spectators On, by its link: "Join this game?" only (#204)', () => {
+  it('the card: who waits, the colour you would play, the time, Spectators On; no Watch', async () => {
     backend(preview());
     renderApp('/game/AbCd2345');
 
-    expect(await screen.findByRole('heading', { name: 'Join or watch' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Join this game?' })).toBeInTheDocument();
     expect(screen.getByText('alice')).toBeInTheDocument();
     expect(screen.getByText('Black')).toBeInTheDocument();
     expect(screen.getByText('10 min')).toBeInTheDocument();
-    expect(screen.getByText('Public')).toBeInTheDocument();
+    expect(screen.getByText('Spectators On')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Watch' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Join as player' })).toBeInTheDocument();
     expect(FakeWebSocket.instances).toHaveLength(0); // nothing opened before you choose
   });
 
-  it("Watch → connects; the offer is answered with 'watch'; then the spectator view", async () => {
-    const user = userEvent.setup();
+  it('from the Spectate list instead: connects at once and answers the offer with watch', async () => {
     backend(preview());
-    renderApp('/game/AbCd2345');
+    renderApp({ pathname: '/game/AbCd2345', state: watchGameState('AbCd2345') });
 
-    await user.click(await screen.findByRole('button', { name: 'Watch' }));
-    expect(screen.getByText('Connecting to the game…')).toBeInTheDocument();
+    expect(await screen.findByText('Connecting to the game…')).toBeInTheDocument();
     const socket = await connected();
     expect(socket.sent).toEqual([]); // nothing until the server offers
     serverSends(SEAT_AVAILABLE);
@@ -442,7 +452,7 @@ describe('watching a waiting public game (#203: a spectator never takes the seat
 });
 
 describe('players see the count and the visibility', () => {
-  it('"N watching" appears when people watch, live; Public badge; the share hint while waiting', async () => {
+  it('"N watching" appears when people watch, live; Spectators On; the hint while waiting', async () => {
     backend(() => ({
       status: 200,
       body: {
@@ -454,9 +464,9 @@ describe('players see the count and the visibility', () => {
     renderApp('/game/AbCd2345');
     await connected();
 
-    expect(await screen.findByText('Public')).toBeInTheDocument();
+    expect(await screen.findByText('Spectators On')).toBeInTheDocument();
     expect(
-      screen.getByText('Invite a player, or share the link to let people watch.'),
+      screen.getByText('The link invites a player. Anyone can watch from Spectate.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/watching$/)).not.toBeInTheDocument();
 
@@ -464,12 +474,12 @@ describe('players see the count and the visibility', () => {
     expect(await screen.findByText('3 watching')).toBeInTheDocument();
   });
 
-  it('a private game says Private, and no share hint', async () => {
+  it('Spectators Off says so, and no hint', async () => {
     backend(() => ({ status: 200, body: { ...sampleGame(), role: 'player', yourColor: 'white' } }));
     renderApp('/game/AbCd2345');
     await connected();
 
-    expect(await screen.findByText('Private')).toBeInTheDocument();
-    expect(screen.queryByText(/share the link to let people watch/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Spectators Off')).toBeInTheDocument();
+    expect(screen.queryByText(/Anyone can watch from Spectate/)).not.toBeInTheDocument();
   });
 });

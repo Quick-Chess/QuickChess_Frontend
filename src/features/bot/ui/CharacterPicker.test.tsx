@@ -111,7 +111,7 @@ describe('the character picker', () => {
 
     expect(await findGamePage('AbCd2345')).toBeInTheDocument();
     expect(starts(requests)).toEqual([
-      { characterId: 'vera', color: 'random', timeControl: TEN_MINUTES, visibility: 'private' },
+      { characterId: 'vera', color: 'random', timeControl: TEN_MINUTES, visibility: 'public' },
     ]);
     // Remembered as its level: the next visit starts on Vera.
     expect(JSON.parse(localStorage.getItem(BOT_SETTINGS_KEY)!)).toMatchObject({
@@ -182,7 +182,7 @@ describe('the character picker', () => {
         thinkMs: 1000,
         color: 'random',
         timeControl: TEN_MINUTES,
-        visibility: 'private',
+        visibility: 'public',
       },
     ]);
   });

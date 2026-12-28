@@ -27,7 +27,7 @@ export function JoinGameForm() {
   }
 
   return (
-    <Card as="form" title="Join a game" onSubmit={onJoin} noValidate>
+    <Card as="form" title="Have a code?" onSubmit={onJoin} noValidate>
       <Field
         id="gameId"
         label="Game ID or link"

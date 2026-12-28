@@ -22,7 +22,8 @@ export function SeatOffer(props: {
 }) {
   const { offer } = props;
   const canJoin = offer.kind === 'join';
-  const canWatch = offer.kind === 'watch' || offer.canWatch;
+  // A free seat is offered alone (#204): watching a waiting game is the Spectate list's path.
+  const canWatch = offer.kind === 'watch';
   return (
     <section className="mx-auto max-w-md space-y-4">
       <h1 className="text-2xl font-semibold">

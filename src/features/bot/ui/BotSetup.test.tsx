@@ -162,7 +162,7 @@ describe('the setup', () => {
 
     expect(await findGamePage('AbCd2345')).toBeInTheDocument();
     expect(starts(requests).map((r) => r.body)).toEqual([
-      { level, color: 'random', timeControl: TEN_MINUTES, visibility: 'private' },
+      { level, color: 'random', timeControl: TEN_MINUTES, visibility: 'public' },
     ]);
   });
 
@@ -223,7 +223,7 @@ describe('the setup', () => {
       thinkMs: 900,
       color: 'random',
       timeControl: TEN_MINUTES,
-      visibility: 'private',
+      visibility: 'public',
     });
   });
 
@@ -240,24 +240,23 @@ describe('the setup', () => {
     expect(screen.getByRole('radio', { name: /^Club/ })).toBeChecked();
   });
 
-  it('who can watch (backend #201): Private unless chosen; Public is sent; never remembered', async () => {
+  it('Spectators (#204): On at first; Off sends private; never remembered', async () => {
     const requests = backend();
     const user = userEvent.setup();
     const { unmount } = renderApp('/play/computer');
 
-    expect(await screen.findByRole('button', { name: 'Private' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await user.click(screen.getByRole('button', { name: 'Public' }));
+    const spectators = await screen.findByRole('switch', { name: 'Spectators' });
+    expect(spectators).toHaveAttribute('aria-checked', 'true');
+    await user.click(spectators);
+    expect(spectators).toHaveAttribute('aria-checked', 'false');
     await user.click(screen.getByRole('button', { name: 'Start game' }));
     await findGamePage('AbCd2345');
-    expect(starts(requests)[0]?.body).toMatchObject({ visibility: 'public' });
+    expect(starts(requests)[0]?.body).toMatchObject({ visibility: 'private' });
     unmount();
 
     renderApp('/play/computer');
-    expect(await screen.findByRole('button', { name: 'Private' })).toHaveAttribute(
-      'aria-pressed',
+    expect(await screen.findByRole('switch', { name: 'Spectators' })).toHaveAttribute(
+      'aria-checked',
       'true',
     );
   });

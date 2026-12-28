@@ -1,8 +1,9 @@
 /**
  * A game waiting for an opponent, opened by someone who isn't in it
  * (Quick-Chess/QuickChess_Backend#201, #222): who created it, the colour you'd play, the time
- * control, and the choices: Join as player, Watch (a public game), or back to the lobby. Opening
- * the link seats nobody: the choice is sent on the game's connection (GameSession.tsx).
+ * control: Join as player, or back to the lobby. No Watch here (#204): watching a waiting game is
+ * the Spectate list's path. Opening the link seats nobody: the join is sent on the game's
+ * connection (GameSession.tsx).
  */
 import { Link } from 'react-router';
 import {
@@ -20,7 +21,6 @@ export function JoinOrWatch(props: {
   /** A notice, if any. */
   message?: string;
   onJoin(): void;
-  onWatch(): void;
 }) {
   const { preview } = props;
   const yourColor: Color = preview.creatorColor === 'white' ? 'black' : 'white';
@@ -29,7 +29,7 @@ export function JoinOrWatch(props: {
       <h1 className="text-2xl font-semibold">
         Game <span className="font-mono">{preview.gameId}</span>
       </h1>
-      <Card title={preview.canWatch ? 'Join or watch' : 'Join this game?'}>
+      <Card title="Join this game?">
         <p>
           <span className="font-medium">{preview.creator.name}</span> is waiting for an opponent.
         </p>
@@ -50,7 +50,6 @@ export function JoinOrWatch(props: {
               Join as player
             </Button>
           )}
-          {preview.canWatch && <Button onClick={props.onWatch}>Watch</Button>}
           <Link to="/lobby" className={buttonClassName()}>
             Back to lobby
           </Link>
