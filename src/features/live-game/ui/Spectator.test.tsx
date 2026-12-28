@@ -441,15 +441,42 @@ describe('watching a waiting public game (#203: a spectator never takes the seat
     expect(socket.sent).toEqual([{ type: 'watch' }]);
   });
 
-  it('the creator cancels while you watch → "closed before anyone joined"', async () => {
+  it('the creator cancels while you watch → the board goes at once: "This game was closed" (#210)', async () => {
     const { socket } = await watchFromLink(waiting());
+    expect(screen.getByRole('button', { name: 'Flip board' })).toBeInTheDocument();
 
     act(() => socket.drop(4000, 'Game ended'));
 
     expect(
-      await screen.findByText('This game was closed before anyone joined.'),
+      await screen.findByRole('heading', { name: 'This game was closed' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Join as player' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText('It was cancelled, or its player left, before anyone joined.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/You’re watching this game/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for an opponent/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Flip board' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Spectate' })).toHaveAttribute(
+      'href',
+      '/spectate',
+    );
+    expect(screen.getByRole('link', { name: 'Back to lobby' })).toHaveAttribute('href', '/lobby');
+    expect(FakeWebSocket.instances).toHaveLength(1); // no reconnect
+  });
+
+  it('a game being played that ends keeps the board and shows the result (not "closed")', async () => {
+    const { socket } = await watchFromLink(publicGame());
+
+    serverSends(
+      asSpectator(
+        publicGame({ status: 'finished', result: { winner: 'white', reason: 'resignation' } }),
+      ),
+    );
+    act(() => socket.drop(4000, 'Game ended'));
+
+    expect(await screen.findByRole('link', { name: 'Back to lobby' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Flip board' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'This game was closed' })).not.toBeInTheDocument();
   });
 });
 

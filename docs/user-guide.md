@@ -87,7 +87,8 @@ Spectators On.
 **Watching:** you see the board, both players and their clocks, live. You can't move, offer
 draws or resign, and there's no analysis: that is for the players. **Flip board** shows the game
 from Black's side. Watching a game that is still waiting for an opponent, you can't take the
-empty seat: you see the game as soon as it starts. A game can have up to 50 people watching.
+empty seat: you see the game as soon as it starts. If its player cancels it (or leaves) first,
+you see "This game was closed" at once, with **Back to Spectate** and **Back to lobby**. A game can have up to 50 people watching.
 
 **Spectate:** **Spectate** in the lobby lists the games with Spectators On being played right now, the most
 watched first: the players, "vs computer" for a game against the computer, the time, the moves

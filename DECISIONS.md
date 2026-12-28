@@ -2004,3 +2004,20 @@ work like Spectate's button, with no extra question.
 **Tests:** Spectator.test (a link connects and sends `watch`, no card, no Join), Spectate.test (the
 direct link watches too), GameInProgress.test (watching from a link). Fault-checked: keeping the
 card for links fails 11 tests.
+
+## Step F79 — A waiting game closed while watching: the board goes at once (GitHub issue #210)
+
+**Why:** a bug the maintainer found: a friend watching a waiting game kept seeing the board after
+the player cancelled it, until a reload. The server did close every connection (4000 "Game
+ended"); the spectator view only changed one line and kept "Waiting for an opponent…".
+
+**Decided:**
+
+- A waiting game whose connection ends (`ended`: cancelled, or its creator left) replaces the
+  spectator view with "This game was closed" ("It was cancelled, or its player left, before anyone
+  joined.") and **Back to Spectate** / **Back to lobby**. No reconnect.
+- A game being played that ends keeps the board and the result, as before (the players' moves and
+  the result reach spectators live).
+
+**Tests:** Spectator.test: cancelled while watching → the card at once, no board or waiting text,
+both links, one connection; a played game that ends keeps the board. Fault-checked.

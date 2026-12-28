@@ -22,7 +22,7 @@ import {
   WatchingCount,
   type Color,
 } from '../../../entities/game/index.ts';
-import { Alert, Button } from '../../../shared/ui/index.ts';
+import { Alert, Button, buttonClassName, Card } from '../../../shared/ui/index.ts';
 import type { SignOutReason } from '../../auth/index.ts';
 import { isFinalStatus, type GameSnapshot, type GameSocket } from '../socket/useGameSocket.ts';
 import { ConnectionBadge } from './GameHeaderButtons.tsx';
@@ -65,6 +65,10 @@ export function SpectatorGame(props: {
   const firstMoveLeft = firstMoveMsLeft(game, receivedAt, now);
   const closedWhileWaiting = socket.status === 'ended' && game.status === 'waiting';
 
+  // Cancelled by its creator, or they left, before anyone joined (#210): nothing is left to watch,
+  // so the board goes away at once, the same moment the players' page leaves.
+  if (closedWhileWaiting) return <ClosedWhileWaiting gameId={game.gameId} />;
+
   return (
     <section className="grid gap-4 sm:gap-6 md:grid-cols-[minmax(0,560px)_minmax(0,1fr)] short-landscape:grid-cols-[auto_minmax(0,1fr)]">
       <div className="space-y-3 short-landscape:w-[calc(100dvh-9rem)] short-landscape:min-w-56">
@@ -106,9 +110,7 @@ export function SpectatorGame(props: {
           small={false}
           tone={game.status === 'finished' ? 'warning' : 'neutral'}
         >
-          {closedWhileWaiting
-            ? 'This game was closed before anyone joined.'
-            : spectatorStatusText(game)}
+          {spectatorStatusText(game)}
         </Alert>
         {props.notice && <Alert tone="warning">{props.notice}</Alert>}
 
@@ -149,6 +151,30 @@ export function SpectatorGame(props: {
           </Alert>
         )}
       </div>
+    </section>
+  );
+}
+
+/** The game you watched was closed before it started (#210). */
+function ClosedWhileWaiting({ gameId }: { gameId: string }) {
+  return (
+    <section className="mx-auto max-w-md space-y-4">
+      <h1 className="text-2xl font-semibold">
+        Game <span className="font-mono">{gameId}</span>
+      </h1>
+      <Card title="This game was closed">
+        <Alert tone="warning" small={false}>
+          It was cancelled, or its player left, before anyone joined.
+        </Alert>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/spectate" className={buttonClassName({ variant: 'primary' })}>
+            Back to Spectate
+          </Link>
+          <Link to="/lobby" className={buttonClassName()}>
+            Back to lobby
+          </Link>
+        </div>
+      </Card>
     </section>
   );
 }
