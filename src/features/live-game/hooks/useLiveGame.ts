@@ -17,6 +17,10 @@
  *   `replay`).
  * - **Away:** the opponent's countdown comes from the server; your own is counted here from when
  *   the connection dropped (the server's rule: 1 minute, #74).
+ * - **A Play search** (Quick-Chess/QuickChess_Backend#242, frontend #202): `searching` while it
+ *   waits for an opponent; `searchEnded` once it ended without one (4001: nobody in time; or
+ *   lost: the server ends a search as soon as its page drops). Shown by Searching.tsx, never as
+ *   "not live" (onGone).
  * - **Hints** (bot games, #128): asked on your turn, shown while the position is the one it was
  *   asked for (`hint`); waiting from the click until the hint or an error (`hintWaiting`).
  */
@@ -121,9 +125,22 @@ export function useLiveGame(options: LiveGameOptions) {
 
   const { status, lostAt } = socket;
   const { onGone } = options;
+  // A Play search still waiting for an opponent (backend #242).
+  const isSearch = game.matchmaking && game.status === 'waiting';
+  const searchEnded: 'expired' | 'lost' | 'closed' | undefined = !isSearch
+    ? undefined
+    : status === 'search-expired'
+      ? 'expired'
+      : status === 'not-found'
+        ? 'lost'
+        : isFinalStatus(status)
+          ? 'closed'
+          : undefined;
+  const searching = isSearch && searchEnded === undefined;
   useEffect(() => {
-    if (status === 'not-found') onGone(lostAt !== undefined);
-  }, [status, onGone, lostAt]);
+    // A search that is gone was never a game: Searching.tsx says so instead of Past games.
+    if (status === 'not-found' && !isSearch) onGone(lostAt !== undefined);
+  }, [status, onGone, lostAt, isSearch]);
   // The game left server memory (4000) before anyone joined (e.g. the 4-hour cleanup). After a
   // finished game the result stays on screen instead (with "View board" and "Back to lobby").
   const closedWhileWaiting = status === 'ended' && game.status === 'waiting';
@@ -322,6 +339,9 @@ export function useLiveGame(options: LiveGameOptions) {
     opponentColor,
     status,
     closedWhileWaiting,
+    searching,
+    searchEnded,
+    receivedAt,
     connectionEnded,
     connected,
     moveNotDelivered,

@@ -55,7 +55,9 @@ src/entities/      game/ and player/: zod schemas (types via z.infer) for every 
                    result texts, clock maths), GameBoard, the move strip and BotAvatar (the computer opponents' faces, #127), shared by the live game and history
 src/features/auth/ who is logged in: Session = loading | unreachable | none | user, from the GET /me query
                    (authKeys.me); SessionProvider, RequireSession, the login and sign-up screens, the Header; authApi
-src/features/lobby/ the lobby: CreateGameForm, JoinGameForm (opens the game page, which asks first), CurrentGame
+src/features/lobby/ the lobby: PlayCard (from features/play), CreateGameForm, JoinGameForm (opens the game page, which asks first), CurrentGame
+src/features/play/ Play (#202, backend #242): usePlay (POST /games/play → the game page) and the lobby's PlayCard; the
+                   searching screen is in live-game/ui/Searching.tsx
 src/features/game-history/  Past games (filter, pages, your record) and the replay, on TanStack Query
 src/features/bot/  games against the computer (#9): the lobby card, the setup at /play/computer (the character picker, #127), starting a
                    game (useStartBotGame), the bot queries. The game itself is the live game (its bot

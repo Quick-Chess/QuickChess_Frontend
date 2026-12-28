@@ -307,6 +307,7 @@ describe('the lobby: a game against the computer in progress', () => {
   const current = (overrides: Partial<GameSummary> = {}): GameSummary => ({
     gameId: 'Live2345',
     status: 'active',
+    matchmaking: false,
     yourColor: 'white',
     opponent: { name: 'Stockfish · Level 5' },
     movesPlayed: 12,

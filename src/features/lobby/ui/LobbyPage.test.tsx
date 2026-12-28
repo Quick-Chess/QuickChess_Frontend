@@ -175,6 +175,7 @@ describe('your current games', () => {
     gameId: 'AbCd2345',
     bot: null,
     takebacks: 0,
+    matchmaking: false,
     status: 'active',
     yourColor: 'white',
     opponent: BOB,

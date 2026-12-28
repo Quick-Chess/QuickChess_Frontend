@@ -108,6 +108,11 @@ export const CLOSE_CODES = {
   SERVER_SHUTDOWN: 1001,
   /** The game left server memory, after its last game_state. Don't reconnect. */
   GAME_ENDED: 4000,
+  /**
+   * A Play search found no opponent in time (Quick-Chess/QuickChess_Backend#242), reason "No
+   * opponent found". Don't reconnect: press Play again.
+   */
+  SEARCH_EXPIRED: 4001,
   /** No session cookie, or it is unknown or expired. */
   AUTH_FAILED: 4401,
   /** A private game that isn't yours: nobody may watch it (backend #201). Don't reconnect. */

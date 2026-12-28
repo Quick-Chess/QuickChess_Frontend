@@ -157,6 +157,10 @@ export const gameViewSchema = z.object({
   visibility: visibilitySchema.default('private'),
   /** People watching it now (backend #201), each counted once. Never who. */
   spectators: z.number().int().default(0),
+  /** Started with Play (Quick-Chess/QuickChess_Backend#242): paired with whoever was looking. */
+  matchmaking: z.boolean().default(false),
+  /** A Play game still looking for an opponent: the time left to find one; else null. */
+  searchMsLeft: msSchema.nullable().default(null),
   createdAt: isoDateSchema,
   startedAt: isoDateSchema.nullable(),
   endedAt: isoDateSchema.nullable(),
@@ -215,6 +219,8 @@ export const gameSummarySchema = z
     opponent: playerSchema.nullable(),
     movesPlayed: z.number().int(),
     ...botFields,
+    /** Started with Play (backend #242): while waiting, it is still looking for an opponent. */
+    matchmaking: z.boolean().default(false),
     createdAt: isoDateSchema,
   })
   .refine(hasOneRealPlayer, ONE_REAL_PLAYER);

@@ -56,7 +56,10 @@ export function CurrentGame() {
                 )}
               </span>
               {game.status === 'waiting' ? (
-                <span className="text-amber-300">Waiting for an opponent</span>
+                <span className="text-amber-300">
+                  {/* A Play search (backend #242) is looking; a private game waits for its friend. */}
+                  {game.matchmaking ? 'Searching for an opponent' : 'Waiting for an opponent'}
+                </span>
               ) : (
                 <span className="text-green-400">In progress · {game.movesPlayed} moves</span>
               )}

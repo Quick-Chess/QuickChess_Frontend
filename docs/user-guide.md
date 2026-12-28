@@ -22,15 +22,31 @@ one out (and moves a game you're playing there).
 
 | Section               | What it does                                                         |
 | --------------------- | -------------------------------------------------------------------- |
+| **Play**              | Get paired with the next player who is looking for a game            |
 | **New game**          | Pick White, Black or Random, Private or Public, then **Create game** |
 | **Join a game**       | Paste a friend's game link or 8-character ID (like `k7Fq2xPa`)       |
 | **Your current game** | Return to the game you're waiting in or still playing                |
 | **Play vs computer**  | Play a computer character at the level you choose (see below)        |
 
+## Play: a game with whoever is looking
+
+1. Select **Play** in the lobby.
+2. If someone is already looking, the game starts at once (colour drawn at random, 10 minutes
+   each).
+3. Otherwise you see **Searching for an opponent…** with the time left (5 minutes). The game
+   starts as soon as someone else presses Play. **Cancel search** stops looking.
+4. Nobody in 5 minutes: **No opponent found in 5 minutes.** Select **Try again**, or go back to
+   the lobby.
+
+> [!NOTE]
+> Stay on the searching page: leaving it, or losing the connection, ends the search. Play games
+> can be watched live and replayed by anyone.
+
 ## Inviting a friend
 
 1. After **Create game**, select **Copy link** and send it to your friend.
 2. Stay on the game page while you wait. Switching apps briefly to send the link is fine.
+   Changed your mind? **Cancel game** cancels it, and the link stops working.
 3. When your friend opens the link (and logs in if needed), the game starts and you hear a sound.
 
 > [!WARNING]

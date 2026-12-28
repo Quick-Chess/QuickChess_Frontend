@@ -49,6 +49,7 @@ import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
  * Why the connection ended for good (no more retries):
  *   ended      the game left server memory (it ended: the result came first; or it was removed)
  *   not-found  no such game (e.g. the server restarted and live games were lost)
+ *   search-expired  a Play search found no opponent in time (backend #242, 4001)
  *   private    someone else's private game: nobody may watch it (backend #201)
  *   full       a public game with as many spectators as it takes (backend #201)
  *   limited    too many messages or connections
@@ -58,6 +59,7 @@ import { reportUpgradeRequired } from '../../../shared/lib/upgradeRequired.ts';
 export type FinalStatus =
   | 'ended'
   | 'not-found'
+  | 'search-expired'
   | 'private'
   | 'full'
   | 'playing-elsewhere'
@@ -69,6 +71,7 @@ export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | FinalSta
 
 const FINAL_STATUSES: Partial<Record<number, FinalStatus>> = {
   [CLOSE_CODES.GAME_ENDED]: 'ended',
+  [CLOSE_CODES.SEARCH_EXPIRED]: 'search-expired',
   [CLOSE_CODES.GAME_PRIVATE]: 'private',
   [CLOSE_CODES.GAME_NOT_FOUND]: 'not-found',
   [CLOSE_CODES.TOO_MANY_REQUESTS]: 'limited',

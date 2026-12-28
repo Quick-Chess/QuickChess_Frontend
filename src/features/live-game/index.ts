@@ -3,3 +3,4 @@
  * leave guard. Import only from here.
  */
 export { default as GameRoute } from './ui/GamePage.tsx';
+export { lobbyNoticeFrom } from './ui/lobbyNotice.ts';

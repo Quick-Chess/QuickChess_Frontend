@@ -35,6 +35,16 @@ minute. Create a new game, send the new link, and keep the page open until your 
 
 Someone else joined first. Ask for a new link.
 
+### Play says "No opponent found in 5 minutes"
+
+Nobody else pressed Play while you waited. Select **Try again**, or invite a friend with
+**New game**.
+
+### My search ended by itself
+
+Leaving the searching page, or losing the connection, ends the search: nobody is paired with a
+player who isn't there. Select **Try again**.
+
 ### "Too many live games are being played"
 
 The server is at capacity. Wait a few minutes and try again.

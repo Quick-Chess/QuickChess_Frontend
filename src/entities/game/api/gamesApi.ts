@@ -37,6 +37,15 @@ export const gamesApi = {
   },
 
   /**
+   * Play (Quick-Chess/QuickChess_Backend#242): matched with whoever is looking (the game is
+   * active), or a new search for you (`status: 'waiting'`, `searchMsLeft`). Always public.
+   * ApiError GAME_IN_PROGRESS (409): you have a game; TOO_MANY_LIVE_GAMES (503); RATE_LIMITED (429).
+   */
+  play(): Promise<GameWithColor> {
+    return apiClient.post('/games/play', { schema: gameWithColorSchema });
+  },
+
+  /**
    * The game, by your role in it (backend #201): yours (with your colour), a preview of a waiting
    * game to join or watch, or a public game to watch. ApiError GAME_PRIVATE (403): a private game
    * being played by others; GAME_NOT_FOUND (404): no live game (an older server says 404 for
