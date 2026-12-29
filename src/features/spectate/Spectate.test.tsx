@@ -294,7 +294,7 @@ describe('Spectate', () => {
     expect(await screen.findByText('Game not found. Try refreshing the page.')).toBeInTheDocument();
   });
 
-  it('opening a game link directly still asks first ("Watch this game?")', async () => {
+  it('opening the game’s link directly watches it at once too (#208)', async () => {
     backend(undefined, (request) =>
       request.method === 'GET' && request.path === '/games/Play2345'
         ? {
@@ -309,6 +309,7 @@ describe('Spectate', () => {
     );
     renderApp('/game/Play2345');
 
-    expect(await screen.findByRole('heading', { name: 'Watch this game?' })).toBeInTheDocument();
+    await waitFor(() => expect(lastSocket().url).toContain('Play2345'));
+    expect(screen.queryByRole('heading', { name: 'Watch this game?' })).not.toBeInTheDocument();
   });
 });

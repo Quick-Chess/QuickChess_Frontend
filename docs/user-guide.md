@@ -81,7 +81,7 @@ Spectators On.
 
 - A game still waiting for an opponent: **Join this game?** asks once, then you play. There is
   no watching from a link: waiting games are watched from **Spectate**.
-- A game being played with Spectators On: **Watch this game?**, then you watch it.
+- A game being played with Spectators On: you watch it at once.
 - A game being played with Spectators Off: you see "This game is private."
 
 **Watching:** you see the board, both players and their clocks, live. You can't move, offer

@@ -118,8 +118,7 @@ async function watchFromLink(
     // A waiting game is watched only from the Spectate list (#204): its link offers the seat.
     renderApp({ pathname: '/game/AbCd2345', state: watchGameState('AbCd2345') });
   } else {
-    renderApp('/game/AbCd2345');
-    await userEvent.click(await screen.findByRole('button', { name: 'Watch' }));
+    renderApp('/game/AbCd2345'); // a game being played: watched at once (#208)
   }
   const socket = await connected();
   serverSends(waitingGame ? SEAT_AVAILABLE : SEAT_TAKEN);
@@ -248,16 +247,19 @@ describe('opening a link to a public game being played', () => {
   });
 });
 
-describe('a public game being played: "Watch this game?" first (backend #222)', () => {
-  it('the card names the players; nothing connects until Watch; Back to lobby', async () => {
+describe('a game being played with Spectators On, by its link: watched at once (#208)', () => {
+  it('no question: it connects and answers the offer with watch; no Join', async () => {
     backend(watching(publicGame()));
     renderApp('/game/AbCd2345');
 
-    expect(await screen.findByRole('heading', { name: 'Watch this game?' })).toBeInTheDocument();
-    expect(screen.getByText('alice (White) against bob (Black)')).toBeInTheDocument();
+    expect(await screen.findByText('Connecting to the game…')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Watch this game?' })).not.toBeInTheDocument();
+    const socket = await connected();
+    serverSends(SEAT_TAKEN);
+    await waitFor(() => expect(socket.sent).toEqual([{ type: 'watch' }]));
+    serverSends(asSpectator(publicGame()));
+    expect(await screen.findByText(/You’re watching this game/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Join as player' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to lobby' })).toHaveAttribute('href', '/lobby');
-    expect(FakeWebSocket.instances).toHaveLength(0);
   });
 });
 

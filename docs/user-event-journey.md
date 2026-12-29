@@ -124,14 +124,14 @@ Selecting **Your current game** → Stage 4 for that game.
 Every visit to `/game/<id>` (from a shared link, a refresh) first reads the game,
 `GET /games/<id>`, whose answer depends on who you are in it (backend #201):
 
-| Answer                                   | The page                                                                             |
-| ---------------------------------------- | ------------------------------------------------------------------------------------ |
-| you're a player                          | your game (below)                                                                    |
-| a waiting **public** game you're not in  | "Join or watch": **Join as player**, **Watch** or **Back to lobby**                  |
-| a waiting **private** game you're not in | "Join this game?": **Join as player** or **Back to lobby**                           |
-| a **public** game being played           | "Watch this game?": **Watch**, then the read-only spectator view (`role: spectator`) |
-| `403 GAME_PRIVATE`                       | "This game is private." with **Go to the lobby**                                     |
-| `404 GAME_NOT_FOUND`                     | its Past games page (below)                                                          |
+| Answer                                   | The page                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| you're a player                          | your game (below)                                                       |
+| a waiting **public** game you're not in  | "Join or watch": **Join as player**, **Watch** or **Back to lobby**     |
+| a waiting **private** game you're not in | "Join this game?": **Join as player** or **Back to lobby**              |
+| a **public** game being played           | watched at once: the read-only spectator view (`role: spectator`, #208) |
+| `403 GAME_PRIVATE`                       | "This game is private." with **Go to the lobby**                        |
+| `404 GAME_NOT_FOUND`                     | its Past games page (below)                                             |
 
 Opening a link seats nobody (backend #222): the choice is made on the WebSocket. The page
 connects; the server, seeing someone who isn't a player, sends `seat_available { canWatch }` or

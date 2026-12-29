@@ -2,7 +2,7 @@
  * /spectate (#203, Quick-Chess/QuickChess_Backend#243): the live games anyone signed in may watch
  * (Spectators On), as tiles: the players (or "Waiting for an opponent"), "vs computer" with its
  * name and level, the time control, the moves played and how many watch. **Spectate** opens the
- * game as a spectator at once (watchGameState: no "Watch this game?" question).
+ * game as a spectator at once (watchGameState: a waiting game too, never "Join this game?").
  *
  * - **Hide waiting games** (on by default, remembered on this device): games by link still
  *   waiting for their second player are left out.

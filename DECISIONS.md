@@ -1985,3 +1985,22 @@ SeatOffer and Spectator (a link to a waiting game: Join only; from the list: wat
 ui.test (Switch: click, keyboard, disabled), and the new wording in GamePage, PastGames and
 PublicGames. Fault-checked: Watch back on the join card or SeatOffer, the bot default Off and
 the old lobby order each fail a test.
+
+## Step F78 — A link to a game being played watches it at once (GitHub issue #208)
+
+**Why:** the maintainer's choice (29 Dec 2026): opening a link to a game with Spectators On should
+work like Spectate's button, with no extra question.
+
+**Decided:**
+
+- A game being played with Spectators On (`role: spectator` from `GET /games/:id`) opens
+  `GameSession` with intent `watch` at once: the "Watch this game?" card (GamePage's
+  `offer-watch` state) is gone.
+- **Unchanged:** a waiting game's link asks "Join this game?" (F77); Spectators Off says "This game
+  is private."; someone else taking the seat while you join still offers watching (SeatOffer).
+- One-game rule unchanged: someone with a game of their own still gets the popup (409) first, and
+  4431 if their own game starts while they watch.
+
+**Tests:** Spectator.test (a link connects and sends `watch`, no card, no Join), Spectate.test (the
+direct link watches too), GameInProgress.test (watching from a link). Fault-checked: keeping the
+card for links fails 11 tests.
