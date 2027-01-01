@@ -1,12 +1,12 @@
 /** Players (#101): active players, returning players, sign-ups, online over time. */
-import { ChartCard } from '../charts/ChartCard.tsx';
-import { SERIES } from '../charts/palette.ts';
-import { TimeSeriesChart } from '../charts/TimeSeriesChart.tsx';
+import { ChartCard } from '../../../shared/charts/ChartCard.tsx';
+import { SERIES } from '../../../shared/charts/palette.ts';
+import { TimeSeriesChart } from '../../../shared/charts/TimeSeriesChart.tsx';
 import { activityPoints, livePoints, peak, sum } from '../derive.ts';
 import { formatCount, formatPercent, formatStep, RANGE_NAMES } from '../format.ts';
 import type { InsightsSummary, InsightsTrends, Range } from '../model.ts';
-import { Section } from './Section.tsx';
-import { Figure } from './StatCard.tsx';
+import { Section } from '../../../shared/charts/Section.tsx';
+import { Figure } from '../../../shared/charts/StatCard.tsx';
 
 export function PlayersSection({
   summary,

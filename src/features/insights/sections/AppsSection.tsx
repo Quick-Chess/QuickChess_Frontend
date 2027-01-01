@@ -1,13 +1,13 @@
 /** Apps & devices (#101): website vs apps, Android versions, the minimum-version helper. */
 import { useId, useState } from 'react';
-import { BarList } from '../charts/BarList.tsx';
-import { ChartCard } from '../charts/ChartCard.tsx';
-import { SERIES } from '../charts/palette.ts';
+import { BarList } from '../../../shared/charts/BarList.tsx';
+import { ChartCard } from '../../../shared/charts/ChartCard.tsx';
+import { SERIES } from '../../../shared/charts/palette.ts';
 import { SegmentedBar } from '../charts/SegmentedBar.tsx';
 import { playersBelow, sum } from '../derive.ts';
 import { CLIENT_NAMES, formatCount, formatPercent, plural } from '../format.ts';
 import { CLIENTS, type InsightsSummary } from '../model.ts';
-import { Section } from './Section.tsx';
+import { Section } from '../../../shared/charts/Section.tsx';
 
 export function AppsSection({ summary }: { summary: InsightsSummary }) {
   const { apps, players } = summary;

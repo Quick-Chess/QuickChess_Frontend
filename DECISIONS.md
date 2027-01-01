@@ -2021,3 +2021,47 @@ ended"); the spectator view only changed one line and kept "Waiting for an oppon
 
 **Tests:** Spectator.test: cancelled while watching → the card at once, no board or waiting text,
 both links, one connection; a played game that ends keeps the board. Fault-checked.
+
+## Step F80 — The admin area in the app: Overview, Logs and Users (GitHub issue #153)
+
+**Why:** the backend's static admin page was removed with its admin API (Quick-Chess/QuickChess_Backend#133),
+so the admin numbers, the logs and banning had no screen. The bot monitoring screens (#175) are
+built on this area.
+
+**Decided:**
+
+- **No separate login.** Admins sign in like players; `GET /admin/session` decides: 200 → the
+  area; `403 NOT_AN_ADMIN` → "This account isn't an admin" (still signed in); 401 → the login
+  screen, then back to the same admin page (`useReturnTo` accepts `/admin` pages with their
+  query). An admin call refused with 403 later asks the session again, so the page follows a role
+  taken away.
+- **The header's Admin link** comes from the same `GET /admin/session`, asked once per sign-in
+  and kept (a player's 403 isn't retried). `GET /me` has no role, and the issue asked for this
+  call rather than a backend change. Not shown in the Android app: the admin area is for the
+  website.
+- **Lazy, like Insights:** `/admin/*` loads on demand, so the charts stay out of the main bundle.
+- **Charts shared, not copied:** `ChartCard`, `TimeSeriesChart`, `StatCard`, `BarList`,
+  `Sparkline`, `Section`, the palette and the number formats moved from `features/insights` to
+  `shared/charts` (a feature may not reach into another's files). `viewerUtcOffset`, `useNow` and
+  `usePageVisible` moved to `shared/lib`. Insights re-exports them; it works as before.
+  `StatCard` gained `upIsBad` (errors and response time rising show red).
+- **Filters in the address** on Logs (`?range&level&service&q`) and Users (`?q&page`): a view can
+  be reloaded, bookmarked and sent; each change is a history step. Values the backend wouldn't
+  accept are dropped. Searches are sent on Enter or Search, not on every key.
+- **Overview** refreshes every 10 s while the tab is visible, with a switch to turn it off.
+  **Logs** doesn't refresh on its own (an admin reading entries shouldn't have them move).
+- **Users:** no actions on admins (yourself included): the backend refuses them (`TARGET_IS_ADMIN`).
+  Ban needs a reason (the player sees it) and a length, 7 days by default; End sessions asks
+  first (an `AlertDialog`); Unban doesn't (it can't hurt).
+- **A problem's `lastTime`** comes as Postgres text ("2026-12-31 10:00:00.123+00": a computed
+  column isn't turned into a Date by the backend's database driver), so the schema turns it into
+  ISO.
+- **Docs:** the Admin guide (`docs/admin-guide.md`, in /docs under Product & engineering).
+
+**Tests:** AdminArea.test (admin, player, signed out, 401, the role taken away, server down, an
+unknown page; the Overview's numbers, the 10 s refresh and its switch, an error), Logs.test (the
+filters read and written, what is asked, the totals and their colours, the chart tables, the
+tables and their links, empty, an error; the entries, their details, Show this …, Load older),
+Users.test (the list, search and pages, ban with each length and each refusal, unban, end
+sessions with Cancel), admin.test (the time format), session.test (returning to /admin).
+The end-to-end admin flow and the axe scans of these screens: Quick-Chess/QuickChess_E2E.

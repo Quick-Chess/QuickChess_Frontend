@@ -2,7 +2,7 @@
  * Ranked horizontal bars (#101): how games end, Android versions. Name on the left, a thin bar
  * (12 px, rounded end) and its value at the tip. One series, one colour: no legend.
  */
-import { formatCount } from '../format.ts';
+import { formatCount } from './format.ts';
 import { SERIES } from './palette.ts';
 
 export interface BarItem {

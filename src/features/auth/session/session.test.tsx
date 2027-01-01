@@ -29,6 +29,21 @@ describe('useReturnTo', () => {
     );
     expect(screen.getByTestId('target')).toHaveTextContent('/game/23456789');
   });
+
+  it.each([
+    ['/admin', '/admin'],
+    ['/admin/logs?range=7d&q=abc', '/admin/logs?range=7d&q=abc'],
+    ['/admin/users?page=2', '/admin/users?page=2'],
+    ['/admin/../lobby', '/lobby'],
+    ['/admins', '/lobby'],
+  ])('the admin area (#153): %s → %s', (from, expected) => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: { from } }]}>
+        <ReturnToProbe />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('target')).toHaveTextContent(expected);
+  });
 });
 
 describe('a rejected session reported by a query (shared/api/sessionEvents.ts)', () => {

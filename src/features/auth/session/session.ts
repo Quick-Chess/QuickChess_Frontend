@@ -64,11 +64,13 @@ const SHARED_PATHS = [
   GAME_PATH,
   new RegExp(`^/games/${GAME_ID_PATTERN}/replay$`),
   /^\/players\/[^/?#]{1,120}$/, // a username, URL-encoded (any printable character)
+  // The admin area (#153), with its filters: an admin signed out there signs in and goes back.
+  /^\/admin(\/[a-z]+)?(\?[^#]*)?$/,
 ];
 
 /**
  * Where to go after logging in or signing up: a shared link the visitor opened (a game, so they
- * join it; a public replay or a profile, #182), otherwise the lobby. Other remembered pages (Past
+ * join it; a public replay or a profile, #182) or the admin area (#153), otherwise the lobby. Other remembered pages (Past
  * games, your replay) are ignored on purpose: a fresh login always starts in the lobby.
  */
 export function useReturnTo(): string {

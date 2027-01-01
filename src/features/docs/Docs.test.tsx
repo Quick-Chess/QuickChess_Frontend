@@ -28,6 +28,7 @@ describe('docs pages', () => {
       'user-event-journey',
       'events-reference',
       'issues',
+      'admin-guide',
     ]);
     for (const doc of DOCS) expect(doc.body.length).toBeGreaterThan(200);
   });

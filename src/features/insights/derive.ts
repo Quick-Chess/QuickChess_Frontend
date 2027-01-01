@@ -1,6 +1,6 @@
 /** Numbers the page computes from the answers (#101): pure, so they are tested alone. */
 import { compareVersions } from '../../shared/lib/versions.ts';
-import type { Point } from './charts/TimeSeriesChart.tsx';
+import type { Point } from '../../shared/charts/TimeSeriesChart.tsx';
 import type { InsightsTrends } from './model.ts';
 
 /** activity → chart points (ms). */
