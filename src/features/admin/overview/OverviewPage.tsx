@@ -15,6 +15,7 @@ import {
   formatCount,
   formatDuration,
   formatPercent,
+  plural,
 } from '../../../shared/charts/format.ts';
 import { Section } from '../../../shared/charts/Section.tsx';
 import { StatCard } from '../../../shared/charts/StatCard.tsx';
@@ -114,8 +115,8 @@ function LiveNumbers({ live, now }: { live: AdminLive; now: number }) {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatCard
             label="Players with a game open"
-            value={formatCount(live.playersInGames)}
-            detail="Connected to a game now"
+            value={formatCount(live.playersInGames.players)}
+            detail={`Connected to a game now, on ${plural(live.playersInGames.connections, 'connection')}`}
           />
           <StatCard label="Spectators" value={formatCount(live.spectators)} />
         </div>

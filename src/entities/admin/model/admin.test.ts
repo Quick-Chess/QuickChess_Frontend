@@ -40,10 +40,20 @@ describe('adminLiveSchema', () => {
         startedSinceServerStart: 0,
         finishedSinceServerStart: 0,
       },
-      playersInGames: 0,
+      playersInGames: { players: 0, connections: 0 },
       spectators: 0,
       bots: { enabled: true },
     });
     expect(parsed).not.toHaveProperty('bots');
+  });
+
+  it("reads the backend's real answer (from an end-to-end run): playersInGames is { players, connections }", () => {
+    const answer = JSON.parse(
+      '{"serverStartedAt":"2027-01-01T07:37:00.887Z","games":{"waiting":2,"active":12,"publicGames":2,"maxLiveGames":200,"startedSinceServerStart":58,"finishedSinceServerStart":46},"playersInGames":{"players":0,"connections":0},"spectators":0,"bots":{"enabled":true,"engine":{"state":"ready","reason":null,"kind":"fake","version":"Fake engine","size":1,"started":1,"busy":0,"queued":0,"restartsLastMinute":0,"restartsLast24h":0},"games":{"active":3,"maxBotGames":50,"searching":0},"last24h":{"started":99,"startedByLevel":{"1":58,"3":41},"startedByCharacter":{"juno":41,"pip":58},"aborted":33}}}',
+    ) as unknown;
+    expect(adminLiveSchema.parse(answer).playersInGames).toEqual({ players: 0, connections: 0 });
+    expect(adminLiveSchema.safeParse({ ...(answer as object), playersInGames: 3 }).success).toBe(
+      false,
+    );
   });
 });

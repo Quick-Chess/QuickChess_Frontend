@@ -14,7 +14,7 @@ export const LIVE: AdminLive = {
     startedSinceServerStart: 240,
     finishedSinceServerStart: 225,
   },
-  playersInGames: 27,
+  playersInGames: { players: 27, connections: 30 },
   spectators: 5,
 };
 

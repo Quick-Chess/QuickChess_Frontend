@@ -159,8 +159,8 @@ describe('the Overview', () => {
     expect(within(games).getByText('Public games').nextSibling).toHaveTextContent('4');
 
     const people = screen.getByRole('region', { name: 'People' });
-    expect(within(people).getByText('Players with a game open').nextSibling).toHaveTextContent(
-      '27',
+    expect(within(people).getByText('Players with a game open').parentElement).toHaveTextContent(
+      'Players with a game open27Connected to a game now, on 30 connections',
     );
     expect(within(people).getByText('Spectators').nextSibling).toHaveTextContent('5');
 

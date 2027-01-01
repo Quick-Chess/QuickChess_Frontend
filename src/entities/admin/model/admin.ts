@@ -25,7 +25,8 @@ export const adminLiveSchema = z.object({
     startedSinceServerStart: z.number(),
     finishedSinceServerStart: z.number(),
   }),
-  playersInGames: z.number(),
+  /** Players with a game page open, and their connections (a player may have several tabs). */
+  playersInGames: z.object({ players: z.number(), connections: z.number() }),
   spectators: z.number(),
 });
 export type AdminLive = z.infer<typeof adminLiveSchema>;
