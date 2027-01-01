@@ -336,7 +336,7 @@ function UserRow({
               size="sm"
               onClick={onEndSessions}
               disabled={busy}
-              aria-label={`Sign ${user.username} out everywhere`}
+              aria-label={`End sessions for ${user.username}`}
             >
               End sessions
             </Button>
