@@ -105,7 +105,8 @@ function FilterBar({
   }
   // A selected service with no entries in this range still shows in the list.
   const serviceNames = services.map((s) => s.service);
-  if (filters.service && !serviceNames.includes(filters.service)) serviceNames.push(filters.service);
+  if (filters.service && !serviceNames.includes(filters.service))
+    serviceNames.push(filters.service);
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
@@ -222,9 +223,7 @@ function Totals({ summary, filters }: { summary: LogSummary; filters: LogFilters
       <StatCard
         label="Response time (p95)"
         value={formatMs(totals.p95)}
-        change={
-          totals.p95 !== null && before.p95 !== null ? vs(totals.p95, before.p95) : undefined
-        }
+        change={totals.p95 !== null && before.p95 !== null ? vs(totals.p95, before.p95) : undefined}
         upIsBad
       />
       <StatCard
@@ -321,7 +320,8 @@ function Tables({
             {summary.problems.map((p) => (
               <tr key={`${p.level}|${p.service}|${p.message}|${p.code ?? ''}`}>
                 <td className="px-3 py-1.5">
-                  <LevelLabel level={p.level} /> <span className="text-ink-subtle">{p.service}</span>
+                  <LevelLabel level={p.level} />{' '}
+                  <span className="text-ink-subtle">{p.service}</span>
                   <div className="break-words">{p.message}</div>
                   {p.code && <div className="text-xs text-ink-subtle">{p.code}</div>}
                 </td>

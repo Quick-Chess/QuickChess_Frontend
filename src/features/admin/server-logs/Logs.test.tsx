@@ -34,9 +34,9 @@ function lastQuery(requests: SentRequest[], path: string): URLSearchParams {
 
 describe('the filters in the address', () => {
   it('reads what the backend accepts and drops the rest', () => {
-    expect(parseLogFilters(new URLSearchParams('range=7d&level=error&service=http&q= abc '))).toEqual(
-      { range: '7d', level: 'error', service: 'http', search: 'abc' },
-    );
+    expect(
+      parseLogFilters(new URLSearchParams('range=7d&level=error&service=http&q= abc ')),
+    ).toEqual({ range: '7d', level: 'error', service: 'http', search: 'abc' });
     expect(parseLogFilters(new URLSearchParams('range=1y&level=debug&q='))).toEqual({
       range: '24h',
     });
@@ -50,7 +50,7 @@ describe('the filters in the address', () => {
     );
   });
 
-  it('opened with filters → asks for them, with the browser\'s UTC offset', async () => {
+  it("opened with filters → asks for them, with the browser's UTC offset", async () => {
     const requests = fakeBackend(adminBackend());
     renderApp('/admin/logs?range=7d&level=error&service=games&q=move');
     await screen.findByRole('heading', { name: 'Logs' });
@@ -82,7 +82,9 @@ describe('the filters in the address', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search the logs' }), 'alice{Enter}');
 
     expect(router.state.location.search).toBe('?range=1h&level=warn&service=http&q=alice');
-    await waitFor(() => expect(lastQuery(requests, '/admin/logs/summary').get('search')).toBe('alice'));
+    await waitFor(() =>
+      expect(lastQuery(requests, '/admin/logs/summary').get('search')).toBe('alice'),
+    );
     const query = lastQuery(requests, '/admin/logs');
     expect(query.get('range')).toBe('1h');
     expect(query.get('level')).toBe('warn');
@@ -144,7 +146,7 @@ describe('the numbers', () => {
     expect(within(services).getAllByRole('row')).toHaveLength(3);
   });
 
-  it('a problem\'s Show searches for it; a service filters the page', async () => {
+  it("a problem's Show searches for it; a service filters the page", async () => {
     fakeBackend(adminBackend());
     const { router } = renderApp('/admin/logs');
     const user = userEvent.setup();
@@ -192,7 +194,9 @@ describe('the numbers', () => {
     );
     renderApp('/admin/logs');
 
-    expect(await screen.findByText(/Couldn't load the numbers: The database is down/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Couldn't load the numbers: The database is down/),
+    ).toBeInTheDocument();
   });
 });
 
@@ -205,7 +209,11 @@ describe('the entries', () => {
               status: 200,
               body: {
                 entries: [
-                  logEntry(2, { level: 'error', message: 'move failed', context: { gameId: 'AbCd2345' } }),
+                  logEntry(2, {
+                    level: 'error',
+                    message: 'move failed',
+                    context: { gameId: 'AbCd2345' },
+                  }),
                   logEntry(1),
                 ],
                 hasMore: false,
