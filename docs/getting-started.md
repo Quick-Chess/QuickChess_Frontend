@@ -5,7 +5,7 @@ Play your first game with a friend in under a minute.
 ## 1. Create your account
 
 Select **Sign up**, then choose a username, enter your email and pick a password (at least 8
-characters). You're logged in straight away.
+characters). We email you a 6-digit code: enter it, and you're logged in.
 
 ## 2. Create a game and share the link
 

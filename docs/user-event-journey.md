@@ -58,7 +58,7 @@ it exists only in Past games.
 | 1.5 | No answer / proxy error | Session = unreachable                                                  | "Cannot reach the server. Check your connection and try again." + **Try again** (repeats 1.1) |
 
 **Branches:** the address was a game link (`/game/<id>`) and the user is not logged in → after
-login or sign-up they go **straight to that game** (Stage 4). Otherwise login lands in the
+login, or sign-up and verifying their email, they go **straight to that game** (Stage 4). Otherwise login lands in the
 Lobby, also when you have a game: it is never opened for you. The Lobby shows it first, highlighted
 (**Your current game**, `GET /me/game`; **Continue →** or **Open →**), so a player who signs in on
 a second device gets back to it in one tap, before the away rules run out (#163). Any other
@@ -81,15 +81,18 @@ sequenceDiagram
     FE->>FE: session = user, navigate to returnTo (/lobby or the game link)
 ```
 
-| Trigger                         | Server checks / events                                                                       | What the user sees                                  |
-| ------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Sign up submitted               | FE first checks the two passwords match                                                      | "The passwords do not match" (nothing sent)         |
-| `POST /api/auth/sign-up/email`  | Validates username (3–30, no spaces, not an email), email, password (8–72 bytes); lowercases | Field messages from the server (`VALIDATION_ERROR`) |
-|                                 | Exists → `400 USERNAME_IS_ALREADY_TAKEN` / `422 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`       | Message under that field                            |
-|                                 | Success: user row, login row, cookies; log `user signed up`                                  | Lobby (or the invited game)                         |
-| `POST /api/auth/sign-in/*`      | Wrong login or password → `401 INVALID_USERNAME_OR_PASSWORD` / `INVALID_EMAIL_OR_PASSWORD`   | The server's message                                |
-|                                 | Success: log `user logged in`                                                                | Lobby (or the invited game)                         |
-| Request from a non-allowed site | `403 FORBIDDEN_ORIGIN` (CSRF protection)                                                     | —                                                   |
+| Trigger                                 | Server checks / events                                                                       | What the user sees                                  |
+| --------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Sign up submitted                       | FE first checks the two passwords match                                                      | "The passwords do not match" (nothing sent)         |
+| `POST /api/auth/sign-up/email`          | Validates username (3–30, no spaces, not an email), email, password (8–72 bytes); lowercases | Field messages from the server (`VALIDATION_ERROR`) |
+|                                         | Exists → `400 USERNAME_IS_ALREADY_TAKEN` / `422 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`       | Message under that field                            |
+|                                         | Success: user row, no session yet; a 6-digit code is emailed                                 | **Verify your email**                               |
+| `POST /api/auth/email-otp/verify-email` | Right code: email verified, session, cookies (#215)                                          | Lobby (or the invited game)                         |
+|                                         | Wrong, expired, or 3 wrong tries → `INVALID_OTP`, `OTP_EXPIRED`, `TOO_MANY_ATTEMPTS`         | A message; **Resend code** sends a new one          |
+| `POST /api/auth/sign-in/*`              | Wrong login or password → `401 INVALID_USERNAME_OR_PASSWORD` / `INVALID_EMAIL_OR_PASSWORD`   | The server's message                                |
+|                                         | Right password, email not verified → a new code, `403 EMAIL_NOT_VERIFIED`                    | **Verify your email**                               |
+|                                         | Success: log `user logged in`                                                                | Lobby (or the invited game)                         |
+| Request from a non-allowed site         | `403 FORBIDDEN_ORIGIN` (CSRF protection)                                                     | —                                                   |
 
 ## Stage 3 — Lobby: create or join
 

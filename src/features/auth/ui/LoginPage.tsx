@@ -3,7 +3,8 @@
  * Already logged in → straight on to the lobby.
  */
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
+import { unverifiedEmailOf } from '../api/authApi.ts';
 import { AuthCard, InviteNote } from './AuthCard.tsx';
 import { Alert, Button, Field } from '../../../shared/ui/index.ts';
 import { SessionPending } from '../session/SessionPending.tsx';
@@ -13,12 +14,14 @@ import {
   useReturnTo,
   useSession,
   type ReturnTo,
+  type VerifyEmailState,
 } from '../session/session.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
 
 export default function LoginPage() {
   const { session, login } = useSession();
   const returnTo = useReturnTo();
+  const navigate = useNavigate();
 
   const [loginName, setLoginName] = useState('');
   const [password, setPassword] = useState('');
@@ -36,6 +39,13 @@ export default function LoginPage() {
       await login(loginName, password);
       // The session is now a user: the <Navigate> above takes the player on (once).
     } catch (e) {
+      // The password was right, but the email isn't verified: the backend has just sent a code.
+      const unverifiedEmail = unverifiedEmailOf(e);
+      if (unverifiedEmail) {
+        const state: VerifyEmailState = { email: unverifiedEmail, from: returnTo };
+        void navigate('/verify-email', { state });
+        return;
+      }
       // A field problem (e.g. "Enter a valid username or email") says more than the message.
       setError(toUserMessage(e, { preferFieldError: true }));
       setBusy(false);

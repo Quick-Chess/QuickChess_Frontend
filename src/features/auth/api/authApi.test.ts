@@ -1,12 +1,12 @@
 /**
  * Which better-auth route each account call uses (FE #123): an email address signs in by email,
  * anything else by username, after trimming and lowercasing (as the backend compares them); the
- * password is sent as typed. Sign-up and sign-out too.
+ * password is sent as typed. Sign-up, verifying the email (#215) and sign-out too.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/ApiError.ts';
-import { ALICE_USER, fakeBackend } from '../../../test/helpers.tsx';
-import { authApi } from './authApi.ts';
+import { ALICE_USER, authErrorBody, fakeBackend } from '../../../test/helpers.tsx';
+import { authApi, unverifiedEmailOf } from './authApi.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -62,6 +62,60 @@ describe('login: the sign-in route', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+});
+
+describe('an unverified account (#215)', () => {
+  const refusedWith = async (status: number, body: unknown) => {
+    fakeBackend(() => ({ status, body }));
+    return authApi.login('alice', PASSWORD).catch((e: unknown) => e);
+  };
+
+  it('a sign-in refused with EMAIL_NOT_VERIFIED gives the email to verify', async () => {
+    const error = await refusedWith(
+      403,
+      authErrorBody('EMAIL_NOT_VERIFIED', 'Email not verified', { email: 'alice@example.com' }),
+    );
+
+    expect(unverifiedEmailOf(error)).toBe('alice@example.com');
+  });
+
+  it('any other error gives none', async () => {
+    const error = await refusedWith(401, authErrorBody('INVALID_USERNAME_OR_PASSWORD', 'Invalid'));
+
+    expect(unverifiedEmailOf(error)).toBeUndefined();
+    expect(unverifiedEmailOf(new Error('x'))).toBeUndefined();
+  });
+
+  it('verifyEmail → the code is sent as "otp"; the answer is the user', async () => {
+    const requests = fakeBackend(() => ({ status: 200, body: { user: ALICE_USER } }));
+
+    await expect(authApi.verifyEmail('alice@example.com', '012345')).resolves.toEqual({
+      user: ALICE_USER,
+    });
+
+    expect(requests).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        path: '/api/auth/email-otp/verify-email',
+        body: { email: 'alice@example.com', otp: '012345' },
+        withCookies: true,
+      }),
+    ]);
+  });
+
+  it('resendCode → a new code for the email', async () => {
+    const requests = fakeBackend(() => ({ status: 200, body: { success: true } }));
+
+    await authApi.resendCode('alice@example.com');
+
+    expect(requests).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        path: '/api/auth/email-otp/send-verification-otp',
+        body: { email: 'alice@example.com', type: 'email-verification' },
+      }),
+    ]);
   });
 });
 

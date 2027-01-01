@@ -1,7 +1,7 @@
 /**
  * Keeps track of who is using the app.
  *
- * The session is better-auth's httpOnly cookie, set by sign-in and sign-up
+ * The session is better-auth's httpOnly cookie, set by sign-in and by verifying the email
  * (Quick-Chess/QuickChess_Backend#131). Page code never sees it (so an XSS bug cannot steal it);
  * the browser sends it with every backend call. All tabs share it, so the whole browser is one
  * player: a session lasts until 7 days without use (the backend renews it as it is used). The
@@ -120,9 +120,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [become],
   );
 
-  const signup = useCallback(
-    async (username: string, email: string, password: string) => {
-      const { user } = await authApi.signup(username, email, password);
+  const verifyEmail = useCallback(
+    async (email: string, code: string) => {
+      const { user } = await authApi.verifyEmail(email, code);
       become({ kind: 'user', user });
     },
     [become],
@@ -134,8 +134,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const value = useMemo<SessionActions>(
-    () => ({ session, login, signup, logout, retry }),
-    [session, login, signup, logout, retry],
+    () => ({ session, login, verifyEmail, logout, retry }),
+    [session, login, verifyEmail, logout, retry],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

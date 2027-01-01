@@ -9,6 +9,11 @@ Quick answers to common questions. Can't find yours? Check the [User guide](user
 Password reset isn't available yet ([planned](https://github.com/Quick-Chess/QuickChess_Backend/issues/20)).
 Please contact the QuickChess team.
 
+### My verification code didn't arrive
+
+Check your spam folder, then select **Resend code**. If you mistyped your email, sign up again with the
+right one and another username.
+
 ### Can I change my username, email or password?
 
 Not yet. Account settings are [planned](https://github.com/Quick-Chess/QuickChess_Frontend/issues/13).

@@ -39,15 +39,16 @@ This repository is the **web app** (React + TypeScript, built with Next.js as st
 
 ## Features
 
-| Path                   | Screen                                              | Who                                        |
-| ---------------------- | --------------------------------------------------- | ------------------------------------------ |
-| `/`                    | Log in, link to sign-up                             | Visitors (logged-in users go to the lobby) |
-| `/signup`              | Sign-up: username, email, password                  | Visitors                                   |
-| `/lobby`               | Create or join a game; your current game and record | Logged in                                  |
-| `/game/:gameId`        | The live game: board, clocks, draw, resign          | Logged in                                  |
-| `/past-games`          | Finished games: win/loss/draw filter, pages         | Logged in                                  |
-| `/past-games/:gameId`  | Move-by-move replay of a finished game              | Logged in                                  |
-| `/docs`, `/docs/:slug` | Player guides, rules, FAQ (from [`docs/`](docs/))   | Everyone                                   |
+| Path                   | Screen                                               | Who                                        |
+| ---------------------- | ---------------------------------------------------- | ------------------------------------------ |
+| `/`                    | Log in, link to sign-up                              | Visitors (logged-in users go to the lobby) |
+| `/signup`              | Sign-up: username, email, password                   | Visitors                                   |
+| `/verify-email`        | Enter the 6-digit code sent to a new account's email | Visitors, from sign-up or login            |
+| `/lobby`               | Create or join a game; your current game and record  | Logged in                                  |
+| `/game/:gameId`        | The live game: board, clocks, draw, resign           | Logged in                                  |
+| `/past-games`          | Finished games: win/loss/draw filter, pages          | Logged in                                  |
+| `/past-games/:gameId`  | Move-by-move replay of a finished game               | Logged in                                  |
+| `/docs`, `/docs/:slug` | Player guides, rules, FAQ (from [`docs/`](docs/))    | Everyone                                   |
 
 - **Game links work while logged out.** Opening a game link shows the login screen first, then joins the game.
 - **The server holds the truth.** The board updates only when the server confirms a move.

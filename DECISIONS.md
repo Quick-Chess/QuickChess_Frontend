@@ -2021,3 +2021,22 @@ ended"); the spectator view only changed one line and kept "Waiting for an oppon
 
 **Tests:** Spectator.test: cancelled while watching → the card at once, no board or waiting text,
 both links, one connection; a played game that ends keeps the board. Fault-checked.
+
+## Step F80 — The verify email page (GitHub issue #215, backend #18)
+
+**Why:** since backend #18 a new account has no session until the 6-digit code sent to its email is
+entered.
+
+**Decided:**
+
+- One page, `/verify-email`, for both ways in: after sign-up, and after a login refused with
+  `EMAIL_NOT_VERIFIED` (the answer names the email, since the player may have typed a username).
+- The email and the page to return to travel in the router state, like `ReturnTo`: a reload keeps
+  them, and the email isn't in the address. Opened without them, the page leads to login.
+- The page sends no code when it opens: the backend already has. Only **Resend code** does.
+- The right code logs the player in and goes on to the lobby, or to the game they were invited to.
+- The field keeps digits only, so a pasted "123 456" works.
+- better-auth's `429` has no code of its own, so the page goes by the status: "Wait a minute".
+
+**Tests:** VerifyEmailPage.test (each refusal, Resend, nothing sent on load), LoginPage.test (from
+sign-up, from login, from a game link), authApi.test.

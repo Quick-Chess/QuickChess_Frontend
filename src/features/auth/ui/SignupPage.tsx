@@ -1,9 +1,11 @@
 /**
  * Sign-up form: username, email, password. The server checks the rules and its messages are
- * shown next to the fields; the browser only checks that the two passwords match.
+ * shown next to the fields; the browser only checks that the two passwords match. The new account
+ * then enters the code sent to its email (VerifyEmailPage, GitHub issue #215).
  */
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
+import { authApi } from '../api/authApi.ts';
 import { AuthCard, InviteNote } from './AuthCard.tsx';
 import { Alert, Button, Field } from '../../../shared/ui/index.ts';
 import { SessionPending } from '../session/SessionPending.tsx';
@@ -13,6 +15,7 @@ import {
   useReturnTo,
   useSession,
   type ReturnTo,
+  type VerifyEmailState,
 } from '../session/session.ts';
 import { ApiError } from '../../../shared/api/index.ts';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
@@ -20,8 +23,9 @@ import { toUserMessage } from '../../../shared/lib/errors.ts';
 type FieldName = 'username' | 'email' | 'password' | 'confirm';
 
 export default function SignupPage() {
-  const { session, signup } = useSession();
+  const { session } = useSession();
   const returnTo = useReturnTo();
+  const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -46,8 +50,9 @@ export default function SignupPage() {
 
     setBusy(true);
     try {
-      await signup(username, email, password);
-      // The session is now a user: the <Navigate> above takes the player on (once).
+      await authApi.signup(username, email, password);
+      const state: VerifyEmailState = { email: email.trim(), from: returnTo };
+      void navigate('/verify-email', { replace: true, state });
     } catch (e) {
       setBusy(false);
       // better-auth's codes: sign-up is its route (Quick-Chess/QuickChess_Backend#131).
@@ -73,7 +78,7 @@ export default function SignupPage() {
   return (
     <AuthCard title="Sign up">
       {gameId && (
-        <InviteNote gameId={gameId}>It opens as soon as your account is created.</InviteNote>
+        <InviteNote gameId={gameId}>It opens as soon as your email is verified.</InviteNote>
       )}
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <Field

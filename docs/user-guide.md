@@ -7,8 +7,12 @@ Everything you can do in QuickChess, screen by screen.
 **Sign up** with:
 
 - **Username:** 3–30 characters, no spaces. Not case-sensitive (`Alice` = `alice`). Opponents see it.
-- **Email:** never shown to other players.
+- **Email:** one you can open, never shown to other players.
 - **Password:** 8–72 characters.
+
+Then **enter the 6-digit code** we email you. It works for 10 minutes. After 3 wrong tries, or if it
+doesn't arrive, select **Resend code**: only the newest code works. Closed the page? Log in with your
+username and password, and we send a new code.
 
 **Log in** with your username _or_ email. You stay logged in on that browser until you log out
 or haven't visited for **7 days**. One device at a time: logging in on another device logs this

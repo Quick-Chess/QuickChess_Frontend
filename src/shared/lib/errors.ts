@@ -22,6 +22,10 @@ const TEXTS: Record<ErrorContext, Record<string, string>> = {
     GAME_NOT_FOUND: 'No live game with this ID.',
     GAME_FULL: 'This game already has two players.',
     INVALID_RESPONSE: GENERIC_ERROR,
+    // Verifying an email (#215). After 3 wrong tries a code stops working, even typed correctly.
+    INVALID_OTP: "That code isn't right. Check it, or send a new one.",
+    OTP_EXPIRED: 'This code has expired. Send a new one.',
+    TOO_MANY_ATTEMPTS: 'Too many wrong tries. Send a new code.',
     // Games against the computer (#58). BOT_BUSY adds the wait when the server gives one.
     BOT_BUSY: 'The computer is busy with other games. Try again in a moment.',
     BOT_UNAVAILABLE: "Games against the computer aren't available right now.",

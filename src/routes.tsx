@@ -2,6 +2,7 @@
  * Screens:
  *   /              log in, link to sign-up                    (logged in → /lobby)
  *   /signup        sign-up form                               (logged in → /lobby)
+ *   /verify-email  enter the code sent to a new account (#215)  (logged in → /lobby)
  *   /lobby         create or join a game                      (needs a login)
  *   /play/computer the bot setup: level, colour, Advanced     (needs a login)
  *   /game/:gameId  the game                                   (needs a login)
@@ -17,7 +18,7 @@
  */
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
-import { LoginPage, RequireSession, SignupPage } from './features/auth/index.ts';
+import { LoginPage, RequireSession, SignupPage, VerifyEmailPage } from './features/auth/index.ts';
 import { loadAnalysisPage } from './features/analysis/index.ts';
 import { BotSetupPage } from './features/bot/index.ts';
 import { SpectatePage } from './features/spectate/index.ts';
@@ -41,6 +42,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route
         path="/lobby"
         element={

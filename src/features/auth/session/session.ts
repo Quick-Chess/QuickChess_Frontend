@@ -26,8 +26,8 @@ export interface SessionActions {
   session: Session;
   /** `login` is a username or an email. Throws ApiError on failure. */
   login(login: string, password: string): Promise<void>;
-  /** Throws ApiError on failure (e.g. USERNAME_IS_ALREADY_TAKEN, VALIDATION_ERROR). */
-  signup(username: string, email: string, password: string): Promise<void>;
+  /** Enter the code sent to `email`: verified and logged in. Throws ApiError on failure. */
+  verifyEmail(email: string, code: string): Promise<void>;
   /**
    * Go back to "nobody" and ask the backend to remove the session cookies. `reason`
    * 'signed-in-elsewhere': the account signed in on another device; the login screen says so.
@@ -56,6 +56,11 @@ export function useSession(): SessionActions {
 /** Router state carrying the page to return to after logging in (see RequireSession). */
 export interface ReturnTo {
   from?: string;
+}
+
+/** Router state of the verify page (GitHub issue #215): whose email, and where to go afterwards. */
+export interface VerifyEmailState extends ReturnTo {
+  email: string;
 }
 
 const GAME_PATH = new RegExp(`^/game/(${GAME_ID_PATTERN})$`);

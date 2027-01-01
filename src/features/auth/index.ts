@@ -22,3 +22,4 @@ export { SessionProvider } from './session/SessionProvider.tsx';
 export { Header } from './ui/Header.tsx';
 export { default as LoginPage } from './ui/LoginPage.tsx';
 export { default as SignupPage } from './ui/SignupPage.tsx';
+export { default as VerifyEmailPage } from './ui/VerifyEmailPage.tsx';

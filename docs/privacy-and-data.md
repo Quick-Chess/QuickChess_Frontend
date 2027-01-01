@@ -16,6 +16,9 @@ What QuickChess stores about you, who can see it, and how long it's kept.
 | **Games in progress** | The same, held temporarily on the server                      | Both players, and anyone with the game link | Until the game ends                                                                      |
 | **Server logs**       | Pages and actions requested, username, network address        | QuickChess administrators                   | Retention period [being set](https://github.com/Quick-Chess/QuickChess_Backend/issues/9) |
 
+**Emails:** we use your address to send the code that verifies it. Amazon Web Services delivers our
+emails.
+
 **Game analysis** runs on your device: the engine, the game's positions and the results stay in
 your browser (its storage, `quickchess-analysis`), and nothing about it is sent to QuickChess.
 Clearing the site's data in your browser removes them.

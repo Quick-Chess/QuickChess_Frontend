@@ -77,7 +77,7 @@ Priority: **P0** must have for launch quality, **P1** should have, **P2** nice t
 | AC-4 | Limit login and sign-up attempts (brute force)                                  | P0       | ⬜     |
 | AC-5 | Ending a session also ends its live game connection                             | P0       | ⬜     |
 | AC-6 | Password reset by email                                                         | P1       | ⬜     |
-| AC-7 | Email verification                                                              | P1       | ⬜     |
+| AC-7 | Email verification                                                              | P1       | ✅     |
 | AC-8 | Change password / email; log out everywhere                                     | P1       | ⬜     |
 | AC-9 | Delete account and export my data                                               | P1       | ⬜     |
 

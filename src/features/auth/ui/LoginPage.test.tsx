@@ -21,15 +21,25 @@ import {
 const SIGN_IN_USERNAME = '/api/auth/sign-in/username';
 const SIGN_IN_EMAIL = '/api/auth/sign-in/email';
 const SIGN_UP = '/api/auth/sign-up/email';
+const VERIFY = '/api/auth/email-otp/verify-email';
 const SIGN_OUT = '/api/auth/sign-out';
 
-/** Stands in for the browser's session cookie: set by logging in or signing up, cleared by logging out. */
+/** Stands in for the browser's session cookie: set by logging in or verifying the email, cleared by logging out. */
 let loggedIn = false;
 
-/** A successful sign-up: the server sets the session cookie. */
-function signedUp() {
+/** A successful sign-up: a code is emailed, no session yet (#215). */
+const signedUp = () => ({ status: 200, body: { user: ALICE_USER } });
+
+/** The right code: the server sets the session cookie. */
+function verified() {
   loggedIn = true;
-  return { status: 201, body: { user: ALICE_USER } };
+  return { status: 200, body: { status: true, user: ALICE_USER } };
+}
+
+/** On the verify page: type the code and send it. */
+async function enterCode(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText('Verification code'), '123456');
+  await user.click(screen.getByRole('button', { name: 'Verify email' }));
 }
 
 /** The usual answers: login works for alice / "correct horse". */
@@ -119,6 +129,34 @@ describe('log in', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  });
+
+  it('the email is not verified yet → the verify page for it; the right code → the lobby (#215)', async () => {
+    const requests = fakeBackend((request) => {
+      if (request.path === SIGN_IN_USERNAME) {
+        return {
+          status: 403,
+          body: authErrorBody('EMAIL_NOT_VERIFIED', 'Email not verified', {
+            email: 'alice@example.com',
+          }),
+        };
+      }
+      if (request.path === VERIFY) return verified();
+      return backend(request);
+    });
+    const user = userEvent.setup();
+    renderApp('/');
+
+    await user.type(await screen.findByLabelText('Username or email'), 'alice');
+    await user.type(screen.getByLabelText('Password'), 'correct horse');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+    expect(await screen.findByText('alice@example.com')).toBeInTheDocument();
+    await enterCode(user);
+    expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+    expect(requests.find((r) => r.path === VERIFY)?.body).toMatchObject({
+      email: 'alice@example.com',
+    });
   });
 
   it('server down when logging in → a clear message', async () => {
@@ -283,14 +321,24 @@ describe('sign up', () => {
     await user.click(screen.getByRole('button', { name: 'Create account' }));
   }
 
-  it('success → the lobby, logged in', async () => {
-    const requests = fakeBackend((request) =>
-      request.path === SIGN_UP ? signedUp() : backend(request),
-    );
+  it('success → the verify page; the right code → the lobby, logged in (#215)', async () => {
+    const requests = fakeBackend((request) => {
+      if (request.path === SIGN_UP) return signedUp();
+      if (request.path === VERIFY) return verified();
+      return backend(request);
+    });
 
     await fillSignup();
 
+    expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument();
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument();
+    await enterCode(userEvent.setup());
+
     expect(await screen.findByRole('heading', { name: 'Lobby' })).toBeInTheDocument();
+    expect(requests.find((r) => r.path === VERIFY)?.body).toEqual({
+      email: 'alice@example.com',
+      otp: '123456',
+    });
     expect(requests.find((r) => r.path === SIGN_UP)?.body).toEqual({
       username: 'alice',
       email: 'alice@example.com',
@@ -344,25 +392,27 @@ describe('sign up', () => {
 
     const joinAnswers = (request: SentRequest) => {
       if (request.path === SIGN_UP) return signedUp();
+      if (request.path === VERIFY) return verified();
       if (request.method === 'GET' && request.path === '/games/AbCd2345') {
         return { status: 200, body: { ...sampleGame(), yourColor: 'black' } };
       }
       return backend(request);
     };
 
-    it('the sign-up form keeps the invite; creating the account → that game', async () => {
+    it('the sign-up form keeps the invite; creating and verifying the account → that game', async () => {
       const requests = fakeBackend(joinAnswers);
       const user = userEvent.setup();
       await toSignupFromInvite(user);
 
       expect(screen.getByText(/You've been invited to game/)).toHaveTextContent(
-        'It opens as soon as your account is created.',
+        'It opens as soon as your email is verified.',
       );
       await user.type(screen.getByLabelText('Username'), 'alice');
       await user.type(screen.getByLabelText('Email'), 'alice@example.com');
       await user.type(screen.getByLabelText(/^Password/), 'correct horse');
       await user.type(screen.getByLabelText('Repeat password'), 'correct horse');
       await user.click(screen.getByRole('button', { name: 'Create account' }));
+      await enterCode(user);
 
       expect(await findGamePage('AbCd2345')).toBeInTheDocument();
       expect(requests.find((r) => r.path === '/games/AbCd2345')?.withCookies).toBe(true);
