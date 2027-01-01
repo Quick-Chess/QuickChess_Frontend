@@ -10,6 +10,7 @@ import {
   adminSessionSchema,
   adminUserListSchema,
   adminUserResultSchema,
+  botStatsSchema,
   logPageSchema,
   logSummarySchema,
   type AdminLive,
@@ -17,6 +18,8 @@ import {
   type AdminUser,
   type AdminUserList,
   type BanRequest,
+  type BotStats,
+  type BotStatsRange,
   type LogFilters,
   type LogPage,
   type LogSummary,
@@ -44,9 +47,15 @@ export const adminApi = {
     return apiClient.get('/admin/session', { schema: adminSessionSchema });
   },
 
-  /** Games and players right now, from the server's memory. */
+  /** Games, players and the bot engine right now, from the server's memory. */
   live(): Promise<AdminLive> {
     return apiClient.get('/admin/live', { schema: adminLiveSchema });
+  },
+
+  /** The saved bot games over the range (#175); days start at the admin's midnight. */
+  bots(range: BotStatsRange, utcOffset = viewerUtcOffset()): Promise<BotStats> {
+    const query = new URLSearchParams({ range, utcOffset: String(utcOffset) });
+    return apiClient.get(`/admin/bots?${query.toString()}`, { schema: botStatsSchema });
   },
 
   logSummary(filters: LogFilters, utcOffset = viewerUtcOffset()): Promise<LogSummary> {
@@ -99,6 +108,7 @@ export const adminKeys = {
   all: ['admin'] as const,
   session: () => [...adminKeys.all, 'session'] as const,
   live: () => [...adminKeys.all, 'live'] as const,
+  bots: (range: BotStatsRange) => [...adminKeys.all, 'bots', range] as const,
   logSummary: (filters: LogFilters) => [...adminKeys.all, 'logs', 'summary', filters] as const,
   logs: (filters: LogFilters) => [...adminKeys.all, 'logs', 'list', filters] as const,
   users: (filter: { search?: string; page: number }) =>

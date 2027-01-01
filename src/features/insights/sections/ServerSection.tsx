@@ -1,7 +1,7 @@
 /** Server health (#101): status checks, version, traffic and response times. */
 import { ChartCard } from '../../../shared/charts/ChartCard.tsx';
 import { SERIES } from '../../../shared/charts/palette.ts';
-import { StatusPill } from '../charts/StatusPill.tsx';
+import { StatusPill } from '../../../shared/charts/StatusPill.tsx';
 import { TimeSeriesChart } from '../../../shared/charts/TimeSeriesChart.tsx';
 import { livePoints, peak } from '../derive.ts';
 import {

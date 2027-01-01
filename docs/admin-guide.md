@@ -1,6 +1,7 @@
 # Admin guide
 
-The admin area: the server's numbers right now, its logs, and the accounts. Only for accounts
+The admin area: the server's numbers right now, its logs, the games against the computer, and
+the accounts. Only for accounts
 with the admin role, on the website.
 
 ## Getting in
@@ -32,6 +33,27 @@ restarts):
 | Spectators               | People watching public games, each counted once per game  |
 | Server up for            | How long the server has run, and when it started          |
 | Games started / finished | Since the server started                                  |
+
+### Games against the computer
+
+The same page shows the bot engine and the bot games:
+
+| Number                | What it is                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Engine                | **Ready**, **Degraded**, **Unavailable** or **Off**, each with its own icon; the engine's version, and why it isn't ready |
+| Engine processes busy | Processes searching a move, of those started; and how many of the pool have started                                       |
+| Moves waiting         | Bot moves waiting for a free engine process                                                                               |
+| Engine restarts       | In the last minute and the last 24 hours                                                                                  |
+| Bot games now         | Bot games being played, against the server's limit (more are refused once it's reached)                                   |
+| Moves being searched  | The computer thinking right now                                                                                           |
+
+**Last 24 hours:** bot games started, and how many were aborted (one count: the logs say why),
+then the games started by level (1 to 8, then Custom Elo) and by character. These come from the
+saved games plus the ones being played, so a server restart doesn't reset them. A character the
+bot list no longer has shows its id.
+
+**Off** means bot games are turned off in the server's settings. **Unavailable** means the engine
+can't run: nobody can start a bot game until it's fixed.
 
 The numbers refresh every 10 seconds while the tab is visible. **Refresh every 10 s** turns this
 off; **Refresh** asks at once. The line next to it says how fresh the numbers are, or that
@@ -73,6 +95,20 @@ range. **Table** shows the same numbers as a table.
 entry to see everything saved with it. **Show this request**, **Show this player** and **Show
 this game** search for the other entries of the same request, player or game.
 
+## Bot games
+
+**/admin/bots** shows the saved games against the computer over the last **7 days** or **30
+days** (in the address, so a link keeps it). Counts only: no players.
+
+- **Totals:** games; completion rate (ended with a result) and abort rate; player wins, bot wins
+  and draws; hints and takebacks per game; the share of **Assisted** games (a hint or a takeback
+  was used).
+- **By opponent:** the same numbers for each character and level, most played first. "No
+  character" is a game from before the characters; "Custom Elo" a game at a chosen strength.
+- **Games per day:** a chart, with **Show as table** for the numbers. Days start at your
+  midnight; days without games show 0.
+- No bot games in the range: "No games against the computer in this range."
+
 ## Users
 
 **/admin/users** lists every account, newest first, 20 a page. Search by part of a username.
@@ -98,3 +134,4 @@ Each account shows its username, email, the day it joined, and its status: **Act
 
 - The numbers and logs come from the one server: there is no history beyond what the logs keep.
 - The test server never saves logs, so **Logs** is empty there.
+- Bot numbers are admin only: they are not on **Insights**.

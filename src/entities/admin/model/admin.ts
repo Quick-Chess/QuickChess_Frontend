@@ -14,7 +14,53 @@ export type AdminSession = z.infer<typeof adminSessionSchema>;
 
 // ── Live numbers ─────────────────────────────────────────────────────────────
 
-/** GET /admin/live: this server's memory right now. `bots` is read by #175. */
+/**
+ * GET /admin/live → bots (#175; backend #95, #234, #235): the engine, the bot games being played,
+ * and the bot games started in the last 24 hours (the saved ones plus those being played now, so
+ * a restart doesn't reset them).
+ */
+export const botLiveSchema = z.object({
+  /** BOT_GAMES_ENABLED: false → the state reads "Off". */
+  enabled: z.boolean(),
+  engine: z.object({
+    state: z.enum(['ready', 'degraded', 'unavailable']),
+    reason: z.string().nullable(),
+    kind: z.string(),
+    /** e.g. "Stockfish 17"; null until a process has started. */
+    version: z.string().nullable(),
+    /** The pool: processes allowed, started, and busy searching. */
+    size: z.number(),
+    started: z.number(),
+    busy: z.number(),
+    /** Bot moves waiting for a free process. */
+    queued: z.number(),
+    restartsLastMinute: z.number(),
+    restartsLast24h: z.number(),
+  }),
+  games: z.object({
+    active: z.number(),
+    /** Creating a bot game is refused (BOT_BUSY) once `active` reaches it. */
+    maxBotGames: z.number(),
+    /** Bot moves being searched right now. */
+    searching: z.number(),
+  }),
+  last24h: z.object({
+    started: z.number(),
+    /** By level, "1"–"8", or "custom" (a chosen Elo). */
+    startedByLevel: z.record(z.string(), z.number()),
+    /** By character id, or "none" (a game without a character). */
+    startedByCharacter: z.record(z.string(), z.number()),
+    /** One count: the cause isn't saved (the logs say why). */
+    aborted: z.number(),
+  }),
+});
+export type BotLive = z.infer<typeof botLiveSchema>;
+
+/** The keys of startedByLevel / startedByCharacter for a custom Elo and for no character. */
+export const CUSTOM_LEVEL_KEY = 'custom';
+export const NO_CHARACTER_KEY = 'none';
+
+/** GET /admin/live: this server's memory right now. */
 export const adminLiveSchema = z.object({
   serverStartedAt: isoDateSchema,
   games: z.object({
@@ -28,8 +74,57 @@ export const adminLiveSchema = z.object({
   /** Players with a game page open, and their connections (a player may have several tabs). */
   playersInGames: z.object({ players: z.number(), connections: z.number() }),
   spectators: z.number(),
+  bots: botLiveSchema,
 });
 export type AdminLive = z.infer<typeof adminLiveSchema>;
+
+// ── Bot games over days ─────────────────────────────────────────────────────
+
+export const BOT_STATS_RANGES = ['7d', '30d'] as const;
+export type BotStatsRange = (typeof BOT_STATS_RANGES)[number];
+
+/** A share (0–1) or an average; null without games. */
+const rateSchema = z.number().nullable();
+
+/** The counts of a group of bot games, and what follows from them (#175; backend #95). */
+export const botGroupStatsSchema = z.object({
+  games: z.number(),
+  aborted: z.number(),
+  playerWins: z.number(),
+  botWins: z.number(),
+  draws: z.number(),
+  hintsUsed: z.number(),
+  takebacks: z.number(),
+  /** Games marked Assisted (a hint or a takeback was used). */
+  assisted: z.number(),
+  /** Games that ended with a result (not aborted) / games. */
+  completionRate: rateSchema,
+  abortRate: rateSchema,
+  averageHints: rateSchema,
+  averageTakebacks: rateSchema,
+  assistedShare: rateSchema,
+});
+export type BotGroupStats = z.infer<typeof botGroupStatsSchema>;
+
+export const botOpponentStatsSchema = botGroupStatsSchema.extend({
+  /** null: a game without a named character (before backend #141). */
+  characterId: z.string().nullable(),
+  /** null: a custom Elo. */
+  level: z.number().int().nullable(),
+});
+export type BotOpponentStats = z.infer<typeof botOpponentStatsSchema>;
+
+/** GET /admin/bots?range=7d|30d&utcOffset: the saved bot games over the range. */
+export const botStatsSchema = z.object({
+  range: z.enum(BOT_STATS_RANGES),
+  from: isoDateSchema,
+  totals: botGroupStatsSchema,
+  /** Most played first. */
+  byOpponent: z.array(botOpponentStatsSchema),
+  /** Games started per day; `start` = the day's start on the viewer's clock (Unix seconds). Days without games are left out. */
+  perDay: z.array(z.object({ start: z.number(), games: z.number() })),
+});
+export type BotStats = z.infer<typeof botStatsSchema>;
 
 // ── Logs ─────────────────────────────────────────────────────────────────────
 
