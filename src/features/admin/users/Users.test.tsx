@@ -54,6 +54,26 @@ const row = (username: string) =>
   screen.getByRole('rowheader', { name: new RegExp(`^${username}`) }).closest('tr')!;
 
 describe('the list', () => {
+  it("every action's accessible name contains its visible text (axe label-content-name-mismatch)", async () => {
+    backend();
+    renderApp('/admin/users');
+    await screen.findByRole('table', { name: 'Accounts' });
+
+    const buttons = [
+      ...within(row('bob')).getAllByRole('button'),
+      ...within(row('eve')).getAllByRole('button'),
+    ];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Ban bob',
+      'End sessions for bob',
+      'Unban eve',
+      'End sessions for eve',
+    ]);
+    for (const button of buttons) {
+      expect(button.getAttribute('aria-label')).toContain(button.textContent?.trim());
+    }
+  });
+
   it('each account with its email, join date and status; admins have no actions', async () => {
     backend();
     renderApp('/admin/users');
@@ -231,7 +251,7 @@ describe('unban and end sessions', () => {
     const user = userEvent.setup();
     const posts = () => requests.filter((r) => r.method === 'POST');
 
-    await user.click(await screen.findByRole('button', { name: 'Sign bob out everywhere' }));
+    await user.click(await screen.findByRole('button', { name: 'End sessions for bob' }));
     await user.click(
       within(screen.getByRole('alertdialog', { name: 'Sign bob out everywhere?' })).getByRole(
         'button',
@@ -240,7 +260,7 @@ describe('unban and end sessions', () => {
     );
     expect(posts()).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: 'Sign bob out everywhere' }));
+    await user.click(screen.getByRole('button', { name: 'End sessions for bob' }));
     await user.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sign out everywhere' }),
     );
