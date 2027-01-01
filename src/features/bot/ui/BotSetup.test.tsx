@@ -431,19 +431,20 @@ describe('a refused start', () => {
     expect(message.parentElement).toContainElement(screen.getByRole('slider', { name: 'Elo' }));
   });
 
-  it('429 RATE_LIMITED: too many games started', async () => {
+  it('an unexpected 429 RATE_LIMITED: the general message, no bot text of its own (#178)', async () => {
     backend((r) =>
       r.path === '/games/bot'
-        ? { status: 429, body: errorBody('RATE_LIMITED', 'Too many requests') }
+        ? { status: 429, body: errorBody('RATE_LIMITED', 'Too many requests. Slow down.') }
         : undefined,
     );
     const user = userEvent.setup();
     renderApp('/play/computer');
 
     await user.click(await screen.findByRole('button', { name: 'Start game' }));
-    expect(
-      await screen.findByText('Too many games started. Try again in a few minutes.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Too many requests. Slow down.')).toBeInTheDocument();
+    expect(screen.queryByText(/Too many games started/)).not.toBeInTheDocument();
+    // No countdown: Start can be pressed again.
+    expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled();
   });
 
   it('bot games switched off → the setup says so, with a way back', async () => {
