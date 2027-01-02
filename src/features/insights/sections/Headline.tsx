@@ -1,5 +1,5 @@
 /** The headline row (#101): online, live games, games and accounts in the range, server. */
-import { StatusPill } from '../charts/StatusPill.tsx';
+import { StatusPill } from '../../../shared/charts/StatusPill.tsx';
 import { activityPoints, sum } from '../derive.ts';
 import { change, formatCount, formatDuration, formatMs, RANGE_NAMES } from '../format.ts';
 import { healthChecks, overallStatus } from '../health.ts';

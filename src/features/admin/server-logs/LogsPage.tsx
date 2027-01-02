@@ -11,7 +11,7 @@
  *   "Load older" (LogList.tsx).
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import {
   adminApi,
   adminKeys,
@@ -36,6 +36,7 @@ import { TimeSeriesChart } from '../../../shared/charts/TimeSeriesChart.tsx';
 import { toUserMessage } from '../../../shared/lib/errors.ts';
 import { Alert, Button, Input, PageHeader, Spinner } from '../../../shared/ui/index.ts';
 import { LevelLabel } from '../ui/LevelLabel.tsx';
+import { Table } from '../ui/Table.tsx';
 import { LogList } from './LogList.tsx';
 import { LEVEL_NAMES, MAX_SEARCH, RANGE_NAMES, useLogFilters } from './logFilters.ts';
 
@@ -400,25 +401,6 @@ function Tables({
           </Table>
         )}
       </Section>
-    </div>
-  );
-}
-
-function Table({ columns, children }: { columns: string[]; children: ReactNode }) {
-  return (
-    <div className="overflow-x-auto rounded-card border border-line">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-panel text-ink-subtle">
-          <tr>
-            {columns.map((column, i) => (
-              <th key={i} scope="col" className="px-3 py-1.5 font-medium">
-                {column || <span className="sr-only">Actions</span>}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">{children}</tbody>
-      </table>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 /**
- * /admin, the Overview (#153): this server's numbers right now (GET /admin/live). Refreshed every
+ * /admin, the Overview (#153): this server's numbers right now (GET /admin/live), the bot engine
+ * and bot games included (#175). Refreshed every
  * 10 s while the tab is visible ("Refresh every 10 s", on by default), and by hand.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import { toUserMessage } from '../../../shared/lib/errors.ts';
 import { useNow, usePageVisible } from '../../../shared/lib/liveClock.ts';
 import { Alert, Button, PageHeader, Spinner, Switch } from '../../../shared/ui/index.ts';
 import { LiveStatus } from '../ui/LiveStatus.tsx';
+import { BotSection } from './BotSection.tsx';
 
 export const LIVE_EVERY_MS = 10_000;
 
@@ -132,6 +134,7 @@ function LiveNumbers({ live, now }: { live: AdminLive; now: number }) {
           <StatCard label="Games finished" value={formatCount(games.finishedSinceServerStart)} />
         </div>
       </Section>
+      <BotSection bots={live.bots} />
     </>
   );
 }
