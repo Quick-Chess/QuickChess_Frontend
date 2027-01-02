@@ -4,7 +4,7 @@
  * shows the same numbers as a table, so no value is only reachable by hovering.
  */
 import { useId, useState, type ReactNode } from 'react';
-import { Button, cx } from '../../../shared/ui/index.ts';
+import { Button, cx } from '../ui/index.ts';
 
 export interface TableData {
   columns: string[];

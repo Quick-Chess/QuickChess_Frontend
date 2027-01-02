@@ -1,12 +1,15 @@
 /**
  * The bar at the top of every screen: Back (in-app history, or home when opened from a link),
  * the QuickChess link (home = the lobby when logged in, the login screen otherwise), the app
- * version, the main links, the player's name and Log out.
+ * version, the main links (Admin only for admins, on the website: #153), the player's name and
+ * Log out.
  */
 import { Link, useLocation, useNavigate } from 'react-router';
 import { AppVersion } from '../../app-shell/index.ts';
 import { updater } from '../../app-update/index.ts';
 import { GetTheAppLink } from '../../download/index.ts';
+import { useAdminSession } from '../../../entities/admin/index.ts';
+import { isNativeApp } from '../../../shared/lib/platform.ts';
 import { Button } from '../../../shared/ui/index.ts';
 import { displayName, useSession } from '../session/session.ts';
 
@@ -15,6 +18,9 @@ export function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const name = displayName(session);
+  // Asked once per sign-in; a player gets 403 NOT_AN_ADMIN and sees no link. The admin area is
+  // for the website, not the Android app (#153).
+  const admin = useAdminSession({ enabled: Boolean(name) && !isNativeApp() });
 
   // Logging out on purpose starts fresh: go to the login screen WITHOUT remembering the current
   // page, so the next login lands in the lobby (not back in an old game).
@@ -68,6 +74,11 @@ export function Header() {
               Insights
             </Link>
             <GetTheAppLink className="text-stone-300 hover:text-amber-300" />
+            {admin.data && (
+              <Link to="/admin" className="text-stone-300 hover:text-amber-300">
+                Admin
+              </Link>
+            )}
           </>
         )}
         {/* For everyone, logged in or not: the docs are public. */}

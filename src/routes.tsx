@@ -11,12 +11,14 @@
  *   /games/:gameId/replay  a public game's replay (#182)      (needs a login)
  *   /players/:username     a player's profile (#182)          (needs a login)
  *   /insights      how QuickChess is doing (charts)           (needs a login)
+ *   /admin/*       the admin area: Overview, logs, users      (needs an admin; #153)
  *   /download      get the Android app / iPhone Home Screen   (anyone)
  *   /docs          documentation overview                     (anyone)
  *   /docs/:slug    one documentation page                     (anyone)
  */
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
+import { loadAdminArea } from './features/admin/index.ts';
 import { LoginPage, RequireSession, SignupPage } from './features/auth/index.ts';
 import { loadAnalysisPage } from './features/analysis/index.ts';
 import { BotSetupPage } from './features/bot/index.ts';
@@ -34,6 +36,8 @@ import NotFoundPage from './screens/NotFoundPage.tsx';
 const InsightsPage = lazy(loadInsightsPage);
 // The analysis screen and its engine load only when a game is analysed (#129, #130).
 const AnalysisPage = lazy(loadAnalysisPage);
+// The admin area (#153) loads only when an admin opens it.
+const AdminArea = lazy(loadAdminArea);
 
 /** Every screen, by address. Navigate only with React Router (AGENTS.md: Gotchas). */
 export function AppRoutes() {
@@ -121,6 +125,16 @@ export function AppRoutes() {
           <RequireSession>
             <Suspense fallback={<p className="text-ink-subtle">Loading the insights…</p>}>
               <InsightsPage />
+            </Suspense>
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/admin/*"
+        element={
+          <RequireSession>
+            <Suspense fallback={<p className="text-ink-subtle">Opening the admin area…</p>}>
+              <AdminArea />
             </Suspense>
           </RequireSession>
         }

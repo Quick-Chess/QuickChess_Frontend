@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatCount, formatStep } from '../format.ts';
+import { formatCount, formatStep } from './format.ts';
 import { CHROME } from './palette.ts';
 
 export interface Series {

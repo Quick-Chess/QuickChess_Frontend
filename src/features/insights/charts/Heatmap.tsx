@@ -6,7 +6,7 @@
  */
 import { formatCount } from '../format.ts';
 import { hourName, WEEKDAYS } from './heat.ts';
-import { HEAT_NONE, HEAT_STEPS } from './palette.ts';
+import { HEAT_NONE, HEAT_STEPS } from '../../../shared/charts/palette.ts';
 
 function colorFor(value: number, max: number): string {
   if (value === 0 || max === 0) return HEAT_NONE;

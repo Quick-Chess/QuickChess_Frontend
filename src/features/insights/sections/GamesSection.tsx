@@ -1,11 +1,11 @@
 /** Games (#101): games over time, live and waiting, results, endings, length, busiest hours. */
-import { BarList } from '../charts/BarList.tsx';
-import { ChartCard } from '../charts/ChartCard.tsx';
+import { BarList } from '../../../shared/charts/BarList.tsx';
+import { ChartCard } from '../../../shared/charts/ChartCard.tsx';
 import { busiestHours, heatGrid } from '../charts/heat.ts';
 import { Heatmap } from '../charts/Heatmap.tsx';
-import { SERIES } from '../charts/palette.ts';
+import { SERIES } from '../../../shared/charts/palette.ts';
 import { SegmentedBar } from '../charts/SegmentedBar.tsx';
-import { TimeSeriesChart } from '../charts/TimeSeriesChart.tsx';
+import { TimeSeriesChart } from '../../../shared/charts/TimeSeriesChart.tsx';
 import { activityPoints, livePoints, peak, sum } from '../derive.ts';
 import {
   endReasonName,
@@ -16,8 +16,8 @@ import {
   RANGE_NAMES,
 } from '../format.ts';
 import type { InsightsSummary, InsightsTrends, Range } from '../model.ts';
-import { Section } from './Section.tsx';
-import { Figure } from './StatCard.tsx';
+import { Section } from '../../../shared/charts/Section.tsx';
+import { Figure } from '../../../shared/charts/StatCard.tsx';
 
 /** The backend counts half-moves (each side's move); players count full moves. */
 const fullMoves = (halfMoves: number) => Math.max(1, Math.round(halfMoves / 2));

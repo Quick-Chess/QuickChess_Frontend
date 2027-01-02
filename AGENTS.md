@@ -53,6 +53,11 @@ src/shared/lib/    errors.ts: toUserMessage(error), the ONE error → sentence m
 src/entities/      game/ and player/: zod schemas (types via z.infer) for every API and socket shape;
                    gamesApi + gameKeys (query keys); game id helpers; the pure game logic (replay, move and
                    result texts, clock maths), GameBoard, the move strip and BotAvatar (the computer opponents' faces, #127), shared by the live game and history
+src/features/admin/ the admin area (#153, backend #133): /admin (Overview), /admin/logs, /admin/users (ban, unban,
+                   end sessions); lazy; GET /admin/session decides (403 NOT_AN_ADMIN → "This account isn't an admin").
+                   Data in entities/admin (schemas, adminApi, useAdminSession: the header's Admin link)
+src/shared/charts/ Recharts charts and figures shared by Insights and the admin area (ChartCard, TimeSeriesChart,
+                   StatCard, formats); only from pages loaded on demand
 src/features/auth/ who is logged in: Session = loading | unreachable | none | user, from the GET /me query
                    (authKeys.me); SessionProvider, RequireSession, the login and sign-up screens, the Header; authApi
 src/features/lobby/ the lobby: PlayCard (from features/play), CreateGameForm, JoinGameForm (opens the game page, which asks first), CurrentGame
@@ -80,7 +85,7 @@ capacitor.config.ts + android/  the Android app (web build bundled; docs/dev/and
 src/test/          fake backend (fetch), FakeWebSocket, sample data, renderApp
 ```
 
-**Routes:** `/` login · `/signup` · `/lobby` · `/game/:gameId` · `/past-games` (`?result=&page=`) · `/past-games/:gameId` (replay) · `/past-games/:gameId/analysis` (#130, lazy) · `/games/:gameId/replay` (a public game, #182) · `/players/:username` (a profile, #182) · `/docs`, `/docs/:slug` (public, lazy-loaded) · anything else → not found.
+**Routes:** `/` login · `/signup` · `/lobby` · `/game/:gameId` · `/past-games` (`?result=&page=`) · `/past-games/:gameId` (replay) · `/past-games/:gameId/analysis` (#130, lazy) · `/games/:gameId/replay` (a public game, #182) · `/players/:username` (a profile, #182) · `/insights` (lazy) · `/admin`, `/admin/logs`, `/admin/users` (admins only, lazy, #153) · `/docs`, `/docs/:slug` (public, lazy-loaded) · anything else → not found.
 
 ## Key flows
 

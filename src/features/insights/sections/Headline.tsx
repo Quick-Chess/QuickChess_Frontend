@@ -4,7 +4,7 @@ import { activityPoints, sum } from '../derive.ts';
 import { change, formatCount, formatDuration, formatMs, RANGE_NAMES } from '../format.ts';
 import { healthChecks, overallStatus } from '../health.ts';
 import type { InsightsSummary, InsightsTrends, Range } from '../model.ts';
-import { StatCard } from './StatCard.tsx';
+import { StatCard } from '../../../shared/charts/StatCard.tsx';
 
 export function Headline({
   summary,

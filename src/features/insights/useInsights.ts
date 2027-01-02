@@ -4,9 +4,10 @@
  * Switching the range keeps the previous chart on screen until the new one arrives.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 import { insightsApi, insightsKeys } from './insightsApi.ts';
 import type { Range } from './model.ts';
+
+export { useNow, usePageVisible } from '../../shared/lib/liveClock.ts';
 
 export const SUMMARY_EVERY_MS = 15_000;
 export const TRENDS_EVERY_MS = 60_000;
@@ -30,25 +31,4 @@ export function useInsightsTrends(range: Range) {
     staleTime: TRENDS_EVERY_MS,
     placeholderData: keepPreviousData,
   });
-}
-
-/** The current time, every second, for "updated N s ago". */
-export function useNow(everyMs = 1000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(timer);
-  }, [everyMs]);
-  return now;
-}
-
-/** Whether this tab is visible (the live refresh pauses while it isn't). */
-export function usePageVisible(): boolean {
-  const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden');
-  useEffect(() => {
-    const update = () => setVisible(document.visibilityState !== 'hidden');
-    document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
-  }, []);
-  return visible;
 }
