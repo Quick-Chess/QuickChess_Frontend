@@ -10,7 +10,8 @@
  *   - `TOO_MANY_LIVE_GAMES` (the server is full) shows its message, with no countdown;
  *   - `BOT_UNAVAILABLE` asks for the catalogue again, so the setup and the lobby card close;
  *   - `VALIDATION_ERROR` goes next to its field (`fieldErrors`);
- *   - `429 RATE_LIMITED`: too many games started.
+ *   - anything else shows its message (toUserMessage). Starting bot games has no rate limit
+ *     (backend #195), so a `429` is unexpected and gets no text of its own (#178).
  * - On success `onStarted` runs (e.g. remember the settings), then the game page opens with the
  *   answer, so it doesn't join again (joinedGameState).
  */
@@ -76,11 +77,6 @@ export function useStartBotGame() {
       });
     } else if (code === 'VALIDATION_ERROR' && Object.keys((error as ApiError).fieldErrors).length) {
       setFieldErrors((error as ApiError).fieldErrors);
-    } else if (code === 'RATE_LIMITED') {
-      setRefusal({
-        kind: 'message',
-        message: 'Too many games started. Try again in a few minutes.',
-      });
     } else {
       if (code === 'BOT_UNAVAILABLE') void queryClient.invalidateQueries({ queryKey: botKeys.all });
       setRefusal({ kind: 'message', message: toUserMessage(error) });
