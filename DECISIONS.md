@@ -2065,3 +2065,24 @@ tables and their links, empty, an error; the entries, their details, Show this �
 Users.test (the list, search and pages, ban with each length and each refusal, unban, end
 sessions with Cancel), admin.test (the time format), session.test (returning to /admin).
 The end-to-end admin flow and the axe scans of these screens: Quick-Chess/QuickChess_E2E.
+
+## Step F81 — Bot monitoring in the admin area (GitHub issue #175)
+
+**Why:** the backend counts the bot engine and the bot games (Quick-Chess/QuickChess_Backend#95,
+#234, #235), and nobody could see them. Admin only: not on Insights (decided 25 Dec 2026).
+
+**Decided:**
+
+- **On the Overview, not a screen of its own:** the engine and the last 24 hours come with
+  `GET /admin/live`, so they refresh with the rest every 10 s. The engine's state is a
+  `StatusPill` (icon and word): Ready, Degraded, Unavailable, or Off when bot games are turned
+  off. `StatusPill` moved from `features/insights` to `shared/charts` for this.
+- **Bot games** (`/admin/bots`) is a tab: the saved games over 7 or 30 days, the range in the
+  address (`?range=30d`; anything else reads as 7 days). No auto-refresh, like Logs.
+- **Names from the bot catalogue** (`GET /bots`, the query the bot setup uses): the backend
+  counts by character id and level only. Without the catalogue, or for an id it no longer lists,
+  the id is shown; no character → "No character", no level → "Custom Elo".
+- **Every day of the range on the chart:** the backend leaves out days without games; the page
+  fills them with 0, counting days on the same fixed offset it sent (`utcOffset`), so they match
+  the backend's.
+- **Rates as percentages, averages to one decimal;** "—" when the backend sends null (no games).

@@ -4,14 +4,9 @@
  */
 import type { InsightsSummary } from './model.ts';
 
-export type Status = 'good' | 'warning' | 'critical' | 'unknown';
+import type { Status } from '../../shared/charts/status.ts';
 
-export const STATUS_LABELS: Record<Status, string> = {
-  good: 'Healthy',
-  warning: 'Degraded',
-  critical: 'Down or failing',
-  unknown: 'No data yet',
-};
+export { STATUS_LABELS, type Status } from '../../shared/charts/status.ts';
 
 /** [good below, warning below]; at or above the second → critical. */
 export const THRESHOLDS = {
