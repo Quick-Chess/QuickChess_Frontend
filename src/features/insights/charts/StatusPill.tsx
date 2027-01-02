@@ -1,6 +1,6 @@
 /** A status with its icon and word, never colour alone (#101). */
 import { STATUS_LABELS, type Status } from '../health.ts';
-import { STATUS_COLORS } from './palette.ts';
+import { STATUS_COLORS } from '../../../shared/charts/palette.ts';
 
 const ICONS: Record<Status, string> = { good: '●', warning: '▲', critical: '■', unknown: '○' };
 

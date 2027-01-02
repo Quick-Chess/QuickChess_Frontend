@@ -1,8 +1,8 @@
 /** Server health (#101): status checks, version, traffic and response times. */
-import { ChartCard } from '../charts/ChartCard.tsx';
-import { SERIES } from '../charts/palette.ts';
+import { ChartCard } from '../../../shared/charts/ChartCard.tsx';
+import { SERIES } from '../../../shared/charts/palette.ts';
 import { StatusPill } from '../charts/StatusPill.tsx';
-import { TimeSeriesChart } from '../charts/TimeSeriesChart.tsx';
+import { TimeSeriesChart } from '../../../shared/charts/TimeSeriesChart.tsx';
 import { livePoints, peak } from '../derive.ts';
 import {
   formatCount,
@@ -14,8 +14,8 @@ import {
 } from '../format.ts';
 import { healthChecks, overallStatus, STATUS_LABELS, THRESHOLDS } from '../health.ts';
 import type { InsightsSummary, InsightsTrends, Range } from '../model.ts';
-import { Section } from './Section.tsx';
-import { Figure } from './StatCard.tsx';
+import { Section } from '../../../shared/charts/Section.tsx';
+import { Figure } from '../../../shared/charts/StatCard.tsx';
 
 const startedFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',

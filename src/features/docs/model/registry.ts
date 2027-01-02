@@ -18,6 +18,7 @@ import prd from '../../../../docs/prd.md';
 import userEventJourney from '../../../../docs/user-event-journey.md';
 import eventsReference from '../../../../docs/events-reference.md';
 import issues from '../../../../docs/issues.md';
+import adminGuide from '../../../../docs/admin-guide.md';
 
 /** Each page's Markdown, by slug (imported as text at build time; see next.config.ts). */
 const sources: Record<string, string> = {
@@ -32,6 +33,7 @@ const sources: Record<string, string> = {
   'user-event-journey': userEventJourney,
   'events-reference': eventsReference,
   issues: issues,
+  'admin-guide': adminGuide,
 };
 
 export type DocGroup = 'players' | 'team';
@@ -146,6 +148,13 @@ const ENTRIES: Omit<Doc, 'body' | 'lead' | 'readingMinutes'>[] = [
     description: 'What we are fixing and building next, with links to every GitHub issue.',
     group: 'team',
     icon: '♝',
+  },
+  {
+    slug: 'admin-guide',
+    title: 'Admin guide',
+    description: 'The admin area: live numbers, the logs, and banning or signing out players.',
+    group: 'team',
+    icon: '♟',
   },
 ];
 
